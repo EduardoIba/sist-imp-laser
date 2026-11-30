@@ -1,0 +1,12 @@
+{
+  "name": "import-laser-sefaz-connector",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node src/server.mjs", "test": "node --test" },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.8.10",
+    "node-forge": "^1.3.1",
+    "xml-crypto": "^6.1.2"
+  }
+}
