@@ -83,18 +83,21 @@ test('Cada fornecedor começa em uma nova página, com vendedores ordenados dent
     { supplier: 'Master', seller: 'Luiz', client: 'Cliente M1', sku: 'Produto M1', quantity: 2 },
     { supplier: 'Master', seller: 'Adriana', client: 'Cliente M2', sku: 'Produto M2', quantity: 1 },
   ]);
-  const pages = html.split('<section class="supplierPage"').slice(1);
-  assert.equal(pages.length, 2);
-  assert.ok(pages[0].includes('data-supplier="Master"'));
-  assert.ok(pages[1].includes('data-supplier="Potencial"'));
-  assert.ok(pages[0].indexOf('Vendedor: Adriana') < pages[0].indexOf('Vendedor: Luiz'));
-  assert.ok(pages[0].includes('Produto M1'));
-  assert.ok(pages[0].includes('Produto M2'));
-  assert.equal(pages[0].includes('Produto P'), false);
-  assert.ok(pages[1].includes('Produto P'));
-  assert.equal(pages[1].includes('Produto M1'), false);
-  assert.ok(html.includes('break-before:page'));
-  assert.ok(html.includes('thead{display:table-header-group}'));
+  const pages = html.split('<section ').slice(1);
+  const supplierPages = pages.filter((page) => page.includes('data-print-page="true"'));
+  assert.equal(supplierPages.length, 2);
+  assert.ok(supplierPages[0].includes('data-print-supplier="Master"'));
+  assert.ok(supplierPages[1].includes('data-print-supplier="Potencial"'));
+  assert.ok(
+    supplierPages[0].indexOf('Vendedor: Adriana') < supplierPages[0].indexOf('Vendedor: Luiz'),
+  );
+  assert.ok(supplierPages[0].includes('Produto M1'));
+  assert.ok(supplierPages[0].includes('Produto M2'));
+  assert.equal(supplierPages[0].includes('Produto P'), false);
+  assert.ok(supplierPages[1].includes('Produto P'));
+  assert.equal(supplierPages[1].includes('Produto M1'), false);
+  assert.match(html, /break-before-page/);
+  assert.ok(html.includes('[&_thead]:[display:table-header-group]'));
   assert.equal((html.match(/<tr><td>/g) || []).length, 3);
   assert.equal(html.includes('R$'), false);
 });

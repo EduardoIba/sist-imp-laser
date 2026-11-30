@@ -59,7 +59,7 @@ test('Impressão de uma solicitação inclui comprados e pendentes, sem misturar
   const html = buildDispatchPrintHtml(batch.rows, { batchLabel: batch.label });
   for (const text of ['Lote 002', 'Produto comprado', 'Produto pendente', 'Cliente A', 'Cliente B'])
     assert.ok(html.includes(text));
-  assert.equal((html.match(/class="supplierPage"/g) || []).length, 2);
+  assert.equal((html.match(/data-print-page="true"/g) || []).length, 2);
   assert.ok(!html.includes('Outro lote'));
   assert.ok(!html.includes('R$'));
   assert.deepEqual(db, before);

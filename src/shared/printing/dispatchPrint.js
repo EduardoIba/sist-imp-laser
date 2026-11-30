@@ -40,32 +40,48 @@ export function buildDispatchPrintHtml(
   const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
   const compare = (a, b) =>
     Number(a.missing) - Number(b.missing) || collator.compare(a.name, b.name);
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Import Laser — Conferência de expedição</title>
-<style>
-@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:11pt Arial,sans-serif;color:#111;margin:0}.supplierPage+.supplierPage{break-before:page;page-break-before:always}h1{font-size:17pt;margin:0 0 5mm}.supplierTitle{font-size:15pt;font-weight:bold;margin:3mm 0}header p{margin:2mm 0;font-size:10pt}h2{font-size:13pt;margin:7mm 0 3mm;break-after:avoid}table{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:5mm}th,td{border:1px solid #aaa;padding:3mm;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#eee}th:first-child{width:23%}th:nth-child(2){width:18%}th:nth-child(3){width:10%;text-align:center}td:nth-child(3){text-align:center}thead{display:table-header-group}tr{break-inside:avoid}.notice{border:1px solid #888;padding:3mm;font-size:10pt}footer{margin-top:6mm;font-size:9pt;color:#444}
-</style></head><body>
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Import Laser — Conferência de expedição</title></head><body class="m-0 font-sans text-[11pt] text-[#111]">
 ${[...suppliers.values()]
   .sort(compare)
   .map(
     (
       supplier,
       index,
-    ) => `<section class="supplierPage" data-supplier="${escapeHtml(supplier.name)}"><header><h1>IMPORT LASER · Conferência de expedição</h1><div class="supplierTitle">Fornecedor: ${escapeHtml(supplier.name)}</div>${batchLabel ? `<p>Solicitação: ${escapeHtml(batchLabel)}</p>` : ''}<p>Destinação dos itens por vendedor</p><p>Emitido em ${escapeHtml(createdAt.toLocaleString('pt-BR'))} · ${supplier.count} item(ns)</p></header>
-${unparsedCount && index === 0 ? `<p class="notice">A mensagem contém ${Number(unparsedCount)} texto(s) não convertido(s) em itens. Confira a prévia para garantir que todos os produtos foram incluídos.</p>` : ''}
+    ) => `<section class="[page:dispatch] ${index ? 'break-before-page' : ''}" data-print-page="true" data-print-supplier="${escapeHtml(supplier.name)}"><header><h1 class="mb-[5mm] mt-0 text-[17pt]">IMPORT LASER · Conferência de expedição</h1><div class="my-[3mm] text-[15pt] font-bold">Fornecedor: ${escapeHtml(supplier.name)}</div>${batchLabel ? `<p class="my-[2mm] text-[10pt]">Solicitação: ${escapeHtml(batchLabel)}</p>` : ''}<p class="my-[2mm] text-[10pt]">Destinação dos itens por vendedor</p><p class="my-[2mm] text-[10pt]">Emitido em ${escapeHtml(createdAt.toLocaleString('pt-BR'))} · ${supplier.count} item(ns)</p></header>
+${unparsedCount && index === 0 ? `<p class="border border-[#888] p-[3mm] text-[10pt]">A mensagem contém ${Number(unparsedCount)} texto(s) não convertido(s) em itens. Confira a prévia para garantir que todos os produtos foram incluídos.</p>` : ''}
 ${[...supplier.sellers.values()]
   .sort(compare)
   .map(
     (
       seller,
-    ) => `<section><h2>Vendedor: ${escapeHtml(seller.name)}</h2><table><thead><tr><th>Cliente</th><th>Fornecedor</th><th>Qtd.</th><th>Item / descrição</th></tr></thead><tbody>
+    ) => `<section><h2 class="mb-[3mm] mt-[7mm] text-[13pt] [break-after:avoid]">Vendedor: ${escapeHtml(seller.name)}</h2><table class="mb-[5mm] w-full table-fixed border-collapse [&_th]:border [&_th]:border-[#aaa] [&_th]:p-[3mm] [&_th]:text-left [&_th]:align-top [&_th]:whitespace-pre-wrap [&_th]:[overflow-wrap:anywhere] [&_td]:border [&_td]:border-[#aaa] [&_td]:p-[3mm] [&_td]:text-left [&_td]:align-top [&_td]:whitespace-pre-wrap [&_td]:[overflow-wrap:anywhere] [&_th]:bg-[#eee] [&_th:first-child]:w-[23%] [&_th:nth-child(2)]:w-[18%] [&_th:nth-child(3)]:w-[10%] [&_th:nth-child(3)]:text-center [&_td:nth-child(3)]:text-center [&_thead]:[display:table-header-group] [&_tr]:[break-inside:avoid]"><thead><tr><th>Cliente</th><th>Fornecedor</th><th>Qtd.</th><th>Item / descrição</th></tr></thead><tbody>
 ${seller.items.map((item) => `<tr><td>${escapeHtml(item.client?.trim() || 'Cliente não informado')}</td><td>${escapeHtml(item.supplier?.trim() || 'Fornecedor não informado')}</td><td>${escapeHtml(item.quantity)}</td><td>${escapeHtml(item.sku?.trim() || 'Item não informado')}</td></tr>`).join('\n')}
 </tbody></table></section>`,
   )
   .join(
     '\n',
-  )}<footer>Folha para conferência e destinação dos itens na expedição.</footer></section>`,
+  )}<footer class="mt-[6mm] text-[9pt] text-[#444]">Folha para conferência e destinação dos itens na expedição.</footer></section>`,
   )
   .join('\n')}</body></html>`;
+}
+
+function copyStylesheets(sourceDocument, targetDocument) {
+  const pending = [];
+  for (const source of sourceDocument.head.querySelectorAll('style, link[rel="stylesheet"]')) {
+    const clone = source.cloneNode(true);
+    if (clone.tagName === 'LINK') {
+      pending.push(
+        new Promise((resolve, reject) => {
+          clone.addEventListener('load', resolve, { once: true });
+          clone.addEventListener('error', reject, { once: true });
+          targetDocument.head.appendChild(clone);
+        }),
+      );
+    } else {
+      targetDocument.head.appendChild(clone);
+    }
+  }
+  return Promise.all(pending);
 }
 
 export function printDispatch(items, options) {
@@ -76,11 +92,12 @@ export function printDispatch(items, options) {
   frame.title = 'Impressão para conferência de expedição';
   frame.setAttribute('aria-hidden', 'true');
   frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
-  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;height:1px;border:0';
+  frame.className = 'fixed -left-[10000px] top-0 h-px w-[210mm] border-0';
   return new Promise((resolve, reject) => {
-    frame.onload = () => {
+    frame.onload = async () => {
       try {
         const target = frame.contentWindow;
+        await copyStylesheets(document, target.document);
         target.addEventListener('afterprint', () => frame.remove(), { once: true });
         target.focus();
         target.print();
