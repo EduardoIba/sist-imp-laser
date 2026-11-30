@@ -8,6 +8,38 @@ import {
   validAccessKey,
 } from './receivingWorkflow.js';
 
+test('Previa prioriza criacao original dentro do mesmo lote', () => {
+  const pending = [
+    {
+      request_id: 'second',
+      batch_sequence: 7,
+      created_at: '2026-02-02T10:00:00Z',
+      customer_position: 1,
+      item_position: 1,
+      supplier_id: 'supplier',
+      product_id: 'p',
+      pending_quantity: 1,
+    },
+    {
+      request_id: 'first',
+      batch_sequence: 7,
+      created_at: '2026-02-02T09:00:00Z',
+      customer_position: 99,
+      item_position: 99,
+      supplier_id: 'supplier',
+      product_id: 'p',
+      pending_quantity: 1,
+    },
+  ];
+  const rows = previewDistribution(
+    [{ id: 'line', item_number: 1, received: '1', productId: 'p', unit: 'UN' }],
+    pending,
+    [{ id: 'p', name: 'Produto', unit: 'UN' }],
+    'supplier',
+  );
+  assert.equal(rows[0].request_id, 'first');
+});
+
 test('Leitura de chave preserva os dígitos, valida o checksum e rejeita entrada parcial', () => {
   assert.equal(accessKey(' 4126 1100-1234\r\n'), '412611001234');
   assert.equal(validAccessKey('35261198765432000199550010000001231111111111'), false);

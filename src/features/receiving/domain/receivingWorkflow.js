@@ -26,15 +26,23 @@ export function previewDistribution(items, pending, products, supplier) {
   const catalog = new Map(products.map((product) => [product.id, product]));
   const balances = pending
     .filter((row) => row.supplier_id === supplier && row.product_id)
-    .sort(
-      (a, b) =>
-        a.batch_sequence - b.batch_sequence ||
-        a.customer_position - b.customer_position ||
-        a.item_position - b.item_position,
-    )
+    .sort((a, b) => {
+      const lotOrder = a.batch_sequence - b.batch_sequence;
+      if (lotOrder) return lotOrder;
+      const createdA = a.created_at || '';
+      const createdB = b.created_at || '';
+      if (createdA || createdB)
+        return (
+          createdA.localeCompare(createdB) ||
+          String(a.request_id || a.id).localeCompare(String(b.request_id || b.id))
+        );
+      return a.customer_position - b.customer_position || a.item_position - b.item_position;
+    })
     .map((row) => ({ ...row, left: Math.round(Number(row.pending_quantity) * 10000) }));
   const rows = [];
   for (const item of [...items].sort((a, b) => a.item_number - b.item_number)) {
+    const originalProductId = item.product_id ?? item.productId;
+    if (item.productId !== originalProductId && item.substitutionDecision !== 'accepted') continue;
     const product = catalog.get(item.productId);
     if (
       !product ||

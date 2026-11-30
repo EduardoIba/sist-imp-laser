@@ -1,17 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Download, FileSpreadsheet, Search } from 'lucide-react';
-import { exportCsv, number } from '../domain/receivingWorkflow.js';
+import { number } from '../domain/receivingWorkflow.js';
+import { batchLabel, date, noteLabel, statusOf } from '../domain/receivingReports.js';
+import { useReceivingReports } from '../hooks/use-receiving-reports.js';
 
-const date = (value) => (value ? new Date(value).toLocaleDateString('pt-BR') : '—');
-export const batchLabel = (value) => 'Lote ' + String(value).padStart(3, '0');
-export const noteLabel = (note) => 'NF-e ' + note.invoice_number;
-const statusOf = (note) =>
-  note.status === 'received'
-    ? ['Finalizada', 'success']
-    : note.inspection?.status === 'in_progress'
-      ? ['Em conferência', 'blue']
-      : ['Aguardando', 'warning'];
-
+export { batchLabel, noteLabel };
 export function Badge({ tone = 'blue', children }) {
   return <span className={'rx-badge rx-' + tone}>{children}</span>;
 }
@@ -25,7 +18,7 @@ export function Stat({ label, value }) {
   );
 }
 
-export function NoteTable({ notes, open, busy }) {
+export function NoteTable({ notes, open, busy, readOnly = false }) {
   return (
     <div className="rx-table-wrap">
       <table className="rx-table">
@@ -36,7 +29,7 @@ export function NoteTable({ notes, open, busy }) {
             <th>Emissão</th>
             <th>Chave de acesso</th>
             <th>Status</th>
-            <th aria-label="Ações" />
+            {!readOnly && <th aria-label="Ações" />}
           </tr>
         </thead>
         <tbody>
@@ -46,6 +39,20 @@ export function NoteTable({ notes, open, busy }) {
               <tr key={note.id}>
                 <td>
                   <strong>{noteLabel(note)}</strong>
+                  {note.quantitySummary && (
+                    <small>
+                      Fiscal {number.format(note.quantitySummary.fiscal)} | Fisico{' '}
+                      {number.format(note.quantitySummary.physical)} | Alocado{' '}
+                      {number.format(note.quantitySummary.allocated)} | Saldo{' '}
+                      {number.format(
+                        Math.max(0, note.quantitySummary.fiscal - note.quantitySummary.allocated),
+                      )}{' '}
+                      | Excesso{' '}
+                      {number.format(
+                        Math.max(0, note.quantitySummary.physical - note.quantitySummary.fiscal),
+                      )}
+                    </small>
+                  )}
                   <small>Série {note.series}</small>
                 </td>
                 <td>{note.supplierName}</td>
@@ -56,11 +63,13 @@ export function NoteTable({ notes, open, busy }) {
                 <td>
                   <Badge tone={tone}>{status}</Badge>
                 </td>
-                <td>
-                  <button className="rx-text-button" disabled={busy} onClick={() => open(note)}>
-                    {note.status === 'received' ? 'Ver conferência' : 'Abrir'}
-                  </button>
-                </td>
+                {!readOnly && (
+                  <td>
+                    <button className="rx-text-button" disabled={busy} onClick={() => open(note)}>
+                      {note.status === 'received' ? 'Ver conferência' : 'Abrir'}
+                    </button>
+                  </td>
+                )}
               </tr>
             );
           })}
@@ -87,98 +96,30 @@ export default function ReceivingReports({
   open,
   resolve,
   busy,
+  readOnly = false,
+  canResolve = true,
 }) {
-  const [tab, setTab] = useState(
-    screen === 'pending' ? 'pending' : screen === 'history' ? 'all' : 'completed',
-  );
-  const [period, setPeriod] = useState('');
-  const [supplier, setSupplier] = useState('');
-  const [term, setTerm] = useState('');
-  const [exportOpen, setExportOpen] = useState(false);
-  const notesById = new Map(notes.map((note) => [note.id, note]));
-  const query = term.trim().toLocaleLowerCase('pt-BR');
-  const matches = (...fields) => fields.join(' ').toLocaleLowerCase('pt-BR').includes(query);
-  const after = period ? Date.now() - Number(period) * 86400000 : 0;
-  const dateMatches = (value) => !after || (value && new Date(value).getTime() >= after);
-  const vendorMatches = (id) => !supplier || id === supplier;
-  const filteredNotes = notes.filter(
-    (note) =>
-      vendorMatches(note.supplier_id) &&
-      dateMatches(tab === 'completed' ? note.inspection?.completed_at : note.issued_at) &&
-      matches(note.invoice_number, note.access_key, note.supplierName) &&
-      (tab !== 'completed' || note.status === 'received'),
-  );
-  const filteredPending = pending.filter(
-    (row) =>
-      vendorMatches(row.supplier_id) &&
-      dateMatches(row.confirmed_at) &&
-      matches(
-        row.customer_name,
-        row.product_name,
-        row.supplier_name,
-        batchLabel(row.batch_sequence),
-      ),
-  );
-  const filteredAlerts = alerts.filter((row) => {
-    const note = notesById.get(row.invoice_id);
-    return (
-      vendorMatches(note?.supplier_id) &&
-      dateMatches(row.created_at) &&
-      matches(row.description, row.resolution_notes, note?.invoice_number, note?.supplierName)
-    );
-  });
-
-  function download() {
-    const [headers, rows] =
-      tab === 'pending'
-        ? [
-            ['Prioridade', 'Fornecedor', 'Cliente', 'Produto', 'Saldo', 'Status'],
-            filteredPending.map((row) => [
-              batchLabel(row.batch_sequence),
-              row.supplier_name,
-              row.customer_name,
-              row.product_name,
-              number.format(row.pending_quantity),
-              'Pendente',
-            ]),
-          ]
-        : tab === 'issues'
-          ? [
-              ['Nota fiscal', 'Ocorrência', 'Data', 'Status', 'Resolução'],
-              filteredAlerts.map((row) => [
-                notesById.get(row.invoice_id)?.invoice_number,
-                row.description,
-                date(row.created_at),
-                row.status === 'resolved' ? 'Resolvida' : 'Em aberto',
-                row.resolution_notes,
-              ]),
-            ]
-          : [
-              ['Nota fiscal', 'Fornecedor', 'Emissão', 'Chave de acesso', 'Status'],
-              filteredNotes.map((note) => [
-                noteLabel(note),
-                note.supplierName,
-                date(note.issued_at),
-                note.access_key,
-                statusOf(note)[0],
-              ]),
-            ];
-    const url = URL.createObjectURL(
-      new Blob([exportCsv(headers, rows)], { type: 'text/csv;charset=utf-8' }),
-    );
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'import-laser-conferencia-' + tab + '.csv';
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setExportOpen(false);
-  }
-
-  const heading = {
-    reports: 'Relatórios de conferência',
-    history: 'Histórico de notas',
-    pending: 'Pendências',
-  }[screen];
+  const {
+    tab,
+    setTab,
+    period,
+    setPeriod,
+    supplier,
+    setSupplier,
+    term,
+    setTerm,
+    exportOpen,
+    setExportOpen,
+    notesById,
+    filteredNotes,
+    filteredPending,
+    filteredAlerts,
+    quantityTotals,
+    pendingDemand,
+    excessQuantity,
+    download,
+    heading,
+  } = useReceivingReports({ screen, notes, pending, alerts });
   return (
     <>
       <header className="rx-header">
@@ -273,6 +214,13 @@ export default function ReceivingReports({
           value={filteredNotes.filter((note) => note.status === 'received').length}
         />
       </div>
+      <div className="rx-stats rx-quantity-stats" aria-label="Totais de quantidades filtradas">
+        <Stat label="Quantidade fiscal" value={number.format(quantityTotals.fiscal)} />
+        <Stat label="Quantidade física" value={number.format(quantityTotals.physical)} />
+        <Stat label="Quantidade alocada" value={number.format(quantityTotals.allocated)} />
+        <Stat label="Saldo pendente de solicitações" value={number.format(pendingDemand)} />
+        <Stat label="Excesso físico" value={number.format(excessQuantity)} />
+      </div>
       <section className="rx-card">
         <h2>
           {
@@ -335,7 +283,7 @@ export default function ReceivingReports({
                   </small>
                   {row.resolution_notes && <p>{row.resolution_notes}</p>}
                 </div>
-                {row.status === 'open' && (
+                {canResolve && row.status === 'open' && (
                   <form
                     onSubmit={(event) => {
                       event.preventDefault();
@@ -356,7 +304,7 @@ export default function ReceivingReports({
             {!filteredAlerts.length && <p className="rx-empty">Nenhuma divergência encontrada.</p>}
           </div>
         ) : (
-          <NoteTable notes={filteredNotes} open={open} busy={busy} />
+          <NoteTable notes={filteredNotes} open={open} busy={busy} readOnly={readOnly} />
         )}
       </section>
     </>

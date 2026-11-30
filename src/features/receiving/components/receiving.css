@@ -704,3 +704,46 @@
     max-width: none;
   }
 }
+.rx-buyer-alerts-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rx-buyer-alerts-title > div {
+  flex: 1;
+}
+.rx-buyer-alerts-title h2,
+.rx-buyer-alerts-title p {
+  margin: 0;
+}
+.rx-buyer-alerts-title p {
+  color: var(--muted, #64748b);
+}
+.rx-buyer-alerts ul {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rx-buyer-alerts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border, #e2e8f0);
+}
+.rx-buyer-alerts li small {
+  color: var(--muted, #64748b);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .rx-buyer-alerts li {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .rx-buyer-alerts-title {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
