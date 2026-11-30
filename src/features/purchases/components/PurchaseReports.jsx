@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { usePurchaseReports } from '../hooks/use-purchase-reports.js';
 import Table from './RequestTable.jsx';
 import { isPurchased, purchaseDateLabel } from '../domain/purchases.js';
-import { lastPaidPrices, purchasePeriod, purchaseReport } from '../domain/purchaseReports.js';
+import { lastPaidPrices } from '../domain/purchaseReports.js';
 const currency = (value) =>
   Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -93,33 +94,29 @@ export default function PurchaseReports({
   edit,
   initialSeller = '',
 }) {
-  const [dates, setDates] = useState(() =>
-    period === 'personalizado' && savedDates ? savedDates : purchasePeriod(period),
-  );
-  const [client, setClient] = useState('');
-  const [seller, setSeller] = useState(initialSeller);
-  const [groupBy, setGroupBy] = useState('client');
-  useEffect(() => {
-    if (period !== 'personalizado') setDates(purchasePeriod(period));
-  }, [period]);
-  const invalid = dates.from && dates.to && dates.from > dates.to;
-  const report = purchaseReport(rows, { ...dates, supplier, client, seller, search });
-  const names = (field) =>
-    [...new Set(rows.filter(isPurchased).map((row) => row[field]?.trim() || 'Não informado'))].sort(
-      (a, b) => a.localeCompare(b, 'pt-BR'),
-    );
-  function changeDate(field, value) {
-    const next = { ...dates, [field]: value };
-    setDates(next);
-    onDatesChange(next);
-    onCustomPeriod();
-  }
-  const summaries =
-    groupBy === 'client'
-      ? report.byClient
-      : groupBy === 'seller'
-        ? report.bySeller
-        : report.bySupplier;
+  const {
+    dates,
+    client,
+    setClient,
+    seller,
+    setSeller,
+    groupBy,
+    setGroupBy,
+    invalid,
+    report,
+    names,
+    changeDate,
+    summaries,
+  } = usePurchaseReports({
+    rows,
+    period,
+    supplier,
+    search,
+    onCustomPeriod,
+    savedDates,
+    onDatesChange,
+    initialSeller,
+  });
   return (
     <div className="panel purchaseReports">
       <h2>Relatórios de compras</h2>

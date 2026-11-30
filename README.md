@@ -30,7 +30,7 @@ Abra o endereço informado pelo Vite. A instalação do Node.js é necessária. 
 
 ## Supabase de desenvolvimento
 
-O arquivo `.env.development` contém a URL e a chave publicável do projeto de testes `fqippqnarynmtxwbkurx`. Execute `npm.cmd run dev` e abra a URL exibida pelo Vite. A tela pede **Usuário** e **Senha**. Para gerar um build apontado ao mesmo projeto, use `npm.cmd run build -- --mode development`. Guarde senhas e chaves privilegiadas fora das variáveis `VITE_*`.
+O arquivo `.env.development` contém a URL e a chave publicável do único projeto Supabase conectado `fqippqnarynmtxwbkurx`. Esse banco está sendo usado para desenvolvimento, embora o CLI o identifique como `production`; ainda não existe um ambiente próprio de produção. Execute `npm.cmd run dev` e abra a URL exibida pelo Vite. A tela pede **Usuário** e **Senha**. Para gerar um build apontado ao mesmo projeto, use `npm.cmd run build -- --mode development`. Guarde senhas e chaves privilegiadas fora das variáveis `VITE_*`.
 
 ### Ativar o acesso Master de Eduardo
 
@@ -71,7 +71,7 @@ Em **Conferência de NF-e → Cadastro fiscal**, um administrador vincula o CNPJ
 
 ### Testes
 
-Execute `npm.cmd test`, `npm.cmd run build -- --mode development` e `npm.cmd run format:check`. O teste em `supabase/tests/workflow.sql` usa dados fictícios em uma transação com rollback. Execute-o apenas no projeto de testes vazio. Ele verifica bloqueios de acesso, revisão concorrente, saldo entre notas, correção de parcelas, prioridade e idempotência.
+Execute `npm.cmd test`, `npm.cmd run build -- --mode development` e `npm.cmd run format:check`. Os scripts `supabase/tests/*.sql` usam dados fictícios em transações com rollback; podem ser executados com `npx --yes supabase db query --remote --file <arquivo> --yes` no projeto conectado. Confirme que cada script termina com o resultado `_ok` e preserve o `rollback`.
 
 O teste em `supabase/tests/master_login.sql` verifica a reserva do alias, a atribuição do perfil Master e as permissões RLS dos três perfis em uma transação com rollback.
 O teste `node scripts/check-login-ui.mjs [URL do aplicativo] [URL de depuração]` usa um Chrome isolado e respostas Supabase simuladas para verificar login, troca de módulo, leitura de chave, importação alternativa, rascunho, finalização, distribuição, relatórios e largura móvel.
@@ -137,6 +137,12 @@ O teste de interface usa node scripts/check-import-ui.mjs [URL do aplicativo] [U
 
 Nesse modo, os dados ficam no navegador, sem sincronização entre computadores, navegadores ou portas. As cópias locais dependem da conservação do armazenamento desse navegador. Baixe o JSON para manter uma cópia independente.
 
+## Revisões de conferência
+
+Na conferência, uma substituição física exige justificativa e decisão explícita. **Aceitar** inclui a quantidade na distribuição pela prioridade normal. **Deixar pendente** registra alerta para Compras e mantém a quantidade sem alocação, inclusive após finalizar a nota.
+
+Em Orçamentos, PDFs com texto tabular são lidos localmente no navegador. Cada linha candidata exige revisão humana antes de ser salva; nenhuma equivalência ou vínculo com solicitação é inferido. PDF digitalizado ou sem cabeçalho reconhecido continua no fluxo de transcrição manual. O arquivo original permanece privado.
+
 ## Fornecedores e vendedores
 
 Em Configurações, informe o nome e clique em Adicionar fornecedor. O cadastro usa a mesma lista dos formulários e do interpretador de WhatsApp; nomes vazios ou duplicados (incluindo variações de caixa, acentos e espaços) são rejeitados.
@@ -165,3 +171,34 @@ Impressão e exclusão por solicitação: use Imprimir no lote aberto ou no hist
 Validação: 84 testes automatizados, teste de interface em Chrome isolado e npm run build concluídos.
 
 Equivalência permanente de demanda: descrições de toner/cartucho TN2340, completas (TN2340/TN2370/TN630/TN660 2.6K) ou curtas, com C/ ou P/, hífens ou diferenças de caixa, são somadas no ranking de itens mais comprados. A regra fica no código purchaseReports.js e se aplica automaticamente a compras antigas e futuras, sem modificar registros originais. Chips e fotocondutores continuam separados.
+
+## Fluxo Supabase por empresa
+
+O fluxo em nuvem exige aplicar, na ordem, as migrations em `supabase/migrations`. O primeiro administrador cadastra cada empresa recebedora e seu CNPJ na tela **Empresas e acessos**. O acesso a uma empresa deve ser concedido para cada perfil; contas com mais de uma empresa selecionam o contexto antes de operar.
+
+Contas de vendedor continuam sendo provisionadas no Supabase Auth e em `user_profiles` pelo processo administrativo vigente. Depois, o administrador concede acesso à empresa e vincula a conta ao cadastro correspondente em **Empresas e acessos**. Sem esse vínculo, o servidor rejeita novas solicitações. Compras pode classificar solicitações sem fornecedor e fechar lotes; somente lotes fechados participam da distribuição da Conferência.
+
+O XML é validado no servidor contra o CNPJ ativo da empresa selecionada, tanto na importação quanto antes de finalizar. Não configure CNPJ em variável de ambiente nem no código. Registros antigos sem empresa permanecem sem associação inferida e ficam no fluxo legado.
+
+Há um único projeto Supabase conectado (`fqippqnarynmtxwbkurx`). O usuário autorizou usá-lo até existir um ambiente próprio de produção. As migrations locais até `20261130150000` estão aplicadas e sincronizadas com esse banco. Os testes transacionais `workflow.sql`, `company_lot_workflow.sql`, `master_login.sql` e `sefaz_automation.sql` passaram em 2026-11-30. O projeto aparece como `production` no CLI, mas não é um ambiente de produção operacional separado.
+## Automação SEFAZ e certificado A1
+
+O fluxo começa pela leitura/digitação da chave na **Nova conferência**. Uma chave nova cria consulta persistida por empresa e chave; a tela acompanha status e mantém **Importar XML** disponível. Um XML recuperado só entra no recebimento depois das validações fiscais e do CNPJ da empresa. A Ciência da Emissão requer configuração e autorização fiscal. A Confirmação exige recebimento finalizado e aprovação administrativa explícita com justificativa. Eventos de produção iniciam desligados.
+
+### Implantação
+
+1. Mantenha as migrations em `supabase/migrations` aplicadas e sincronizadas no projeto único atual. A última migration aplicada é `20261130150000_import_laser_buyer_snapshot_purchase_semantics.sql`; confira o histórico antes de novas alterações. Não há ambiente separado de produção nesta etapa.
+2. Implante as funções `sefaz-management` e `sefaz-lookup`. Configure `SEFAZ_CONNECTOR_URL` e `SEFAZ_INTERNAL_TOKEN` como segredos das Edge Functions. `SUPABASE_URL` e `SUPABASE_ANON_KEY` são variáveis padrão. Não use service-role key no navegador.
+3. Prepare Node 22 em `services/sefaz-connector`. Copie `.env.example` para configuração fora do Git, use token aleatório forte compartilhado com Edge Functions, instale dependências e execute `npm start` sob supervisor.
+4. Configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SEFAZ_INTERNAL_TOKEN`, endpoints oficiais distribuição/evento e `SEFAZ_NFE_ENVIRONMENT=homologation` no conector. Mantenha-o atrás de HTTPS/reverse proxy com autenticação e restrição de rede; nunca exponha rota sem autenticação. Não registre bodies, PFX, senha, PEM, Authorization header ou XML integral.
+5. A tela **Empresas e acessos** permite enviar `.pfx`/`.p12` por empresa. Backend confere senha, CNPJ titular e validade; Vault guarda Base64 e senha separadamente. Substituições mantêm trilha administrativa.
+6. Teste chave autorizada de homologação em **Testar mTLS e autenticação**. Confira protocolo/cStat e histórico. Build do frontend não comprova mTLS, assinatura fiscal, XSD nem disponibilidade de XML.
+7. Mantenha Ciência/Confirmação e produção desligadas até o responsável fiscal aprovar e registrar autorização. Esta implementação não autoriza transmissão real.
+
+O conector consulta fila Supabase de forma assíncrona com limite/backoff. SEFAZ pode retornar somente resumo, ainda não liberar XML ou rejeitar consulta; interface mantém estado e alternativa manual. Consulta/importação não finaliza recebimento nem movimenta estoque/ERP.
+
+### Verificação e limites atuais
+
+Regras têm testes unitários em `src/features/receiving/domain/sefazWorkflow.test.js`. Testes do conector (incluindo PFX sintético, assinatura XML, chave, SOAP, gzip e retry) rodam em `services/sefaz-connector` com `npm test`. Testes de banco/RLS em `supabase/tests/sefaz_automation.sql` requerem PostgreSQL/Supabase. Homologação real requer credenciais de teste autorizadas, nunca certificado de produção.
+
+O mTLS está num serviço Node privado porque o runtime Supabase Edge não foi iniciado neste ambiente para provar compatibilidade. Validação operacional ainda precisa provar endpoints, schemas, assinatura XML, status/cancelamento e homologação SEFAZ vigentes. Nenhum certificado real foi usado e nenhum evento fiscal real foi transmitido durante desenvolvimento. As automações de eventos fiscais permanecem desabilitadas até autorização registrada pelo responsável fiscal.

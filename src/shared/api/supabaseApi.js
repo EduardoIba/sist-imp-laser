@@ -68,8 +68,40 @@ export function createSupabaseApi(url, key, accessToken) {
         body: { refresh_token: refreshToken },
       }),
     signOut: () => request('/auth/v1/logout?scope=local', { method: 'POST' }),
+    user: () => request('/auth/v1/user', { method: 'GET' }),
     rpc: (name, body = {}, query) =>
       request(`/rest/v1/rpc/${name}${query ? '?' + new URLSearchParams(query) : ''}`, { body }),
+    invokeFunction: (name, body = {}) => request(`/functions/v1/${name}`, { body }),
     select: (table, query) => request(`/rest/v1/${table}?${new URLSearchParams(query)}`),
+    async uploadObject(bucket, path, file) {
+      const response = await fetch(new URL(`/storage/v1/object/${bucket}/${path}`, url), {
+        method: 'POST',
+        headers: {
+          apikey: key,
+          ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+          'Content-Type': file.type || 'application/octet-stream',
+          'x-upsert': 'false',
+        },
+        body: file,
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok)
+        throw new Error(
+          data?.message || data?.error || `Supabase Storage: HTTP ${response.status}`,
+        );
+      return data;
+    },
+    async removeObject(bucket, path) {
+      return request(`/storage/v1/object/${bucket}/${path}`, { method: 'DELETE' });
+    },
+    async signedObjectUrl(bucket, path) {
+      const result = await request(`/storage/v1/object/sign/${bucket}/${path}`, {
+        body: { expiresIn: 300 },
+      });
+      const signedPath = result.signedURL.startsWith('/storage/v1')
+        ? result.signedURL
+        : `/storage/v1${result.signedURL.startsWith('/') ? result.signedURL : `/${result.signedURL}`}`;
+      return new URL(signedPath, url).href;
+    },
   };
 }

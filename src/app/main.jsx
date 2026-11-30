@@ -27,6 +27,10 @@ import {
 } from '../features/purchases/domain/purchases.js';
 import WhatsAppImport from '../features/purchases/components/WhatsAppImport.jsx';
 import ImportHistory from '../features/purchases/components/ImportHistory.jsx';
+import BuyerLots from '../features/purchases/components/BuyerLots.jsx';
+import BuyerBudgets from '../features/purchases/components/BuyerBudgets.jsx';
+import BuyerReceivingReports from '../features/receiving/components/BuyerReceivingReports.jsx';
+import BuyerReceivingAlerts from '../features/receiving/components/BuyerReceivingAlerts.jsx';
 import { deleteRequestBatch } from '../features/purchases/domain/batchActions.js';
 import { printDispatch } from '../shared/printing/dispatchPrint.js';
 import {
@@ -55,6 +59,11 @@ function App({
   onSignOut,
   sessionError,
   occurrences,
+  company,
+  companyOptions = [],
+  onCompanyChange,
+  onManageCompanies,
+  api,
 } = {}) {
   const [boot] = useState(() => {
     if (saveCloud) return { db: { ...initial, ...cloudData }, error: '' };
@@ -422,9 +431,17 @@ function App({
     <div className="buy-shell">
       <div className="app">
         <Sidebar
-          items={sidebarOptions('buyer', role || 'administrador')}
+          items={[
+            ...sidebarOptions('buyer', role || 'administrador'),
+            ...(api && company ? [{ id: 'Orçamentos', label: 'Orçamentos' }] : []),
+            ...(onManageCompanies ? [{ id: 'companies', label: 'Empresas e acessos' }] : []),
+          ]}
           active={tab}
           onNavigate={(x) => {
+            if (x === 'companies') {
+              onManageCompanies?.();
+              return;
+            }
             setSelectedIds([]);
             setOrderGroups(null);
             if (x === 'Relatórios') setReportSeller('');
@@ -456,6 +473,26 @@ function App({
               <p>Controle de solicitações e compras por fornecedor, vendedor e cliente.</p>
             </div>
             <div className="buy-header-controls">
+              {companyOptions.length > 1 && (
+                <label className="company-context">
+                  Empresa
+                  <select
+                    value={company?.company_id || ''}
+                    onChange={(event) => onCompanyChange?.(event.target.value)}
+                  >
+                    {companyOptions.map((row) => (
+                      <option key={row.company_id} value={row.company_id}>
+                        {row.legal_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {onManageCompanies && (
+                <button className="secondary" onClick={onManageCompanies}>
+                  Empresas e acessos
+                </button>
+              )}
               <button
                 className="primary"
                 onClick={() => {
@@ -470,6 +507,14 @@ function App({
               </button>
             </div>
           </header>
+          {api && company && (
+            <BuyerReceivingAlerts api={api} onOpenReports={() => setTab('Relatórios')} />
+          )}
+          {api && company && tab === 'Solicitações' && <BuyerLots api={api} company={company} />}
+          {api && company && tab === 'Orçamentos' && <BuyerBudgets api={api} company={company} />}
+          {api && company && tab === 'Relatórios' && (
+            <BuyerReceivingReports api={api} company={company} />
+          )}
           {sessionError && (
             <p className="toast" role="alert">
               {sessionError}
@@ -1054,8 +1099,10 @@ function App({
     </div>
   );
 }
-const cloudUrl = import.meta.env.VITE_SUPABASE_URL;
-const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const cloudUrl = import.meta.env.VITE_SUPABASE_URL || import.meta.env.NEXT_PUBLIC_SUPABASE_URL;
+const publishableKey =
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 createRoot(document.getElementById('root')).render(
   cloudUrl && publishableKey ? (
     <CloudApp Buyer={App} url={cloudUrl} publishableKey={publishableKey} />
