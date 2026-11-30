@@ -14,13 +14,13 @@ export default function ImportHistory({
       batch.rows.some((row) => visible.has(row.id)) || (includeEmpty && !batch.rows.length),
   );
   return (
-    <div className="importHistory">
-      <p className="muted">
+    <div className="mb-5 [&_label]:block [&_label]:max-w-[650px] [&_details]:mt-3 [&_details]:text-[13px]">
+      <p className="text-sm text-[#7c899c]">
         Cada lote corresponde a um salvamento. Abra uma solicitação para consultar ou corrigir
         somente seus produtos.
       </p>
-      <div className="tableWrap">
-        <table className="batchHistory">
+      <div className="overflow-auto">
+        <table className="[&_td]:align-top">
           <thead>
             <tr>
               <th>Solicitação</th>
@@ -38,7 +38,7 @@ export default function ImportHistory({
                   <td>
                     {batch.label}
                     {batch.legacy && (
-                      <small className="quantityBought">
+                      <small className="mt-[5px] block text-[11px] text-[#7c899c]">
                         Origem desconhecida; registros preservados sem formar um lote.
                       </small>
                     )}
@@ -54,7 +54,7 @@ export default function ImportHistory({
                       ? new Date(batch.createdAt).toLocaleString('pt-BR')
                       : 'Não informada'}
                   </td>
-                  <td className="batchStatus">
+                  <td className="flex flex-wrap gap-1.5 [&>span]:rounded-md [&>span]:bg-[#eef1f7] [&>span]:px-2 [&>span]:py-1 [&>span]:text-[11px]">
                     {['Pendente', 'Parcial', 'Comprado', 'Cancelado'].map((status) => {
                       const count = batch.rows.filter((row) => row.status === status).length;
                       return count ? (
@@ -67,7 +67,7 @@ export default function ImportHistory({
                   </td>
                   <td>
                     <button
-                      className="secondary"
+                      className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
                       aria-label={`Abrir ${batch.label}`}
                       onClick={() => onOpen(batch.id)}
                     >
@@ -75,7 +75,7 @@ export default function ImportHistory({
                     </button>{' '}
                     <button
                       type="button"
-                      className="secondary"
+                      className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
                       disabled={!batch.rows.length}
                       aria-label={`Imprimir ${batch.label}`}
                       onClick={() => onPrint(batch.id)}
@@ -85,7 +85,7 @@ export default function ImportHistory({
                     {!batch.legacy && (
                       <button
                         type="button"
-                        className="link danger"
+                        className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0] text-[#d44343]"
                         aria-label={`Excluir ${batch.label}`}
                         onClick={() => onDelete(batch.id)}
                       >
@@ -97,7 +97,7 @@ export default function ImportHistory({
               ))
             ) : (
               <tr>
-                <td className="empty" colSpan="6">
+                <td className="p-[35px] text-center text-[#8390a3]" colSpan="6">
                   Nenhuma solicitação encontrada.
                 </td>
               </tr>

@@ -17,11 +17,11 @@ const render = (props) => renderToStaticMarkup(React.createElement(Sidebar, prop
 
 test('Compras e Conferência compartilham estrutura e identidade de sidebar', () => {
   const shared = [
-    'il-sidebar-brand',
     'IMPORT LASER',
     'Gestão de Compras',
-    'il-sidebar-label',
-    'il-sidebar-profile',
+    'size-10',
+    'max-[700px]:overflow-x-auto',
+    'max-[700px]:hidden',
   ];
   const buyer = render({
     items: [{ id: 'Painel', label: 'Painel' }],
@@ -114,20 +114,16 @@ test('cartão mantém troca de módulo e saída e segue visível no mobile', asy
   });
   assert.match(markup, /Conferência/);
   assert.match(markup, /Sair/);
-  const css = await readFile(new URL('./sidebar.css', import.meta.url), 'utf8');
-  const mobile = css.slice(css.indexOf('@media (max-width: 700px)'));
-  assert.match(mobile, /\.il-sidebar nav\s*\{\s*display:\s*flex;\s*overflow-x:\s*auto;\s*\}/);
-  assert.doesNotMatch(mobile, /\.il-sidebar-profile\s*\{\s*display:\s*none\s*\}/);
-  const buyerCss = await readFile(new URL('../../styles/style.css', import.meta.url), 'utf8');
-  assert.match(buyerCss, /@media\s*\(max-width:\s*700px\)\s*\{[^}]*\.app\s*\{\s*display:\s*block;/);
-  const receivingCss = await readFile(
-    new URL('../receiving/components/receiving.css', import.meta.url),
+  const sidebar = await readFile(new URL('./Sidebar.jsx', import.meta.url), 'utf8');
+  assert.match(sidebar, /max-\[700px\]:flex max-\[700px\]:overflow-x-auto/);
+  assert.match(sidebar, /max-\[700px\]:hidden/);
+  const buyer = await readFile(new URL('../../app/main.jsx', import.meta.url), 'utf8');
+  assert.match(buyer, /max-\[700px\]:block/);
+  const receiving = await readFile(
+    new URL('../receiving/components/Receiving.jsx', import.meta.url),
     'utf8',
   );
-  assert.match(
-    receivingCss,
-    /@media\s*\(max-width:\s*700px\)\s*\{\s*\.rx-app\s*\{\s*display:\s*block;/,
-  );
+  assert.match(receiving, /max-\[700px\]:block/);
 });
 
 test.after(async () => vite.close());

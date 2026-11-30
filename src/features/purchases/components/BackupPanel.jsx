@@ -21,28 +21,31 @@ export default function BackupPanel({ db, cloud = false }) {
     }
   }
   return (
-    <details className="backupPanel">
+    <details className="mt-6 text-sm [&>summary]:cursor-pointer [&>summary]:text-[#53647c]">
       <summary>Backup de segurança</summary>
-      <p className="muted">
+      <p className="text-sm text-[#7c899c]">
         {cloud
           ? 'Baixe uma cópia dos dados de Compras disponíveis nesta sessão.'
           : 'A limpeza solicitada preserva uma cópia anterior neste navegador. Baixe o backup para guardá-lo também em arquivo. Os cadastros e as configurações continuam na base atual.'}
       </p>
-      <div className="requestActions">
+      <div className="flex flex-wrap gap-2.5">
         {!cloud && (
-          <button className="secondary" onClick={previousBackup}>
+          <button
+            className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={previousBackup}
+          >
             Baixar backup anterior à limpeza
           </button>
         )}
         <button
-          className="secondary"
+          className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
           onClick={() => downloadJson('import-laser-backup-atual.json', db)}
         >
           Baixar backup atual
         </button>
       </div>
       {feedback && (
-        <p role="status" className="muted">
+        <p role="status" className="text-sm text-[#7c899c]">
           {feedback}
         </p>
       )}

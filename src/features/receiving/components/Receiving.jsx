@@ -24,7 +24,6 @@ import {
   previewDistribution,
   validAccessKey,
 } from '../domain/receivingWorkflow.js';
-import './receiving.css';
 
 export { Occurrences } from './ReceivingShared.jsx';
 
@@ -33,9 +32,9 @@ const fiscalNamespace = 'http://www.portalfiscal.inf.br/nfe';
 
 function Header({ title, description, children }) {
   return (
-    <header className="rx-header">
+    <header className="mb-7 flex flex-row items-center justify-between gap-[18px] max-[640px]:mb-[17px] max-[640px]:items-start max-[640px]:gap-[10px] [&_h1]:my-[11px_0_6px] [&_h1]:text-[clamp(26px,3vw,34px)] [&_h1]:leading-[1.12] [&_h1]:tracking-[-0.025em] max-[640px]:[&_h1]:text-[23px] [&_p]:m-0 [&_p]:text-[13px] [&_p]:leading-[1.5] [&_p]:text-[#586e8d] max-[640px]:[&_p]:text-xs max-[640px]:[&_button]:max-w-[140px] max-[640px]:[&_button]:min-h-[37px] max-[640px]:[&_button]:px-[9px] max-[640px]:[&_button]:py-2 max-[640px]:[&_button]:text-[11px]">
       <div>
-        <span className="rx-eyebrow">IMPORT LASER / CONFERÊNCIA</span>
+        <span className="text-[11px] font-bold text-[#075dcf]">IMPORT LASER / CONFERÊNCIA</span>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
@@ -64,11 +63,14 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, onHistory
         title="Nova conferência"
         description="Leia a chave de acesso para iniciar o recebimento."
       >
-        <button className="rx-primary" onClick={onHistory}>
+        <button
+          className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[7px] rounded-[9px] border border-[#146fe5] bg-[#146fe5] px-4 py-3 text-[13px] font-semibold leading-[1.2] text-white hover:bg-[#095ecb] disabled:cursor-not-allowed disabled:opacity-[0.62]"
+          onClick={onHistory}
+        >
           Histórico de notas
         </button>
       </Header>
-      <section className="rx-card rx-identify">
+      <section className="min-w-0 rounded-[14px] bg-white p-[22px_24px] max-[1100px]:p-[18px] max-[640px]:p-[14px] [&+&]:mt-5 [&_h2]:mb-[14px] [&_h2]:mt-0 [&_h2]:text-[17px] [&_h3]:my-2 [&_h3]:text-[13px] [&>p]:m-0 [&>p]:text-[13px] [&>p]:leading-[1.5] [&>p]:text-[#586e8d] [&_form]:mt-[26px] [&_form_button]:min-w-[155px]">
         <h2>Identificação da NF-e</h2>
         <p>Leia o código de barras do DANFE com seu leitor ou digite a chave de 44 dígitos.</p>
         <form
@@ -78,7 +80,7 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, onHistory
           }}
         >
           <label htmlFor="rx-access-key">Chave de acesso</label>
-          <div className="rx-input-icon rx-key-input">
+          <div className="flex min-w-0 items-center gap-2 rounded-lg bg-[#eef3fb] px-3 text-[#617c9d] [&_input]:m-0 [&_input]:w-full [&_input]:border-0 [&_input]:bg-transparent [&_input]:pl-0 [&_input]:min-w-0 [&_svg]:flex-none mt-2 [&_input]:min-h-[53px] [&_input]:text-center [&_input]:tracking-[0.02em]">
             <Barcode size={18} />
             <input
               id="rx-access-key"
@@ -92,13 +94,16 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, onHistory
               placeholder="Escaneie a chave da nota fiscal (44 dígitos)"
             />
           </div>
-          <div className="rx-actions">
-            <button className="rx-primary" disabled={busy}>
+          <div className="mt-[17px] flex flex-wrap gap-2.5">
+            <button
+              className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[7px] rounded-[9px] border border-[#146fe5] bg-[#146fe5] px-4 py-3 text-[13px] font-semibold leading-[1.2] text-white hover:bg-[#095ecb] disabled:cursor-not-allowed disabled:opacity-[0.62]"
+              disabled={busy}
+            >
               {busy ? 'Aguarde…' : 'Consultar NF-e'}
             </button>
             <button
               type="button"
-              className="rx-secondary"
+              className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[7px] rounded-[9px] border border-transparent bg-white px-4 py-3 text-[13px] font-semibold leading-[1.2] text-[#172640] hover:bg-[#eef3fb] disabled:cursor-not-allowed disabled:opacity-[0.62]"
               disabled={busy}
               aria-expanded={showUpload}
               onClick={() => setShowUpload(!showUpload)}
@@ -107,14 +112,17 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, onHistory
             </button>
           </div>
         </form>
-        <div className="rx-notice" role="status">
+        <div
+          className="mt-[18px] rounded-lg bg-[#e7effe] px-4 py-[13px] text-[13px] text-[#234f90]"
+          role="status"
+        >
           {missing
             ? 'Chave ainda não encontrada na base. Importe o XML correspondente para continuar.'
             : 'A consulta busca notas já cadastradas. Para uma nota nova, importe o XML da NF-e.'}
         </div>
         {showUpload && (
           <form
-            className="rx-upload"
+            className="flex flex-wrap items-end gap-3 [&_label]:min-w-[min(260px,100%)] [&_label]:flex-1"
             onSubmit={(event) => {
               event.preventDefault();
               importXml(new FormData(event.currentTarget).get('file'));
@@ -131,13 +139,16 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, onHistory
                 disabled={busy}
               />
             </label>
-            <button className="rx-primary" disabled={busy}>
+            <button
+              className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[7px] rounded-[9px] border border-[#146fe5] bg-[#146fe5] px-4 py-3 text-[13px] font-semibold leading-[1.2] text-white hover:bg-[#095ecb] disabled:cursor-not-allowed disabled:opacity-[0.62]"
+              disabled={busy}
+            >
               <Upload size={15} /> Carregar XML
             </button>
           </form>
         )}
       </section>
-      <section className="rx-card rx-guide">
+      <section className="min-w-0 rounded-[14px] bg-white p-[22px_24px] [&+&]:mt-5 [&_h2]:mb-[14px] [&_h2]:mt-0 [&_h2]:text-[17px] [&_h3]:my-2 [&_h3]:text-[13px] min-h-[162px] [&_ol]:my-[18px_0_4px] [&_ol]:grid [&_ol]:grid-cols-3 [&_ol]:list-none [&_ol]:gap-5 [&_ol]:p-0 max-[860px]:[&_ol]:gap-[13px] max-[640px]:[&_ol]:grid-cols-1 [&_li]:flex [&_li]:items-start [&_li]:gap-[9px] [&_li>span]:grid [&_li>span]:size-[35px] [&_li>span]:flex-none [&_li>span]:place-items-center [&_li>span]:rounded-[9px] [&_li>span]:bg-[#e7effe] [&_li>span]:font-bold [&_li>span]:text-[#075fcf] [&_strong]:text-[13px] [&_p]:mt-1 [&_p]:text-xs [&_p]:leading-[1.45] [&_p]:text-[#586e8d]">
         <h2>Como funciona</h2>
         <ol>
           <li>
@@ -178,9 +189,13 @@ function Distribution({ rows, completed }) {
     groups.get(name).push(row);
   }
   return (
-    <section className="rx-card rx-distribution">
+    <section className="min-w-0 rounded-[14px] bg-white p-[22px_24px] [&+&]:mt-5 [&_h2]:mb-[14px] [&_h2]:mt-0 [&_h2]:text-[17px] [&_h3]:my-2 [&_h3]:text-[13px] space-y-4">
       <h2>{completed ? 'Distribuição registrada' : 'Distribuição sugerida'}</h2>
-      <div className="rx-segments" role="group" aria-label="Visualização da distribuição">
+      <div
+        className="flex flex-wrap gap-[7px] [&_button]:cursor-pointer [&_button]:rounded-lg [&_button]:border-0 [&_button]:bg-white [&_button]:px-[8px] [&_button]:py-[7px] [&_button]:text-xs [&_button]:text-[#172640] [&_button:hover]:bg-[#eef3fb] [&_button[aria-pressed=true]]:bg-[#e7effe] [&_button[aria-pressed=true]]:font-bold [&_button[aria-pressed=true]]:text-[#075fcf]"
+        role="group"
+        aria-label="Visualização da distribuição"
+      >
         <button type="button" aria-pressed={view === 'product'} onClick={() => setView('product')}>
           Por produto
         </button>
@@ -193,14 +208,17 @@ function Distribution({ rows, completed }) {
         </button>
       </div>
       {!groups.size && (
-        <p className="rx-empty">
+        <p className="p-4 text-center text-[13px] text-[#586e8d]">
           {completed
             ? 'Nenhuma alocação registrada.'
             : 'Informe as quantidades físicas para ver as alocações previstas.'}
         </p>
       )}
       {[...groups].map(([name, group]) => (
-        <div className="rx-distribution-group" key={name}>
+        <div
+          className="[&_ol]:mb-[14px] [&_ol]:grid [&_ol]:list-none [&_ol]:gap-1.5 [&_ol]:p-0 [&_li]:grid [&_li]:grid-cols-[auto_1fr_auto] [&_li]:items-center [&_li]:gap-2 [&_li]:rounded-[7px] [&_li]:bg-[#eef3fb] [&_li]:p-[10px] [&_li]:text-xs [&_li>span:first-child]:font-bold [&_li>span:first-child]:text-[#075fcf]"
+          key={name}
+        >
           <h3>{name}</h3>
           <ol>
             {group.map((row, index) => (
@@ -216,7 +234,7 @@ function Distribution({ rows, completed }) {
           </ol>
         </div>
       ))}
-      <p className="rx-caption">
+      <p className="mt-1 text-xs leading-[1.45] text-[#586e8d]">
         {completed
           ? 'Quantidades gravadas na finalização.'
           : 'Prévia por lote mais antigo e ordem original. Os saldos são recalculados ao finalizar.'}
@@ -271,11 +289,15 @@ function Inspection({
         title="Conferência de NF-e"
         description="Conferência física, cruzamento com solicitações e distribuição por prioridade."
       >
-        <button className="rx-primary" onClick={fresh} disabled={busy}>
+        <button
+          className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[7px] rounded-[9px] border border-[#146fe5] bg-[#146fe5] px-4 py-3 text-[13px] font-semibold leading-[1.2] text-white hover:bg-[#095ecb] disabled:cursor-not-allowed disabled:opacity-[0.62]"
+          onClick={fresh}
+          disabled={busy}
+        >
           <Plus size={16} /> Nova conferência
         </button>
       </Header>
-      <section className="rx-card rx-note-summary">
+      <section className="min-w-0 rounded-[14px] bg-white p-[22px_24px] [&+&]:mt-5 [&_h2]:mb-[14px] [&_h2]:mt-0 [&_h2]:text-[17px] [&_h3]:my-2 [&_h3]:text-[13px] grid grid-cols-[1fr_0.85fr_1.65fr_auto] items-center gap-[15px] max-[860px]:grid-cols-2 [&_div>span:first-child]:mb-1.5 [&_div>span:first-child]:block [&_div>span:first-child]:text-[10px] [&_div>span:first-child]:font-bold [&_div>span:first-child]:uppercase [&_div>span:first-child]:text-[#586e8d] [&_div>strong]:block [&_div>strong]:text-base [&_code]:block [&_code]:[overflow-wrap:anywhere] [&_code]:font-mono [&_code]:text-xs [&_code]:leading-[1.4] [&>div:last-child]:grid [&>div:last-child]:justify-items-start [&>div:last-child]:gap-1 [&>div:last-child>span]:m-0 [&>div:last-child>span]:text-[#17623c]">
         <div>
           <span>Fornecedor</span>
           <strong>{note.supplierName}</strong>
@@ -288,19 +310,23 @@ function Inspection({
           <span>Chave de acesso</span>
           <code>{note.access_key}</code>
         </div>
-        <div className="rx-summary-status">
+        <div className="grid justify-items-start gap-1">
           <Badge tone="success">{completed ? 'Finalizada' : 'XML carregado'}</Badge>
-          <button className="rx-text-button" onClick={download} disabled={busy}>
+          <button
+            className="inline-flex cursor-pointer items-center justify-center gap-[7px] bg-transparent px-0 py-[5px] text-[13px] font-semibold leading-[1.2] text-[#075fcf] hover:underline disabled:cursor-not-allowed disabled:opacity-[0.62]"
+            onClick={download}
+            disabled={busy}
+          >
             <Download size={14} /> Baixar XML
           </button>
         </div>
       </section>
       {locked && (
-        <div className="rx-notice">
+        <div className="mt-[18px] rounded-lg bg-[#e7effe] px-4 py-[13px] text-[13px] text-[#234f90]">
           Esta conferência está atribuída a outro usuário. A visualização está disponível.
         </div>
       )}
-      <div className="rx-stats">
+      <div className="my-4 grid grid-cols-4 gap-4 max-[640px]:grid-cols-2 max-[640px]:gap-2">
         <Stat label="Itens na NF-e" value={items.length} />
         <Stat
           label="Unidades recebidas"
@@ -321,10 +347,10 @@ function Inspection({
         }}
         noValidate
       >
-        <div className="rx-inspection-grid">
-          <section className="rx-card rx-products">
+        <div className="grid grid-cols-[minmax(0,1.75fr)_minmax(250px,1fr)] items-start gap-4 max-[1100px]:grid-cols-[minmax(0,1fr)_minmax(215px,0.65fr)] max-[860px]:grid-cols-1 [&>section+section]:mt-0">
+          <section className="min-w-0 rounded-[14px] bg-white p-[22px_24px] [&+&]:mt-5 [&_h2]:mb-[14px] [&_h2]:mt-0 [&_h2]:text-[17px] [&_h3]:my-2 [&_h3]:text-[13px]">
             <h2>Produtos da NF-e</h2>
-            <div className="rx-product-head">
+            <div className="grid grid-cols-[minmax(0,1fr)_55px_84px_75px] items-center gap-2 rounded-md bg-[#eef3fb] p-[9px] text-[10px] font-bold uppercase text-[#586e8d] max-[1100px]:grid-cols-[minmax(0,1fr)_36px_65px_63px] max-[640px]:grid-cols-[minmax(0,1fr)_34px_61px_58px] max-[640px]:gap-1">
               <span>Produto</span>
               <span>NF-e</span>
               <span>Conferido</span>
@@ -337,15 +363,18 @@ function Inspection({
                   10000
                 : 0;
               return (
-                <article className="rx-product-row" key={item.id}>
-                  <div className="rx-product-data">
+                <article
+                  className="border-b border-[#edf2f9] p-[10px_9px] last:border-0 [&_summary]:mt-[7px] [&_summary]:inline-flex [&_summary]:items-center [&_summary]:gap-0.5 [&_summary]:cursor-pointer [&_summary]:text-[11px] [&_summary]:text-[#586e8d]"
+                  key={item.id}
+                >
+                  <div className="grid grid-cols-[minmax(0,1fr)_55px_84px_75px] items-center gap-2 max-[1100px]:grid-cols-[minmax(0,1fr)_36px_65px_63px] max-[640px]:grid-cols-[minmax(0,1fr)_34px_61px_58px] max-[640px]:gap-1 [&_strong]:text-[13px] [&_small]:mt-[3px] [&_small]:block [&_small]:text-[11px] [&_small]:text-[#586e8d] [&_input]:m-0 [&_input]:w-full [&_input]:p-2 [&_input]:text-center">
                     <div>
                       <strong>{item.description}</strong>
                       <small>
                         Código fiscal: {item.supplier_product_code} · {item.unit}
                       </small>
                     </div>
-                    <strong className="rx-invoiced">{number.format(item.invoiced_quantity)}</strong>
+                    <strong className="text-[13px]">{number.format(item.invoiced_quantity)}</strong>
                     <input
                       aria-label={label(item, 'Quantidade conferida')}
                       type="number"
@@ -382,7 +411,7 @@ function Inspection({
                     <summary>
                       <ChevronDown size={13} /> Produto e observações
                     </summary>
-                    <div className="rx-product-details">
+                    <div className="grid grid-cols-2 gap-2.5 border-t border-[#edf2f9] pt-2">
                       <label>
                         Produto vinculado
                         <select
@@ -417,12 +446,19 @@ function Inspection({
                 </article>
               );
             })}
-            {!items.length && <p className="rx-empty">Esta nota não contém itens para conferir.</p>}
+            {!items.length && (
+              <p className="p-4 text-center text-[13px] text-[#586e8d]">
+                Esta nota não contém itens para conferir.
+              </p>
+            )}
           </section>
           <Distribution rows={suggested} completed={completed} />
         </div>
         {(completed ? invoiceAlerts.length > 0 : issues.length > 0) && (
-          <section className="rx-card rx-inspection-alerts" aria-label="Divergências">
+          <section
+            className="min-w-0 rounded-[14px] bg-white p-[22px_24px] [&+&]:mt-5 [&_h2]:mb-[14px] [&_h2]:mt-0 [&_h2]:text-[17px] [&_h3]:my-2 [&_h3]:text-[13px] mt-4 [&_div]:flex [&_div]:items-center [&_div]:gap-2.5 [&_div]:text-xs [&_div+div]:mt-2"
+            aria-label="Divergências"
+          >
             {completed
               ? invoiceAlerts.map((row) => (
                   <div key={row.id}>
@@ -450,12 +486,17 @@ function Inspection({
           </section>
         )}
         {!readOnly && (
-          <div className="rx-actions rx-inspection-actions">
-            <button className="rx-secondary" value="draft" type="submit" disabled={busy}>
+          <div className="mt-[17px] flex flex-wrap gap-2.5 justify-end">
+            <button
+              className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[7px] rounded-[9px] border border-transparent bg-white px-4 py-3 text-[13px] font-semibold leading-[1.2] text-[#172640] hover:bg-[#eef3fb] disabled:cursor-not-allowed disabled:opacity-[0.62]"
+              value="draft"
+              type="submit"
+              disabled={busy}
+            >
               Salvar rascunho
             </button>
             <button
-              className="rx-primary"
+              className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[7px] rounded-[9px] border border-[#146fe5] bg-[#146fe5] px-4 py-3 text-[13px] font-semibold leading-[1.2] text-white hover:bg-[#095ecb] disabled:cursor-not-allowed disabled:opacity-[0.62]"
               value="finalize"
               type="submit"
               disabled={busy || !items.length}
@@ -734,7 +775,7 @@ export default function Receiving({ api, role, userId, onBuyer, onSignOut, sessi
   const openNote = (note) => run(() => open(note));
   const { notes, products, suppliers, alerts, pending } = data;
   return (
-    <div className="rx-app">
+    <div className="grid min-h-screen grid-cols-[232px_minmax(0,1fr)] max-[1100px]:grid-cols-[185px_minmax(0,1fr)] bg-[#f2f5fa] text-[14px] text-[#172640] max-[860px]:grid-cols-[232px_minmax(0,1fr)] max-[700px]:block [&_input]:min-w-0 [&_input]:max-w-full [&_input]:rounded-[7px] [&_input]:border [&_input]:border-transparent [&_input]:bg-[#eef3fb] [&_input]:px-[11px] [&_input]:py-[10px] [&_input]:text-[13px] [&_select]:min-w-0 [&_select]:max-w-full [&_select]:rounded-[7px] [&_select]:border [&_select]:border-transparent [&_select]:bg-[#eef3fb] [&_select]:px-[11px] [&_select]:py-[10px] [&_select]:text-[13px] [&_textarea]:min-w-0 [&_textarea]:max-w-full [&_textarea]:rounded-[7px] [&_textarea]:border [&_textarea]:border-transparent [&_textarea]:bg-[#eef3fb] [&_textarea]:px-[11px] [&_textarea]:py-[10px] [&_textarea]:text-[13px] [&_label]:block [&_label]:text-xs [&_label]:font-semibold [&_label]:text-[#435b7c] [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-[0.62] [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-[3px] [&_:focus-visible]:outline-[#397cf4] [&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:text-xs [&_th]:bg-[#eef3fb] [&_th]:px-[10px] [&_th]:py-[11px] [&_th]:text-[10px] [&_th]:uppercase [&_th]:text-[#586e8d] [&_td]:px-[10px] [&_td]:py-3 [&_td]:border-[#eff3fa]">
       <Sidebar
         items={sidebarOptions('receiving', role)}
         active={screen === 'inspection' ? 'new' : screen}
@@ -751,21 +792,33 @@ export default function Receiving({ api, role, userId, onBuyer, onSignOut, sessi
         }}
         disabled={busy}
       />
-      <main className="rx-main" aria-busy={loading || busy}>
+      <main
+        className="mx-auto w-full max-w-[1600px] px-[clamp(20px,3vw,52px)] py-8 max-[640px]:px-3 max-[640px]:py-[19px]"
+        aria-busy={loading || busy}
+      >
         {(error || sessionError) && (
-          <div className="rx-message rx-message-error" role="alert">
+          <div
+            className="mb-[14px] mt-[18px] flex items-center gap-[9px] rounded-lg bg-[#e7effe] px-4 py-[13px] text-[13px] text-[#234f90] bg-[#fff0f0] text-[#9c2828]"
+            role="alert"
+          >
             <CircleAlert size={18} />
             {error || sessionError}
           </div>
         )}
         {feedback && (
-          <div className="rx-message rx-message-ok" role="status">
+          <div
+            className="mb-[14px] mt-[18px] flex items-center gap-[9px] rounded-lg bg-[#e7effe] px-4 py-[13px] text-[13px] text-[#234f90] bg-[#e7f6eb] text-[#16663b]"
+            role="status"
+          >
             <ClipboardCheck size={18} />
             {feedback}
           </div>
         )}
         {loading && (
-          <div className="rx-notice" role="status">
+          <div
+            className="mt-[18px] rounded-lg bg-[#e7effe] px-4 py-[13px] text-[13px] text-[#234f90]"
+            role="status"
+          >
             Carregando dados de conferência…
           </div>
         )}
@@ -811,11 +864,14 @@ export default function Receiving({ api, role, userId, onBuyer, onSignOut, sessi
               title="Painel de conferência"
               description="Acompanhe notas, recebimentos e pendências do módulo."
             >
-              <button className="rx-primary" onClick={() => navigate('new')}>
+              <button
+                className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[7px] rounded-[9px] border border-[#146fe5] bg-[#146fe5] px-4 py-3 text-[13px] font-semibold leading-[1.2] text-white hover:bg-[#095ecb] disabled:cursor-not-allowed disabled:opacity-[0.62]"
+                onClick={() => navigate('new')}
+              >
                 <Plus size={16} /> Nova conferência
               </button>
             </Header>
-            <div className="rx-stats rx-stats-three">
+            <div className="my-4 grid grid-cols-4 gap-4 max-[640px]:grid-cols-2 max-[640px]:gap-2 grid-cols-3 max-[640px]:grid-cols-2">
               <Stat
                 label="Notas aguardando conferência"
                 value={notes.filter((note) => note.status !== 'received').length}
@@ -829,7 +885,7 @@ export default function Receiving({ api, role, userId, onBuyer, onSignOut, sessi
                 value={alerts.filter((row) => row.status === 'open').length}
               />
             </div>
-            <section className="rx-card">
+            <section className="min-w-0 rounded-[14px] bg-white p-[22px_24px] [&+&]:mt-5 [&_h2]:mb-[14px] [&_h2]:mt-0 [&_h2]:text-[17px] [&_h3]:my-2 [&_h3]:text-[13px]">
               <h2>Notas recentes</h2>
               <NoteTable notes={notes.slice(0, 10)} open={openNote} busy={busy} />
             </section>

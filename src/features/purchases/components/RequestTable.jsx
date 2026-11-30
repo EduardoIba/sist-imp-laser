@@ -3,6 +3,12 @@ import { purchasedValue, purchaseDateLabel } from '../domain/purchases.js';
 import { orderStage } from '../domain/orderWorkflow.js';
 const currency = (n) =>
   Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const statusStyles = {
+  pendente: 'bg-[#eef1f7] text-[#526177]',
+  comprado: 'bg-[#e2f8e9] text-[#13753c]',
+  parcial: 'bg-[#fff1d5] text-[#97620a]',
+  cancelado: 'bg-[#fce7e7] text-[#a52a2a]',
+};
 
 export default function RequestTable({
   rows,
@@ -18,7 +24,7 @@ export default function RequestTable({
 }) {
   const allSelected = !!rows.length && rows.every((row) => selected.includes(row.id));
   return (
-    <div className="tableWrap">
+    <div className="overflow-auto">
       <table>
         <thead>
           <tr>
@@ -80,12 +86,12 @@ export default function RequestTable({
                     />
                   </td>
                 )}
-                <td className="rowNumber">{rowOffset + index + 1}</td>
+                <td className="tabular-nums text-[#64748b]">{rowOffset + index + 1}</td>
                 <td>{purchaseDateLabel(row)}</td>
-                <td className="productCell">
+                <td className="min-w-[180px] max-w-[360px] whitespace-normal leading-6">
                   {row.sku}
                   {returnOrder && (
-                    <small className="orderStageLabel">
+                    <small className="mt-[5px] block text-[11px] text-[#7c899c]">
                       {orderStage(row) === 'generated' ? 'Pedido gerado' : 'Aguardando envio'}
                     </small>
                   )}
@@ -95,7 +101,7 @@ export default function RequestTable({
                 <td>{row.supplier || '—'}</td>
                 <td>
                   {purchaseHistory ? row.purchasedQty : row.quantity}
-                  <small className="quantityBought">
+                  <small className="mt-[5px] block text-[11px] text-[#7c899c]">
                     {purchaseHistory
                       ? `${row.quantity} solicitada(s)`
                       : `${row.purchasedQty || 0} comprada(s)`}
@@ -114,7 +120,7 @@ export default function RequestTable({
                 <td>
                   {changeStatus ? (
                     <select
-                      className={'status statusSelect ' + row.status.toLowerCase()}
+                      className={`max-w-[170px] cursor-pointer rounded-[7px] border border-[#d6deeb] px-2 py-[5px] text-[11px] font-bold ${statusStyles[row.status.toLowerCase()] || statusStyles.pendente}`}
                       aria-label={`Status de ${row.sku}`}
                       value={row.status}
                       onChange={(e) => changeStatus(row, e.target.value)}
@@ -129,29 +135,45 @@ export default function RequestTable({
                       <option value="Cancelado">Cancelado</option>
                     </select>
                   ) : (
-                    <span className={'status ' + row.status.toLowerCase()}>{row.status}</span>
+                    <span
+                      className={`rounded-[7px] px-2 py-[5px] text-[11px] font-bold ${statusStyles[row.status.toLowerCase()] || statusStyles.pendente}`}
+                    >
+                      {row.status}
+                    </span>
                   )}
                 </td>
                 <td>
-                  <button className="link" onClick={() => edit(row)}>
+                  <button
+                    className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0]"
+                    onClick={() => edit(row)}
+                  >
                     Editar
                   </button>
                   {(cancel || remove || returnOrder) && (
-                    <details className="rowActions">
+                    <details className="inline-block align-middle text-xs [&_summary]:cursor-pointer [&_summary]:p-1 [&_summary]:text-[#64748b] [&_div]:mt-2 [&_div]:flex [&_div]:gap-1.5">
                       <summary>Mais</summary>
                       <div>
                         {returnOrder && orderStage(row) === 'generated' && (
-                          <button className="link" onClick={() => returnOrder(row)}>
+                          <button
+                            className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0]"
+                            onClick={() => returnOrder(row)}
+                          >
                             Marcar pedido para refazer
                           </button>
                         )}
                         {cancel && row.status !== 'Cancelado' && (
-                          <button className="link danger" onClick={() => cancel(row)}>
+                          <button
+                            className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0] text-[#d44343]"
+                            onClick={() => cancel(row)}
+                          >
                             Cancelar
                           </button>
                         )}
                         {remove && (
-                          <button className="link danger" onClick={() => remove(row)}>
+                          <button
+                            className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0] text-[#d44343]"
+                            onClick={() => remove(row)}
+                          >
                             Excluir
                           </button>
                         )}
@@ -163,7 +185,10 @@ export default function RequestTable({
             ))
           ) : (
             <tr>
-              <td colSpan={9 + (onSelection ? 1 : 0) + (purchaseHistory ? 2 : 0)} className="empty">
+              <td
+                colSpan={9 + (onSelection ? 1 : 0) + (purchaseHistory ? 2 : 0)}
+                className="p-[35px] text-center text-[#8390a3]"
+              >
                 Nenhuma solicitação encontrada.
               </td>
             </tr>

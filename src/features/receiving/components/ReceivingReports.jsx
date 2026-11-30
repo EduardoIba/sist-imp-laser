@@ -13,12 +13,25 @@ const statusOf = (note) =>
       : ['Aguardando', 'warning'];
 
 export function Badge({ tone = 'blue', children }) {
-  return <span className={'rx-badge rx-' + tone}>{children}</span>;
+  const tones = {
+    blue: 'bg-[#e7f0ff] text-[#175ba7]',
+    neutral: 'bg-[#eef3fb] text-[#586e8d]',
+    success: 'bg-[#e4f5ea] text-[#17623c]',
+    warning: 'bg-[#fff1d7] text-[#835109]',
+    danger: 'bg-[#ffeeee] text-[#a62727]',
+  };
+  return (
+    <span
+      className={`inline-block w-fit whitespace-nowrap rounded-md px-2 py-[5px] text-[11px] font-semibold ${tones[tone] || tones.blue}`}
+    >
+      {children}
+    </span>
+  );
 }
 
 export function Stat({ label, value }) {
   return (
-    <article className="rx-stat">
+    <article className="rounded-[14px] bg-white p-[17px] min-[641px]:p-[22px_24px] max-[640px]:p-[13px] [&>span]:mb-1.5 [&>span]:block [&>span]:text-xs [&>span]:text-[#586e8d] [&>strong]:text-[25px] [&>strong]:leading-[1.1] [&>strong]:tracking-[-0.025em] max-[640px]:[&>strong]:text-[21px]">
       <span>{label}</span>
       <strong>{value}</strong>
     </article>
@@ -27,8 +40,8 @@ export function Stat({ label, value }) {
 
 export function NoteTable({ notes, open, busy }) {
   return (
-    <div className="rx-table-wrap">
-      <table className="rx-table">
+    <div className="min-w-0 overflow-x-auto">
+      <table className="w-full border-separate border-spacing-0 text-xs [&_th:first-child]:rounded-l-md [&_th:last-child]:rounded-r-md [&_tbody_tr:last-child_td]:border-0 [&_td_small]:mt-[3px] [&_td_small]:block [&_td_small]:text-[11px] [&_td_small]:text-[#586e8d]">
         <thead>
           <tr>
             <th>Nota fiscal</th>
@@ -50,14 +63,21 @@ export function NoteTable({ notes, open, busy }) {
                 </td>
                 <td>{note.supplierName}</td>
                 <td>{date(note.issued_at)}</td>
-                <td className="rx-key-cell" title={note.access_key}>
+                <td
+                  className="max-w-[170px] overflow-hidden text-ellipsis font-mono"
+                  title={note.access_key}
+                >
                   {note.access_key}
                 </td>
                 <td>
                   <Badge tone={tone}>{status}</Badge>
                 </td>
                 <td>
-                  <button className="rx-text-button" disabled={busy} onClick={() => open(note)}>
+                  <button
+                    className="inline-flex cursor-pointer items-center justify-center gap-[7px] bg-transparent px-0 py-[5px] text-[13px] font-semibold leading-[1.2] text-[#075fcf] hover:underline disabled:cursor-not-allowed disabled:opacity-[0.62]"
+                    disabled={busy}
+                    onClick={() => open(note)}
+                  >
                     {note.status === 'received' ? 'Ver conferência' : 'Abrir'}
                   </button>
                 </td>
@@ -66,7 +86,11 @@ export function NoteTable({ notes, open, busy }) {
           })}
         </tbody>
       </table>
-      {!notes.length && <p className="rx-empty">Nenhuma nota fiscal encontrada.</p>}
+      {!notes.length && (
+        <p className="p-4 text-center text-[13px] text-[#586e8d]">
+          Nenhuma nota fiscal encontrada.
+        </p>
+      )}
     </div>
   );
 }
@@ -181,22 +205,22 @@ export default function ReceivingReports({
   }[screen];
   return (
     <>
-      <header className="rx-header">
+      <header className="mb-7 flex flex-row items-center justify-between gap-[18px] max-[640px]:mb-[17px] max-[640px]:items-start max-[640px]:gap-[10px] [&_h1]:my-[11px_0_6px] [&_h1]:text-[clamp(26px,3vw,34px)] [&_h1]:leading-[1.12] [&_h1]:tracking-[-0.025em] max-[640px]:[&_h1]:text-[23px] [&_p]:m-0 [&_p]:text-[13px] [&_p]:leading-[1.5] [&_p]:text-[#586e8d] max-[640px]:[&_p]:text-xs max-[640px]:[&_button]:max-w-[140px] max-[640px]:[&_button]:min-h-[37px] max-[640px]:[&_button]:px-[9px] max-[640px]:[&_button]:py-2 max-[640px]:[&_button]:text-[11px]">
         <div>
-          <span className="rx-eyebrow">IMPORT LASER / CONFERÊNCIA</span>
+          <span className="text-[11px] font-bold text-[#075dcf]">IMPORT LASER / CONFERÊNCIA</span>
           <h1>{heading}</h1>
           <p>Consulte conferências, divergências e solicitações por prioridade.</p>
         </div>
-        <div className="rx-export">
+        <div className="relative flex-none">
           <button
-            className="rx-primary"
+            className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[7px] rounded-[9px] border border-[#146fe5] bg-[#146fe5] px-4 py-3 text-[13px] font-semibold leading-[1.2] text-white hover:bg-[#095ecb] disabled:cursor-not-allowed disabled:opacity-[0.62]"
             aria-expanded={exportOpen}
             onClick={() => setExportOpen(!exportOpen)}
           >
             <Download size={15} /> Exportar PDF / CSV
           </button>
           {exportOpen && (
-            <div className="rx-export-options">
+            <div className="absolute right-0 top-[calc(100%+8px)] z-10 w-max rounded-lg bg-white p-1.5 shadow-[0_8px_24px_#15294720] [&_button]:flex [&_button]:items-center [&_button]:gap-1.5 [&_button]:border-0 [&_button]:bg-transparent [&_button]:p-2 [&_button]:text-xs [&_button]:text-[#172640] [&_button:hover]:bg-[#eef3fb]">
               <button onClick={download}>
                 <FileSpreadsheet size={15} /> Baixar CSV
               </button>
@@ -213,7 +237,10 @@ export default function ReceivingReports({
         </div>
       </header>
       {screen !== 'history' && (
-        <nav className="rx-tabs" aria-label="Tipos de relatório">
+        <nav
+          className="mb-[18px] flex flex-wrap gap-[7px] overflow-visible [&_button]:min-w-[108px] [&_button]:cursor-pointer [&_button]:rounded-lg [&_button]:border-0 [&_button]:bg-white [&_button]:px-[13px] [&_button]:py-[10px] [&_button]:text-left [&_button]:text-xs [&_button]:text-[#172640] [&_button[aria-pressed=true]]:bg-[#e7effe] [&_button[aria-pressed=true]]:font-bold [&_button[aria-pressed=true]]:text-[#075fcf] max-[640px]:[&_button]:min-w-0"
+          aria-label="Tipos de relatório"
+        >
           {(screen === 'pending'
             ? tabs.filter(([key]) => key === 'pending' || key === 'issues')
             : tabs
@@ -224,9 +251,9 @@ export default function ReceivingReports({
           ))}
         </nav>
       )}
-      <section className="rx-card rx-filter-card">
+      <section className="min-w-0 rounded-[14px] bg-white p-[22px_24px] [&+&]:mt-5 [&_h2]:mb-[14px] [&_h2]:mt-0 [&_h2]:text-[17px] [&_h3]:my-2 [&_h3]:text-[13px] pt-[17px]">
         <h2>Filtros</h2>
-        <div className="rx-filters">
+        <div className="grid grid-cols-3 gap-4 max-[640px]:grid-cols-1 [&_select]:mt-[5px] [&_select]:block [&_select]:w-full [&_span]:mt-[5px]">
           <label>
             Período
             <select value={period} onChange={(event) => setPeriod(event.target.value)}>
@@ -249,7 +276,7 @@ export default function ReceivingReports({
           </label>
           <label>
             Buscar
-            <span className="rx-input-icon">
+            <span className="flex min-w-0 items-center gap-2 rounded-lg bg-[#eef3fb] px-3 text-[#617c9d] [&_input]:m-0 [&_input]:w-full [&_input]:border-0 [&_input]:bg-transparent [&_input]:pl-0 [&_input]:min-w-0 [&_svg]:flex-none">
               <Search size={15} />
               <input
                 value={term}
@@ -262,7 +289,7 @@ export default function ReceivingReports({
           </label>
         </div>
       </section>
-      <div className="rx-stats rx-stats-three">
+      <div className="my-4 grid grid-cols-4 gap-4 max-[640px]:grid-cols-2 max-[640px]:gap-2 grid-cols-3 max-[640px]:grid-cols-2">
         <Stat label="Pendências em aberto" value={filteredPending.length} />
         <Stat
           label="Divergências ativas"
@@ -273,7 +300,7 @@ export default function ReceivingReports({
           value={filteredNotes.filter((note) => note.status === 'received').length}
         />
       </div>
-      <section className="rx-card">
+      <section className="min-w-0 rounded-[14px] bg-white p-[22px_24px] [&+&]:mt-5 [&_h2]:mb-[14px] [&_h2]:mt-0 [&_h2]:text-[17px] [&_h3]:my-2 [&_h3]:text-[13px]">
         <h2>
           {
             {
@@ -285,8 +312,8 @@ export default function ReceivingReports({
           }
         </h2>
         {tab === 'pending' ? (
-          <div className="rx-table-wrap">
-            <table className="rx-table">
+          <div className="min-w-0 overflow-x-auto">
+            <table className="w-full border-separate border-spacing-0 text-xs [&_th:first-child]:rounded-l-md [&_th:last-child]:rounded-r-md [&_tbody_tr:last-child_td]:border-0 [&_td_small]:mt-[3px] [&_td_small]:block [&_td_small]:text-[11px] [&_td_small]:text-[#586e8d]">
               <thead>
                 <tr>
                   <th>Prioridade</th>
@@ -300,7 +327,7 @@ export default function ReceivingReports({
               <tbody>
                 {filteredPending.map((row) => (
                   <tr key={row.request_id}>
-                    <td className="rx-priority">{batchLabel(row.batch_sequence)}</td>
+                    <td className="font-bold text-[#075fcf]">{batchLabel(row.batch_sequence)}</td>
                     <td>{row.supplier_name || '—'}</td>
                     <td>{row.customer_name}</td>
                     <td>{row.product_name}</td>
@@ -315,11 +342,13 @@ export default function ReceivingReports({
               </tbody>
             </table>
             {!filteredPending.length && (
-              <p className="rx-empty">Nenhuma solicitação pendente encontrada.</p>
+              <p className="p-4 text-center text-[13px] text-[#586e8d]">
+                Nenhuma solicitação pendente encontrada.
+              </p>
             )}
           </div>
         ) : tab === 'issues' ? (
-          <div className="rx-issues">
+          <div className="[&_article]:border-b [&_article]:border-[#eff3fa] [&_article]:py-3 [&_article>div]:flex [&_article>div]:flex-wrap [&_article>div]:items-center [&_article>div]:gap-2 [&_article_small]:text-[#586e8d] [&_form]:mt-2 [&_form]:flex [&_form]:items-end [&_form]:gap-2 [&_label]:flex-1">
             {filteredAlerts.map((row) => (
               <article key={row.id}>
                 <div>
@@ -346,14 +375,21 @@ export default function ReceivingReports({
                       Resolução
                       <input name="justification" required />
                     </label>
-                    <button className="rx-secondary" disabled={busy}>
+                    <button
+                      className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[7px] rounded-[9px] border border-transparent bg-white px-4 py-3 text-[13px] font-semibold leading-[1.2] text-[#172640] hover:bg-[#eef3fb] disabled:cursor-not-allowed disabled:opacity-[0.62]"
+                      disabled={busy}
+                    >
                       Resolver
                     </button>
                   </form>
                 )}
               </article>
             ))}
-            {!filteredAlerts.length && <p className="rx-empty">Nenhuma divergência encontrada.</p>}
+            {!filteredAlerts.length && (
+              <p className="p-4 text-center text-[13px] text-[#586e8d]">
+                Nenhuma divergência encontrada.
+              </p>
+            )}
           </div>
         ) : (
           <NoteTable notes={filteredNotes} open={open} busy={busy} />

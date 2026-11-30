@@ -126,9 +126,14 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
     }
   }
   return (
-    <section className="panel whatsappImport" aria-labelledby="import-title">
+    <section
+      className="mb-5 rounded-[15px] border border-[#e6ebf2] border-t-4 border-t-[#176fe0] bg-white p-[23px] shadow-[0_5px_20px_#233d6410] max-[700px]:p-[15px] [&_h2]:mb-5 [&_h2]:mt-0 [&_h2]:text-[17px] [&>label]:block [&_input:not([type=checkbox])]:mt-[7px] [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-[9px] [&_input:not([type=checkbox])]:border [&_input:not([type=checkbox])]:border-[#d8e0eb] [&_input:not([type=checkbox])]:bg-white [&_input:not([type=checkbox])]:p-[10px_11px] [&_input:not([type=checkbox])]:text-[#1d2c42] [&_select]:mt-[7px] [&_select]:w-full [&_select]:rounded-[9px] [&_select]:border [&_select]:border-[#d8e0eb] [&_select]:bg-white [&_select]:p-[10px_11px] [&_select]:text-[#1d2c42] [&_textarea]:mt-[7px] [&_textarea]:w-full [&_textarea]:resize-y [&_textarea]:rounded-[9px] [&_textarea]:border [&_textarea]:border-[#d8e0eb] [&_textarea]:bg-white [&_textarea]:p-[10px_11px] [&_textarea]:text-[#1d2c42] [&_h3]:my-[14px_0] [&_h3]:text-[15px] [&>div.overflow-auto]:mb-[14px]"
+      aria-labelledby="import-title"
+    >
       <h2 id="import-title">Importar mensagem do WhatsApp</h2>
-      <p className="muted">Cole a lista, confira a prévia e salve todos os produtos de uma vez.</p>
+      <p className="text-sm text-[#7c899c]">
+        Cole a lista, confira a prévia e salve todos os produtos de uma vez.
+      </p>
       <label>
         Mensagem original
         <textarea
@@ -140,13 +145,18 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
           }
         />
       </label>
-      <div className="importToolbar">
-        <button type="button" className="primary" disabled={!message.trim()} onClick={interpret}>
+      <div className="mt-[14px] flex flex-wrap gap-2.5">
+        <button
+          type="button"
+          className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2] disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={!message.trim()}
+          onClick={interpret}
+        >
           {preview ? 'Interpretar novamente' : 'Interpretar mensagem'}
         </button>
         <button
           type="button"
-          className="secondary"
+          className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!message.trim() && !preview?.items.length}
           onClick={printForDispatch}
         >
@@ -154,7 +164,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
         </button>
         <button
           type="button"
-          className="secondary"
+          className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
           onClick={() => {
             setMessage('');
             setPreview(null);
@@ -167,12 +177,12 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
         </button>
       </div>
       {preview && message !== preview.originalMessage && (
-        <p className="importWarning">
+        <p className="rounded-lg bg-[#fff1d5] p-3 text-[13px]">
           O texto foi alterado. Interprete novamente para atualizar a prévia; as correções
           anteriores serão substituídas.
         </p>
       )}
-      <details className="importRules">
+      <details className="my-[18px] text-[13px] text-[#53647c] [&_summary]:cursor-pointer [&_label]:my-[14px] [&_label]:block [&_label]:max-w-[580px]">
         <summary>Regras de interpretação</summary>
         <label>
           Variações de fornecedor (uma por linha: ALTERNATIVA=Fornecedor)
@@ -182,20 +192,20 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
             onChange={(e) => setRules((p) => ({ ...p, aliases: e.target.value }))}
           />
         </label>
-        <p className="muted">
+        <p className="text-sm text-[#7c899c]">
           Formato da lista: fornecedor, vendedor, cliente e produtos (quantidade - descrição e valor
           opcional). Para outro vendedor, informe o nome dele, o cliente e seus produtos. O
           fornecedor continua o mesmo até aparecer outro fornecedor. O cliente é texto livre. Também
           é aceito começar pelo vendedor e selecionar o fornecedor na prévia.
         </p>
-        <p className="muted">
+        <p className="text-sm text-[#7c899c]">
           Cabeçalhos aceitos: Fornecedor:, Vendedor:, Cliente:, Data: e Observações:. Os cabeçalhos
           valem para os produtos seguintes. Data ausente usa hoje. Regras novas valem ao interpretar
           novamente.
         </p>
         <button
           type="button"
-          className="secondary"
+          className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
           onClick={async () => {
             try {
               supplierAliases(rules, suppliers);
@@ -210,13 +220,13 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
         </button>
       </details>
       {feedback && (
-        <p role="status" className="importFeedback">
+        <p role="status" className="rounded-lg bg-[#eaf4ff] p-3 text-sm">
           {feedback}
         </p>
       )}
       {preview && (
         <>
-          <div className="importMode">
+          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-[10px] bg-[#f3f7fd] p-4 max-[700px]:[&>label:first-child]:w-full max-[700px]:[&>label:first-child]:min-w-0">
             <label>
               Como registrar
               <select
@@ -240,7 +250,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                     onChange={(e) => setPurchaseDate(e.target.value)}
                   />
                 </label>
-                <label className="checkLabel">
+                <label className="flex flex-basis-full items-center gap-2 leading-6">
                   <input
                     type="checkbox"
                     checked={confirmed}
@@ -251,14 +261,14 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                 </label>
               </>
             ) : (
-              <p className="muted">
+              <p className="text-sm text-[#7c899c]">
                 Os preços serão cotações de referência. A quantidade comprada será zero e os
                 indicadores de compras não serão alterados.
               </p>
             )}
           </div>
           <h3>Prévia editável</h3>
-          <div className="importBulk">
+          <div className="mb-[18px] flex flex-wrap items-end gap-3 [&_label]:min-w-[150px] [&_label]:flex-1">
             <label>
               Fornecedor em lote
               <select
@@ -291,19 +301,23 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                 placeholder="Manter atual"
               />
             </label>
-            <button type="button" className="secondary" onClick={applyBulk}>
+            <button
+              type="button"
+              className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={applyBulk}
+            >
               {selected.length
                 ? `Aplicar aos selecionados (${selected.length})`
                 : 'Aplicar a todos'}
             </button>
           </div>
-          <p className="muted">
+          <p className="text-sm text-[#7c899c]">
             {selected.length
               ? 'Use as caixas à esquerda para escolher os produtos. Campos em lote vazios mantêm o valor atual.'
               : 'Nenhum produto selecionado. Clique em Aplicar a todos para preencher todas as linhas.'}
           </p>
-          <div className="tableWrap">
-            <table className="importTable">
+          <div className="overflow-auto">
+            <table className="[&_td]:align-top [&_input:not([type=checkbox])]:min-w-[130px] [&_select]:min-w-[130px] [&_input[type=number]]:w-[110px] [&_input[type=number]]:min-w-[100px] [&_textarea]:min-w-[260px] [&_textarea]:whitespace-pre-wrap">
               <thead>
                 <tr>
                   <th>
@@ -427,9 +441,9 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                           onChange={(e) => update(item.id, 'notes', e.target.value)}
                         />
                       </td>
-                      <td className="reviewStatus">
+                      <td className="[&_small]:block [&_small]:text-[#7c899c]">
                         {errors.length ? (
-                          <span className="danger">Pendente: {errors.join(', ')}</span>
+                          <span className="text-[#d44343]">Pendente: {errors.join(', ')}</span>
                         ) : (
                           <span>Pronto para salvar</span>
                         )}
@@ -438,7 +452,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                       <td>
                         <button
                           type="button"
-                          className="link danger"
+                          className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0] text-[#d44343]"
                           onClick={() => {
                             setPreview((p) => ({
                               ...p,
@@ -452,7 +466,9 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                         {item.originalLine && (
                           <details>
                             <summary>Original</summary>
-                            <p className="sourceText">{item.originalLine}</p>
+                            <p className="max-w-[650px] whitespace-pre-wrap [overflow-wrap:anywhere] font-inherit leading-[1.6]">
+                              {item.originalLine}
+                            </p>
                           </details>
                         )}
                       </td>
@@ -464,7 +480,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
           </div>
           <button
             type="button"
-            className="secondary"
+            className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => {
               const item = blankItem();
               setPreview((p) => ({ ...p, items: [...p.items, item] }));
@@ -474,24 +490,29 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
             + Adicionar produto
           </button>
           {preview.review.length > 0 && (
-            <div className="manualReview">
+            <div className="mt-5 rounded-[10px] border border-[#f1dfa9] bg-[#fffbf0] px-4 pb-4 [&>h3]:mb-3">
               <h3>Revisar manualmente (opcional)</h3>
-              <p className="muted">
+              <p className="text-sm text-[#7c899c]">
                 Estes textos ficam preservados na mensagem original. Você pode aproveitá-los ou
                 corrigir os campos na tabela. Não é necessário marcar conferência para salvar
                 produtos com os campos obrigatórios preenchidos.
               </p>
               {preview.review.map((line) => (
-                <div className="reviewLine" key={line.id}>
+                <div
+                  className="flex items-center justify-between gap-5 border-t border-[#f1dfa9] py-[14px] text-[13px] max-[700px]:flex-col max-[700px]:items-stretch [&_select]:max-w-[320px] max-[700px]:[&_select]:max-w-none [&_p]:my-1.5 [&_small]:text-[#7c6841]"
+                  key={line.id}
+                >
                   <div>
                     <strong>Linha {line.line}</strong>
-                    <p className="sourceText">{line.text}</p>
+                    <p className="max-w-[650px] whitespace-pre-wrap [overflow-wrap:anywhere] font-inherit leading-[1.6]">
+                      {line.text}
+                    </p>
                     <small>{line.reason}</small>
                   </div>
                   {line.resolution ? (
                     <span>Ação aplicada: {line.resolution}</span>
                   ) : (
-                    <div className="reviewAction">
+                    <div className="max-w-[340px] [&_label]:block [&_small]:mt-2 [&_small]:block [&_small]:leading-6">
                       <label>
                         Como usar este texto
                         <select
@@ -524,14 +545,17 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
               ))}
             </div>
           )}
-          <div className="importSummary">
+          <div className="mt-6 flex items-center justify-between gap-5 border-t border-[#e6ebf2] pt-5 max-[700px]:flex-col max-[700px]:items-stretch [&>button]:shrink-0 max-[700px]:[&>button]:w-full">
             <div>
               <strong>
                 {preview.items.length} produto(s) · Total{' '}
                 {mode === 'request' ? 'cotado' : 'da compra'}: {money(previewTotal(preview.items))}
               </strong>
               {issues.length ? (
-                <div className="importPending" role="status">
+                <div
+                  className="flex items-center gap-2 rounded-lg bg-[#fff1d5] p-3 text-[13px]"
+                  role="status"
+                >
                   <p>Para salvar, resolva:</p>
                   <ul>
                     {issues.map((issue, index) => (
@@ -540,10 +564,17 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                   </ul>
                 </div>
               ) : (
-                <p className="muted">Tudo pronto. O registro só será criado ao confirmar abaixo.</p>
+                <p className="text-sm text-[#7c899c]">
+                  Tudo pronto. O registro só será criado ao confirmar abaixo.
+                </p>
               )}
             </div>
-            <button type="button" className="primary" disabled={invalid} onClick={save}>
+            <button
+              type="button"
+              className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2] disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={invalid}
+              onClick={save}
+            >
               Confirmar e salvar solicitações
             </button>
           </div>

@@ -52,20 +52,33 @@ export default function BulkRequestActions({
     setOperationId(makeId());
   }
   return (
-    <div className="bulkRequests">
-      <div className="selectionBar" role="toolbar" aria-label="Ações das solicitações selecionadas">
+    <div className="space-y-4">
+      <div
+        className="my-4 flex flex-wrap items-center gap-[10px] rounded-[10px] border border-[#d8e0eb] bg-[#f3f7fd] p-3 max-[700px]:gap-2 [&_strong]:mr-1.5 [&_strong]:text-[13px] max-[700px]:[&_strong]:w-full [&_button]:text-[13px] max-[700px]:[&_button]:p-[9px]"
+        role="toolbar"
+        aria-label="Ações das solicitações selecionadas"
+      >
         <strong>{rows.length} selecionado(s)</strong>
-        <button className="primary" onClick={onGenerate}>
+        <button
+          className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2] disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={onGenerate}
+        >
           Gerar pedido
         </button>
-        <button className="secondary" onClick={() => show('edit')}>
+        <button
+          className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => show('edit')}
+        >
           Editar
         </button>
-        <button className="secondary" onClick={() => show('status')}>
+        <button
+          className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => show('status')}
+        >
           Alterar status
         </button>
         <button
-          className="link danger"
+          className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0] text-[#d44343]"
           onClick={() => {
             if (
               confirm(
@@ -77,13 +90,16 @@ export default function BulkRequestActions({
         >
           Excluir
         </button>
-        <button className="link" onClick={onClear}>
+        <button
+          className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0]"
+          onClick={onClear}
+        >
           Limpar seleção
         </button>
       </div>
       {panel === 'edit' && (
         <form
-          className="bulkRequestForm"
+          className="mb-[18px] rounded-[10px] border border-[#d8e0eb] bg-[#f6f8fc] p-4 max-[700px]:p-3 [&>h3]:mb-3 [&>h3]:mt-0 [&>h3]:text-base [&>label]:block [&>label]:max-w-[430px] [&_div.overflow-auto]:my-4 [&_td_input]:min-w-[120px] [&_label]:my-2.5"
           onSubmit={(event) => {
             event.preventDefault();
             apply({
@@ -93,10 +109,10 @@ export default function BulkRequestActions({
           }}
         >
           <h3>Editar selecionadas</h3>
-          <p className="muted">
+          <p className="text-sm text-[#7c899c]">
             Marque somente os campos que deseja substituir nas solicitações selecionadas.
           </p>
-          <div className="formGrid">
+          <div className="my-[25px] grid grid-cols-2 gap-[19px] max-[700px]:grid-cols-1 [&_label]:block">
             {[
               ['supplier', 'Fornecedor'],
               ['seller', 'Vendedor'],
@@ -104,7 +120,7 @@ export default function BulkRequestActions({
               ['date', 'Data da solicitação'],
             ].map(([field, label]) => (
               <div key={field}>
-                <label className="checkLabel">
+                <label className="flex flex-basis-full items-center gap-2 leading-6">
                   <input
                     type="checkbox"
                     checked={!!enabled[field]}
@@ -142,11 +158,18 @@ export default function BulkRequestActions({
               </div>
             ))}
           </div>
-          <div className="actions">
-            <button className="secondary" type="button" onClick={() => setPanel('')}>
+          <div className="mt-[23px] flex flex-wrap justify-end gap-[10px]">
+            <button
+              className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
+              type="button"
+              onClick={() => setPanel('')}
+            >
               Cancelar
             </button>
-            <button className="primary" type="submit">
+            <button
+              className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2] disabled:cursor-not-allowed disabled:opacity-50"
+              type="submit"
+            >
               Salvar alterações em massa
             </button>
           </div>
@@ -154,7 +177,7 @@ export default function BulkRequestActions({
       )}
       {panel === 'status' && (
         <form
-          className="bulkRequestForm"
+          className="mb-[18px] rounded-[10px] border border-[#d8e0eb] bg-[#f6f8fc] p-4 max-[700px]:p-3 [&>h3]:mb-3 [&>h3]:mt-0 [&>h3]:text-base [&>label]:block [&>label]:max-w-[430px] [&_div.overflow-auto]:my-4 [&_td_input]:min-w-[120px] [&_label]:my-2.5"
           onSubmit={(event) => {
             event.preventDefault();
             apply(
@@ -191,13 +214,13 @@ export default function BulkRequestActions({
             </select>
           </label>
           {status === 'Pendente' && (
-            <p className="muted">
+            <p className="text-sm text-[#7c899c]">
               A quantidade comprada será zerada. Os lançamentos anteriores serão mantidos como
               desfeitos para correção, sem entrar nos gastos.
             </p>
           )}
           {status === 'Cancelado' && (
-            <p className="muted">
+            <p className="text-sm text-[#7c899c]">
               Os dados anteriores serão preservados, e as selecionadas deixarão de contar como
               gasto.
             </p>
@@ -205,7 +228,7 @@ export default function BulkRequestActions({
           {buying && (
             <>
               {status === 'Parcial' && (
-                <div className="tableWrap">
+                <div className="overflow-auto">
                   <table>
                     <thead>
                       <tr>
@@ -217,7 +240,9 @@ export default function BulkRequestActions({
                     <tbody>
                       {eligible.map((row, index) => (
                         <tr key={row.id}>
-                          <td className="productCell">{row.sku}</td>
+                          <td className="min-w-[180px] max-w-[360px] whitespace-normal leading-6">
+                            {row.sku}
+                          </td>
                           <td>{Number(row.quantity) - boughtQuantity(row)}</td>
                           <td>
                             <input
@@ -241,24 +266,24 @@ export default function BulkRequestActions({
                   </table>
                 </div>
               )}
-              <div className="reportTotals purchaseOperationSummary">
+              <div className="flex flex-wrap justify-between gap-3 rounded-[10px] bg-[#eef4ff] p-4 text-[#1d477c] [&_span]:text-[13px] mt-[18px]">
                 <strong>{rows.length} produto(s) selecionado(s)</strong>
                 <span>{plan.units || 0} unidade(s) nesta compra</span>
                 <strong>Total da operação: {currency(plan.total)}</strong>
               </div>
-              <p className="muted">
+              <p className="text-sm text-[#7c899c]">
                 Fornecedor, descrição, cliente e vendedor serão mantidos. A data e hora atuais serão
                 registradas ao confirmar. Compras anteriores não serão repetidas.
               </p>
               {!!plan.skipped.length && (
-                <p className="muted">
+                <p className="text-sm text-[#7c899c]">
                   {plan.skipped.length} produto(s) já comprado(s) integralmente ou cancelado(s) não
                   terão novo lançamento.
                 </p>
               )}
-              <details className="purchasePriceAdjust">
+              <details className="my-4 text-[13px] text-[#53647c] [&_label]:my-3 [&_label]:block [&_label]:max-w-[560px] [&_input]:block [&_input]:max-w-[160px]">
                 <summary>Ajustar preço pago (opcional)</summary>
-                <p className="muted">
+                <p className="text-sm text-[#7c899c]">
                   A alteração vale somente para esta nova compra. As parcelas anteriores mantêm seus
                   preços.
                 </p>
@@ -279,18 +304,25 @@ export default function BulkRequestActions({
                 ))}
               </details>
               {!!plan.errors.length && (
-                <p role="alert" className="bulkError">
+                <p
+                  role="alert"
+                  className="whitespace-pre-wrap rounded-lg bg-[#fce7e7] p-3 text-[13px] text-[#a52a2a]"
+                >
                   {plan.errors.join('\n')}
                 </p>
               )}
             </>
           )}
-          <div className="actions">
-            <button className="secondary" type="button" onClick={() => setPanel('')}>
+          <div className="mt-[23px] flex flex-wrap justify-end gap-[10px]">
+            <button
+              className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
+              type="button"
+              onClick={() => setPanel('')}
+            >
               Cancelar
             </button>
             <button
-              className="primary"
+              className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2] disabled:cursor-not-allowed disabled:opacity-50"
               type="submit"
               disabled={!status || (buying && (!!plan.errors.length || !plan.items.length))}
             >
@@ -300,7 +332,10 @@ export default function BulkRequestActions({
         </form>
       )}
       {error && (
-        <p className="bulkError" role="alert">
+        <p
+          className="whitespace-pre-wrap rounded-lg bg-[#fce7e7] p-3 text-[13px] text-[#a52a2a]"
+          role="alert"
+        >
           {error}
         </p>
       )}

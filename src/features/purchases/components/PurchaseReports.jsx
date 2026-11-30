@@ -8,14 +8,14 @@ const currency = (value) =>
 export function LastPaidPrices({ rows, supplier, search }) {
   const matches = lastPaidPrices(rows, { supplier, search });
   return (
-    <section className="panel lastPaidPrices">
+    <section className="mb-5 rounded-[15px] border border-[#e6ebf2] bg-white p-[23px] shadow-[0_5px_20px_#233d6410] max-[700px]:p-[15px] [&_h2]:mb-5 [&_h2]:mt-0 [&_h2]:text-[17px] [&_td]:align-top">
       <h2>Último preço unitário pago</h2>
-      <p className="muted">
+      <p className="text-sm text-[#7c899c]">
         Pesquise um produto ou SKU no campo Pesquisar acima. Esta consulta usa o histórico completo
         e o fornecedor selecionado, independentemente do período do painel.
       </p>
       {search.trim() ? (
-        <div className="tableWrap">
+        <div className="overflow-auto">
           <table>
             <thead>
               <tr>
@@ -34,20 +34,22 @@ export function LastPaidPrices({ rows, supplier, search }) {
               {matches.length ? (
                 matches.map((row) => (
                   <tr key={JSON.stringify([row.sku, row.supplier])}>
-                    <td className="productCell">{row.sku}</td>
+                    <td className="min-w-[180px] max-w-[360px] whitespace-normal leading-6">
+                      {row.sku}
+                    </td>
                     <td>{row.supplier || 'Não informado'}</td>
                     <td>
-                      <strong className="lastPaidValue">
+                      <strong className="text-base text-[#15243b]">
                         {row.prices.map(currency).join(' / ')}
                       </strong>
                       {row.ambiguous && (
-                        <small className="quantityBought">
+                        <small className="mt-[5px] block text-[11px] text-[#7c899c]">
                           Mais de um preço na mesma data, sem horário suficiente para definir o
                           último.
                         </small>
                       )}
                       {row.hasUndated && (
-                        <small className="quantityBought">
+                        <small className="mt-[5px] block text-[11px] text-[#7c899c]">
                           {row.purchaseDate
                             ? 'Há compras sem data. Referência entre as compras datadas.'
                             : 'Compra sem data: não é possível confirmar qual foi a última.'}
@@ -64,7 +66,7 @@ export function LastPaidPrices({ rows, supplier, search }) {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="5" className="empty">
+                  <td colSpan="5" className="p-[35px] text-center text-[#8390a3]">
                     Nenhuma compra efetivada encontrada para o produto e fornecedor pesquisados.
                   </td>
                 </tr>
@@ -73,7 +75,7 @@ export function LastPaidPrices({ rows, supplier, search }) {
           </table>
         </div>
       ) : (
-        <p className="muted">
+        <p className="text-sm text-[#7c899c]">
           Exemplo: TN2340. São exibidos preços reais de compras, sem usar cotações ou médias.
         </p>
       )}
@@ -121,13 +123,13 @@ export default function PurchaseReports({
         ? report.bySeller
         : report.bySupplier;
   return (
-    <div className="panel purchaseReports">
+    <div className="mb-5 rounded-[15px] border border-[#e6ebf2] bg-white p-[23px] shadow-[0_5px_20px_#233d6410] max-[700px]:p-[15px] [&_h2]:mb-5 [&_h2]:mt-0 [&_h2]:text-[17px] [&_div>label]:mb-4 [&_div>label]:block [&_div>label]:max-w-[280px] [&_label>select]:mt-[7px]">
       <h2>Relatórios de compras</h2>
-      <p className="muted">
+      <p className="text-sm text-[#7c899c]">
         Confira as compras pela data em que foram realizadas, para comparar com as vendas do cliente
         ou vendedor.
       </p>
-      <div className="filters reportFilters">
+      <div className="mb-5 flex flex-wrap items-end gap-[13px] [&_label]:min-w-[150px] mt-5">
         <label>
           Compras de
           <input
@@ -174,12 +176,15 @@ export default function PurchaseReports({
         </label>
       </div>
       {invalid ? (
-        <p role="alert" className="bulkError">
+        <p
+          role="alert"
+          className="whitespace-pre-wrap rounded-lg bg-[#fce7e7] p-3 text-[13px] text-[#a52a2a]"
+        >
           A data inicial não pode ser posterior à data final.
         </p>
       ) : (
         <>
-          <div className="reportTotals">
+          <div className="flex flex-wrap justify-between gap-3 rounded-[10px] bg-[#eef4ff] p-4 text-[#1d477c] [&_span]:text-[13px]">
             <strong>Total efetivamente comprado: {currency(report.total)}</strong>
             <span>
               {report.purchases.length} registro(s) · {report.units.toLocaleString('pt-BR')}{' '}
@@ -187,14 +192,14 @@ export default function PurchaseReports({
             </span>
           </div>
           {report.missingDates > 0 && (
-            <p className="muted">
+            <p className="text-sm text-[#7c899c]">
               {report.missingDates} compra(s) antiga(s) sem data válida.{' '}
               {dates.from || dates.to
                 ? 'Não entram neste período; selecione Todo o histórico para consultá-las e use Editar para informar a data correta.'
                 : 'Estão incluídas no total, com data indicada como Não informada. Use Editar para informar a data correta.'}
             </p>
           )}
-          <div className="report">
+          <div className="border-t border-[#edf1f6] py-[15px] [&_h3]:text-[15px]">
             <label>
               Somar compras por
               <select
@@ -207,8 +212,8 @@ export default function PurchaseReports({
                 <option value="supplier">Fornecedor</option>
               </select>
             </label>
-            <div className="tableWrap">
-              <table className="purchaseSummary">
+            <div className="overflow-auto">
+              <table className="[&_tfoot_th]:bg-[#eef4ff]">
                 <thead>
                   <tr>
                     {[
@@ -237,7 +242,7 @@ export default function PurchaseReports({
                     ))
                   ) : (
                     <tr>
-                      <td className="empty" colSpan="4">
+                      <td className="p-[35px] text-center text-[#8390a3]" colSpan="4">
                         Sem compras para os filtros selecionados.
                       </td>
                     </tr>
@@ -254,15 +259,15 @@ export default function PurchaseReports({
               </table>
             </div>
           </div>
-          <div className="report productRanking">
+          <div className="border-t border-[#edf1f6] py-[15px] [&_h3]:text-[15px] [&_h3]:text-[15px]">
             <h3>Itens mais comprados</h3>
-            <p className="muted">
+            <p className="text-sm text-[#7c899c]">
               Do maior para o menor em quantidade efetivamente comprada, conforme os filtros acima.
               Os códigos da lista de equivalências são somados independentemente do restante da
               descrição (ex.: CE310/CE310A, W1810/W1810X e CB540/CB540A). Outros produtos usam tipo
               e código principal ou descrição normalizada. Os registros originais são preservados.
             </p>
-            <div className="tableWrap">
+            <div className="overflow-auto">
               <table>
                 <thead>
                   <tr>
@@ -277,10 +282,12 @@ export default function PurchaseReports({
                     report.byProduct.map((product, index) => (
                       <tr key={product.name}>
                         <td>{index + 1}</td>
-                        <td className="productCell">{product.name}</td>
+                        <td className="min-w-[180px] max-w-[360px] whitespace-normal leading-6">
+                          {product.name}
+                        </td>
                         <td>
                           <strong>{product.units.toLocaleString('pt-BR')}</strong>
-                          <small className="quantityBought">
+                          <small className="mt-[5px] block text-[11px] text-[#7c899c]">
                             Soma de {product.items} registro(s) de compra
                           </small>
                         </td>
@@ -289,7 +296,7 @@ export default function PurchaseReports({
                     ))
                   ) : (
                     <tr>
-                      <td colSpan="4" className="empty">
+                      <td colSpan="4" className="p-[35px] text-center text-[#8390a3]">
                         Nenhum item comprado nos filtros selecionados.
                       </td>
                     </tr>
@@ -305,15 +312,15 @@ export default function PurchaseReports({
               </table>
             </div>
           </div>
-          <div className="report">
+          <div className="border-t border-[#edf1f6] py-[15px] [&_h3]:text-[15px]">
             <h3>Histórico de compras</h3>
-            <p className="muted">
+            <p className="text-sm text-[#7c899c]">
               Somente quantidades efetivamente compradas. Pendentes, canceladas e cotações não
               contam como gasto.
             </p>
             <Table purchaseHistory rows={report.purchases} edit={edit} />
           </div>
-          <details className="report">
+          <details className="border-t border-[#edf1f6] py-[15px] [&_h3]:text-[15px]">
             <summary>Solicitações pendentes</summary>
             <Table
               rows={pendingRows.filter((row) => {

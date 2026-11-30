@@ -39,7 +39,6 @@ import {
 import { DEFAULT_SUPPLIERS, getSuppliers, addSupplier } from '../shared/data/catalogs.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../styles/base.css';
 import '../styles/style.css';
 const currency = (n) =>
   Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -408,19 +407,22 @@ function App({
     ).sort((a, b) => b[1] - a[1]);
   if (boot.error)
     return (
-      <div className="buy-shell">
-        <div className="panel">
+      <div className="min-h-screen bg-[#f4f7fb] text-[#17243a]">
+        <div className="m-8 rounded-[15px] border border-[#e6ebf2] bg-white p-[23px] shadow-[0_5px_20px_#233d6410]">
           <h1>Dados preservados</h1>
           <p role="alert">{boot.error}</p>
-          <button className="primary" onClick={() => location.reload()}>
+          <button
+            className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2]"
+            onClick={() => location.reload()}
+          >
             Tentar novamente
           </button>
         </div>
       </div>
     );
   return (
-    <div className="buy-shell">
-      <div className="app">
+    <div className="min-h-screen bg-[#f4f7fb] text-[#17243a] [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_label]:text-xs [&_label]:font-semibold [&_label]:text-[#53647c] [&_input:not([type=checkbox])]:mt-[7px] [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-[9px] [&_input:not([type=checkbox])]:border [&_input:not([type=checkbox])]:border-[#d8e0eb] [&_input:not([type=checkbox])]:bg-white [&_input:not([type=checkbox])]:px-3 [&_input:not([type=checkbox])]:py-[11px] [&_input:not([type=checkbox])]:text-[#1d2c42] [&_input:not([type=checkbox])]:focus:border-[#176fe0] [&_input:not([type=checkbox])]:focus:shadow-[0_0_0_3px_#176fe01a] [&_select]:mt-[7px] [&_select]:w-full [&_select]:rounded-[9px] [&_select]:border [&_select]:border-[#d8e0eb] [&_select]:bg-white [&_select]:px-3 [&_select]:py-[11px] [&_textarea]:mt-[7px] [&_textarea]:w-full [&_textarea]:rounded-[9px] [&_textarea]:border [&_textarea]:border-[#d8e0eb] [&_textarea]:bg-white [&_textarea]:px-3 [&_textarea]:py-[11px] [&_table]:w-full [&_table]:border-collapse [&_table]:whitespace-nowrap [&_table]:text-xs [&_th]:bg-[#f6f8fc] [&_th]:px-[11px] [&_th]:py-[13px] [&_th]:text-left [&_th]:text-[#64748b] [&_td]:border-b [&_td]:border-[#edf1f6] [&_td]:px-[11px] [&_td]:py-[13px]">
+      <div className="flex min-h-screen max-[700px]:block">
         <Sidebar
           items={sidebarOptions('buyer', role || 'administrador')}
           active={tab}
@@ -448,16 +450,20 @@ function App({
           onSwitch={onModuleSwitch}
           onSignOut={onSignOut}
         />
-        <main className="buy-main">
-          <header className="buy-header">
+        <main className="mx-auto min-w-0 max-w-[1600px] flex-1 px-9 py-8 max-[700px]:px-[13px] max-[700px]:py-5">
+          <header className="mb-[26px] flex items-center justify-between gap-5 max-[700px]:flex-col max-[700px]:items-start">
             <div>
-              <span className="eyebrow">IMPORT LASER / COMPRAS</span>
-              <h1>{tab}</h1>
-              <p>Controle de solicitações e compras por fornecedor, vendedor e cliente.</p>
+              <span className="text-[11px] font-bold tracking-[1.4px] text-[#4381ca]">
+                IMPORT LASER / COMPRAS
+              </span>
+              <h1 className="my-[7px] text-[30px] max-[700px]:text-[25px]">{tab}</h1>
+              <p className="m-0 text-sm text-[#7c899c]">
+                Controle de solicitações e compras por fornecedor, vendedor e cliente.
+              </p>
             </div>
-            <div className="buy-header-controls">
+            <div className="flex items-center gap-3 max-[700px]:flex-wrap">
               <button
-                className="primary"
+                className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2] disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => {
                   setSelectedIds([]);
                   setOrderGroups(null);
@@ -471,13 +477,20 @@ function App({
             </div>
           </header>
           {sessionError && (
-            <p className="toast" role="alert">
+            <p
+              className="mb-[18px] rounded-[10px] border border-[#b5d7ff] bg-[#eaf4ff] px-4 py-[13px] text-[#1a579a]"
+              role="alert"
+            >
               {sessionError}
             </p>
           )}
-          {message && <div className="toast">{message}</div>}
+          {message && (
+            <div className="mb-[18px] rounded-[10px] border border-[#b5d7ff] bg-[#eaf4ff] px-4 py-[13px] text-[#1a579a]">
+              {message}
+            </div>
+          )}
           {['Painel', 'Relatórios', 'Solicitações'].includes(tab) && (
-            <div className="filters">
+            <div className="mb-5 flex flex-wrap items-end gap-[13px] [&_label]:min-w-[150px]">
               <label>
                 Período
                 <select value={period} onChange={(e) => setPeriod(e.target.value)}>
@@ -497,7 +510,7 @@ function App({
                   ))}
                 </select>
               </label>
-              <label className="grow">
+              <label className="flex-1">
                 Pesquisar
                 <input
                   value={filter}
@@ -509,7 +522,7 @@ function App({
           )}
           {tab === 'Painel' && (
             <>
-              <section className="stats">
+              <section className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-[15px] max-[1050px]:grid-cols-2 max-[700px]:gap-[9px] [&_article]:rounded-[15px] [&_article]:border [&_article]:border-[#e6ebf2] [&_article]:bg-white [&_article]:p-[22px] [&_article]:shadow-[0_5px_20px_#233d6410] max-[700px]:[&_article]:p-[15px] [&_span]:block [&_span]:text-xs [&_span]:text-[#7a889c] [&_small]:block [&_small]:text-xs [&_small]:text-[#7a889c] [&_strong]:my-[11px] [&_strong]:block [&_strong]:text-[27px] [&_strong]:text-[#15243b] max-[700px]:[&_strong]:text-xl">
                 <article>
                   <span>Total gasto no período</span>
                   <strong>{currency(total)}</strong>
@@ -527,37 +540,46 @@ function App({
                 </article>
               </section>
               <LastPaidPrices rows={db.requests} supplier={supplier} search={filter} />
-              <div className="panel">
+              <div className="mb-5 rounded-[15px] border border-[#e6ebf2] bg-white p-[23px] shadow-[0_5px_20px_#233d6410] max-[700px]:p-[15px] [&_h2]:mb-5 [&_h2]:mt-0 [&_h2]:text-[17px]">
                 <h2>Compras por fornecedor</h2>
                 {suppliers.map((s) => {
                   const v = by('supplier').find((x) => x[0] === s)?.[1] || 0;
                   return (
-                    <div className="barRow" key={s}>
+                    <div
+                      className="mb-[19px] [&>div:first-child]:mb-2 [&>div:first-child]:flex [&>div:first-child]:items-center [&>div:first-child]:justify-between [&>div:first-child]:gap-3 [&>div:first-child]:text-[13px]"
+                      key={s}
+                    >
                       <div>
                         <span>{s}</span>
                         <b>{currency(v)}</b>
                       </div>
-                      <div className="track">
-                        <div style={{ width: `${total ? (100 * v) / total : 0}%` }} />
+                      <div className="h-2 overflow-hidden rounded-[10px] bg-[#edf2f9] [&>div]:h-full [&>div]:rounded-[10px] [&>div]:bg-[#1a74e8]">
+                        <div
+                          className="h-full w-[var(--bar-width)] rounded-[10px] bg-[#1a74e8]"
+                          style={{ '--bar-width': `${total ? (100 * v) / total : 0}%` }}
+                        />
                       </div>
                     </div>
                   );
                 })}
               </div>
-              <div className="panel sellerRanking">
+              <div className="mb-5 rounded-[15px] border border-[#e6ebf2] bg-white p-[23px] shadow-[0_5px_20px_#233d6410] max-[700px]:p-[15px] [&_h2]:mb-5 [&_h2]:mt-0 [&_h2]:text-[17px]">
                 <h2>Ranking de compras por vendedor</h2>
-                <p className="muted">
+                <p className="text-sm text-[#7c899c]">
                   Valores efetivamente comprados, do maior para o menor, conforme os filtros acima.
                 </p>
                 {dashboardReport.bySeller.length ? (
                   dashboardReport.bySeller.map((entry, index) => (
-                    <div className="barRow" key={entry.name}>
+                    <div
+                      className="mb-[19px] [&>div:first-child]:mb-2 [&>div:first-child]:flex [&>div:first-child]:items-center [&>div:first-child]:justify-between [&>div:first-child]:gap-3 [&>div:first-child]:text-[13px]"
+                      key={entry.name}
+                    >
                       <div>
                         <span>
                           {index + 1}.{' '}
                           <button
                             type="button"
-                            className="link"
+                            className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0]"
                             aria-label={`Ver compras de ${entry.name}`}
                             onClick={() => {
                               setReportSeller(entry.name);
@@ -570,13 +592,18 @@ function App({
                         </span>
                         <b>{currency(entry.total)}</b>
                       </div>
-                      <div className="track">
-                        <div style={{ width: `${total ? (100 * entry.total) / total : 0}%` }} />
+                      <div className="h-2 overflow-hidden rounded-[10px] bg-[#edf2f9] [&>div]:h-full [&>div]:rounded-[10px] [&>div]:bg-[#1a74e8]">
+                        <div
+                          className="h-full w-[var(--bar-width)] rounded-[10px] bg-[#1a74e8]"
+                          style={{ '--bar-width': `${total ? (100 * entry.total) / total : 0}%` }}
+                        />
                       </div>
                     </div>
                   ))
                 ) : (
-                  <p className="muted">Nenhuma compra efetivada nos filtros selecionados.</p>
+                  <p className="text-sm text-[#7c899c]">
+                    Nenhuma compra efetivada nos filtros selecionados.
+                  </p>
                 )}
               </div>
             </>
@@ -592,22 +619,26 @@ function App({
                   onSave={persistImport}
                 />
               )}
-              <details className="panel manualEntry" key={editing || 'manual'} open={!!editing}>
+              <details
+                className="mb-5 rounded-[15px] border border-[#e6ebf2] bg-white p-[23px] shadow-[0_5px_20px_#233d6410] max-[700px]:p-[15px] [&_h2]:mb-5 [&_h2]:mt-0 [&_h2]:text-[17px] [&>summary]:text-base [&>summary]:font-semibold [&>summary]:text-[#34445b] [&[open]>summary]:mb-[18px]"
+                key={editing || 'manual'}
+                open={!!editing}
+              >
                 <summary>{editing ? 'Editar solicitação' : 'Cadastrar manualmente'}</summary>
-                <div className="formPanel">
-                  <p className="muted">
+                <div className="max-w-[950px]">
+                  <p className="text-sm text-[#7c899c]">
                     Registre a necessidade recebida pelo WhatsApp. Quando a compra acontecer,
                     informe quantidade, fornecedor e custo.
                   </p>
                   <form onSubmit={save}>
                     {individualPurchaseLocked && (
-                      <p className="muted">
+                      <p className="text-sm text-[#7c899c]">
                         Esta solicitação possui várias compras. Quantidade comprada, custo médio e
                         última data são calculados. Para corrigir uma parcela, use Editar em
                         Relatórios → Histórico de compras.
                       </p>
                     )}
-                    <div className="formGrid">
+                    <div className="my-[25px] grid grid-cols-2 gap-[19px] max-[700px]:grid-cols-1 [&_label]:block">
                       <label>
                         Status
                         <select
@@ -625,7 +656,7 @@ function App({
                           <option value="Cancelado">Cancelado</option>
                         </select>
                       </label>
-                      <div className="statusHint">
+                      <div className="rounded-[9px] bg-[#f3f7fd] p-3 text-xs leading-[1.6] text-[#53647c] [&_p]:mt-1 [&_p]:mb-0">
                         <strong>{statusForQuantity(form)}</strong>
                         <p>
                           O status será salvo ao confirmar. Quantidade comprada menor que a
@@ -754,7 +785,7 @@ function App({
                       </label>
                       <label>
                         Valor total da compra
-                        <div className="computed">
+                        <div className="mt-[7px] rounded-[9px] bg-[#f3f6fa] px-3 py-[13px] text-[15px] text-[#182e4b]">
                           {currency(Number(form.purchasedQty || 0) * Number(form.unitCost || 0))}
                         </div>
                       </label>
@@ -768,15 +799,18 @@ function App({
                         placeholder="Detalhes da solicitação, condições ou observações"
                       />
                     </label>
-                    <div className="actions">
+                    <div className="mt-[23px] flex flex-wrap justify-end gap-[10px]">
                       <button
                         type="button"
-                        className="secondary"
+                        className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
                         onClick={() => setTab('Solicitações')}
                       >
                         Cancelar edição
                       </button>
-                      <button className="primary" type="submit">
+                      <button
+                        className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2] disabled:cursor-not-allowed disabled:opacity-50"
+                        type="submit"
+                      >
                         Salvar solicitação
                       </button>
                     </div>
@@ -786,13 +820,17 @@ function App({
             </>
           )}
           {tab === 'Solicitações' && (
-            <div className="panel">
-              <div className="orderViews" role="tablist" aria-label="Solicitações e histórico">
+            <div className="mb-5 rounded-[15px] border border-[#e6ebf2] bg-white p-[23px] shadow-[0_5px_20px_#233d6410] max-[700px]:p-[15px] [&_h2]:mb-5 [&_h2]:mt-0 [&_h2]:text-[17px]">
+              <div
+                className="mb-5 flex flex-wrap gap-1.5 border-b border-[#e6ebf2] pb-3"
+                role="tablist"
+                aria-label="Solicitações e histórico"
+              >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={requestsView === 'current'}
-                  className={requestsView === 'current' ? 'active' : ''}
+                  className={`rounded-lg border px-[14px] py-2.5 text-[13px] ${requestsView === 'current' ? 'border-[#176fe0] bg-[#eef4ff] font-semibold text-[#176fe0]' : 'border-[#d8e0eb] bg-white text-[#53647c]'}`}
                   onClick={() => setRequestsView('current')}
                 >
                   Solicitação atual
@@ -801,7 +839,7 @@ function App({
                   type="button"
                   role="tab"
                   aria-selected={requestsView === 'history'}
-                  className={requestsView === 'history' ? 'active' : ''}
+                  className={`rounded-lg border px-[14px] py-2.5 text-[13px] ${requestsView === 'history' ? 'border-[#176fe0] bg-[#eef4ff] font-semibold text-[#176fe0]' : 'border-[#d8e0eb] bg-white text-[#53647c]'}`}
                   onClick={() => {
                     setRequestsView('history');
                     setPeriod('todos');
@@ -823,13 +861,15 @@ function App({
                 />
               ) : activeBatch ? (
                 <>
-                  <div className="panelHead">
+                  <div className="mb-4 flex items-center justify-between gap-3 max-[700px]:flex-wrap [&_h2]:m-0">
                     <h2>{activeBatch.label}</h2>
-                    <div className="batchActions">
-                      <span className="muted">{activeBatch.rows.length} produto(s)</span>
+                    <div className="flex flex-wrap gap-2.5">
+                      <span className="text-sm text-[#7c899c]">
+                        {activeBatch.rows.length} produto(s)
+                      </span>
                       <button
                         type="button"
-                        className="secondary"
+                        className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
                         disabled={!activeBatch.rows.length}
                         onClick={() => printBatch(activeBatch.id)}
                       >
@@ -838,7 +878,7 @@ function App({
                       {!activeBatch.legacy && (
                         <button
                           type="button"
-                          className="secondary danger"
+                          className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50 text-[#d44343]"
                           onClick={() => deleteBatch(activeBatch.id)}
                         >
                           Excluir solicitação inteira
@@ -847,18 +887,20 @@ function App({
                     </div>
                   </div>
                   {activeBatch.legacy && (
-                    <p className="muted">
+                    <p className="text-sm text-[#7c899c]">
                       Não foi possível recuperar o salvamento original destes registros. Eles
                       permanecem sem lote, com seus dados preservados.
                     </p>
                   )}
                   {activeBatch.originalMessage && (
-                    <details className="importSource">
+                    <details className="mb-[18px] text-[13px] text-[#53647c]">
                       <summary>Mensagem original</summary>
-                      <pre className="sourceText">{activeBatch.originalMessage}</pre>
+                      <pre className="max-w-[650px] whitespace-pre-wrap [overflow-wrap:anywhere] font-inherit leading-[1.6]">
+                        {activeBatch.originalMessage}
+                      </pre>
                     </details>
                   )}
-                  <p className="muted">
+                  <p className="text-sm text-[#7c899c]">
                     Selecione os produtos desta solicitação. Gerar pedido cria uma mensagem por
                     fornecedor.
                   </p>
@@ -899,7 +941,9 @@ function App({
                   />
                 </>
               ) : (
-                <p className="muted">Importe uma nova solicitação ou abra um lote no histórico.</p>
+                <p className="text-sm text-[#7c899c]">
+                  Importe uma nova solicitação ou abra um lote no histórico.
+                </p>
               )}
             </div>
           )}{' '}
@@ -920,15 +964,15 @@ function App({
             />
           )}{' '}
           {tab === 'Configurações' && (
-            <div className="panel">
+            <div className="mb-5 rounded-[15px] border border-[#e6ebf2] bg-white p-[23px] shadow-[0_5px_20px_#233d6410] max-[700px]:p-[15px] [&_h2]:mb-5 [&_h2]:mt-0 [&_h2]:text-[17px]">
               <h2>Fornecedores</h2>
-              <div className="chips">
+              <div className="mb-[26px] flex flex-wrap gap-2 [&_span]:rounded-[9px] [&_span]:bg-[#eef4ff] [&_span]:px-3 [&_span]:py-[9px] [&_span]:text-[13px] [&_button]:ml-1.5">
                 {suppliers.map((x) => (
                   <span key={x}>{x}</span>
                 ))}
               </div>
               <form
-                className="addSeller"
+                className="mb-[30px] flex max-w-[480px] items-end gap-2.5"
                 onSubmit={async (event) => {
                   event.preventDefault();
                   try {
@@ -949,16 +993,18 @@ function App({
                   onChange={(event) => setNewSupplier(event.target.value)}
                   placeholder="Nome do fornecedor"
                 />
-                <button className="primary">Adicionar fornecedor</button>
+                <button className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2] disabled:cursor-not-allowed disabled:opacity-50">
+                  Adicionar fornecedor
+                </button>
               </form>
               <h2>Vendedores</h2>
-              <div className="chips">
+              <div className="mb-[26px] flex flex-wrap gap-2 [&_span]:rounded-[9px] [&_span]:bg-[#eef4ff] [&_span]:px-3 [&_span]:py-[9px] [&_button]:ml-1.5">
                 {db.sellers.map((x) => (
                   <span key={x}>
                     {x}{' '}
                     <button
                       type="button"
-                      className="link"
+                      className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0]"
                       aria-label={`Editar vendedor ${x}`}
                       onClick={() => {
                         setEditingSeller(x);
@@ -969,7 +1015,7 @@ function App({
                     </button>
                     <button
                       type="button"
-                      className="link danger"
+                      className="mr-2 rounded-sm border-0 bg-transparent p-[3px] text-xs text-[#176fe0] text-[#d44343]"
                       aria-label={`Excluir vendedor ${x}`}
                       onClick={() => deleteSeller(x)}
                     >
@@ -980,7 +1026,7 @@ function App({
               </div>
               {editingSeller !== null && (
                 <form
-                  className="sellerEdit"
+                  className="mb-[26px] max-w-[480px] rounded-[10px] bg-[#f6f8fc] p-4 [&_label]:block"
                   onSubmit={async (e) => {
                     e.preventDefault();
                     try {
@@ -1007,10 +1053,10 @@ function App({
                       onChange={(e) => setSellerName(e.target.value)}
                     />
                   </label>
-                  <div className="actions">
+                  <div className="mt-[23px] flex flex-wrap justify-end gap-[10px]">
                     <button
                       type="button"
-                      className="secondary"
+                      className="cursor-pointer rounded-[10px] border border-[#d6deeb] bg-white px-[15px] py-[11px] text-[#34445b] disabled:cursor-not-allowed disabled:opacity-50"
                       onClick={() => {
                         setEditingSeller(null);
                         setSellerName('');
@@ -1018,14 +1064,17 @@ function App({
                     >
                       Cancelar
                     </button>
-                    <button className="primary" type="submit">
+                    <button
+                      className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2] disabled:cursor-not-allowed disabled:opacity-50"
+                      type="submit"
+                    >
                       Salvar vendedor
                     </button>
                   </div>
                 </form>
               )}
               <form
-                className="addSeller"
+                className="mb-[30px] flex max-w-[480px] items-end gap-2.5"
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (newSeller.trim() && !db.sellers.includes(newSeller.trim())) {
@@ -1039,10 +1088,14 @@ function App({
                   onChange={(e) => setNewSeller(e.target.value)}
                   placeholder="Nome do vendedor"
                 />
-                <button className="primary">Adicionar</button>
+                <button className="cursor-pointer rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2] disabled:cursor-not-allowed disabled:opacity-50">
+                  Adicionar
+                </button>
               </form>
               <BackupPanel db={db} cloud={Boolean(saveCloud)} />
-              {!saveCloud && <p className="muted">Os dados ficam neste navegador.</p>}
+              {!saveCloud && (
+                <p className="text-sm text-[#7c899c]">Os dados ficam neste navegador.</p>
+              )}
             </div>
           )}
           {occurrences}
