@@ -17,19 +17,11 @@ import ReceivingReports, {
   Stat,
 } from './ReceivingReports.jsx';
 import Sidebar, { sidebarOptions } from '../../navigation/Sidebar.jsx';
-import {
-  accessKey,
-  checkedQuantity,
-  number,
-  previewDistribution,
-  validAccessKey,
-} from '../domain/receivingWorkflow.js';
+import { checkedQuantity, number, previewDistribution } from '../domain/receivingWorkflow.js';
 import './receiving.css';
+import { useReceivingWorkflow } from '../hooks/use-receiving-workflow.js';
 
 export { Occurrences } from './ReceivingShared.jsx';
-
-const xmlLimit = 10 * 1024 * 1024;
-const fiscalNamespace = 'http://www.portalfiscal.inf.br/nfe';
 
 function Header({ title, description, children }) {
   return (
@@ -44,7 +36,7 @@ function Header({ title, description, children }) {
   );
 }
 
-function Identify({ value, setValue, lookup, importXml, busy, missing, onHistory }) {
+function Identify({ value, setValue, lookup, importXml, busy, missing, lookupJob, onHistory }) {
   const [showUpload, setShowUpload] = useState(false);
   const keyInput = useRef(null);
   const fileInput = useRef(null);
@@ -108,10 +100,28 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, onHistory
           </div>
         </form>
         <div className="rx-notice" role="status">
-          {missing
-            ? 'Chave ainda não encontrada na base. Importe o XML correspondente para continuar.'
-            : 'A consulta busca notas já cadastradas. Para uma nota nova, importe o XML da NF-e.'}
+          {lookupJob?.status === 'processing'
+            ? 'Consulta SEFAZ em andamento. Acompanhe o status abaixo ou importe XML manualmente.'
+            : lookupJob?.status === 'retry_wait'
+              ? 'XML ainda indisponível. Nova tentativa será feita conforme o intervalo permitido pela SEFAZ.'
+              : lookupJob?.status === 'summary_waiting_manifest'
+                ? lookupJob.next_attempt_at
+                  ? 'Ciência registrada. A SEFAZ ainda está liberando o XML completo; novas consultas ocorrerão automaticamente.'
+                  : 'SEFAZ retornou somente o resumo. Ciência automática está desabilitada ou exige avaliação fiscal; o XML manual continua disponível.'
+                : lookupJob?.status === 'failed'
+                  ? `Consulta automática não concluída: ${lookupJob.error || 'falha na SEFAZ'}. Importe o XML manualmente.`
+                  : missing
+                    ? 'Chave não encontrada na base. Consulta automática foi iniciada; XML manual continua disponível.'
+                    : 'A consulta busca notas já cadastradas. Para uma nota nova, importe o XML da NF-e.'}
         </div>
+        {lookupJob?.job_id && (
+          <div className="rx-notice" role="status" aria-live="polite">
+            Protocolo local {lookupJob.job_id.slice(0, 8)} · Tentativa {lookupJob.attempts || 0}/
+            {lookupJob.max_attempts || 6}
+            {lookupJob.next_attempt_at &&
+              ` · Próxima tentativa ${new Date(lookupJob.next_attempt_at).toLocaleTimeString('pt-BR')}`}
+          </div>
+        )}
         {showUpload && (
           <form
             className="rx-upload"
@@ -401,6 +411,23 @@ function Inspection({
                           ))}
                         </select>
                       </label>
+                      {item.productId && item.productId !== item.product_id && (
+                        <label>
+                          Decisão da substituição
+                          <select
+                            required
+                            value={item.substitutionDecision || ''}
+                            disabled={readOnly || busy}
+                            onChange={(event) =>
+                              change(item.id, 'substitutionDecision', event.target.value)
+                            }
+                          >
+                            <option value="">Selecione uma decisão</option>
+                            <option value="accepted">Aceitar e incluir na distribuição</option>
+                            <option value="pending">Deixar pendente, sem distribuição</option>
+                          </select>
+                        </label>
+                      )}
                       <label>
                         {item.productId && item.productId !== item.product_id
                           ? 'Justificativa da substituição'
@@ -469,269 +496,45 @@ function Inspection({
   );
 }
 
-async function readPages(fetchPage) {
-  const pageSize = 500;
-  const rows = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const page = await fetchPage({ limit: pageSize, offset });
-    rows.push(...page);
-    if (page.length < pageSize) return rows;
-  }
-}
-
-const selectAll = (api, table, query) =>
-  readPages((page) => api.select(table, { ...query, ...page }));
-
-export default function Receiving({ api, role, userId, onBuyer, onSignOut, sessionError }) {
-  const [screen, setScreen] = useState('new');
-  const [data, setData] = useState({
-    notes: [],
-    products: [],
-    suppliers: [],
-    alerts: [],
-    pending: [],
-  });
-  const [key, setKey] = useState('');
-  const [missing, setMissing] = useState(false);
-  const [selected, setSelected] = useState(null);
-  const [items, setItems] = useState([]);
-  const [distribution, setDistribution] = useState([]);
-  const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [feedback, setFeedback] = useState('');
-  const [dirty, setDirty] = useState(false);
-  const running = useRef(false);
-  const apiRef = useRef(api);
-  apiRef.current = api;
-
-  async function loadLists() {
-    const current = apiRef.current;
-    const [notes, products, suppliers, alerts, inspections, pending] = await Promise.all([
-      selectAll(current, 'invoices', { order: 'created_at.desc,id' }),
-      selectAll(current, 'products', {
-        select: 'id,internal_code,name,unit,package_quantity',
-        is_active: 'eq.true',
-        order: 'name,id',
-      }),
-      selectAll(current, 'suppliers', {
-        select: 'id,legal_name,trade_name,cnpj,is_active',
-        order: 'legal_name,id',
-      }),
-      selectAll(current, 'occurrences', {
-        select: 'id,invoice_id,description,status,resolution_notes,created_at',
-        order: 'created_at.desc,id',
-      }),
-      selectAll(current, 'receiving_inspections', {
-        select: 'invoice_id,status,inspector_id,completed_at',
-        order: 'invoice_id',
-      }),
-      readPages((page) =>
-        current.rpc(
-          'receiving_pending_requests',
-          {},
-          { ...page, order: 'batch_sequence,customer_position,item_position' },
-        ),
-      ),
-    ]);
-    const bySupplier = new Map(suppliers.map((row) => [row.id, row.trade_name || row.legal_name]));
-    const byInspection = new Map(inspections.map((row) => [row.invoice_id, row]));
-    const next = {
-      products,
-      suppliers,
-      alerts,
-      pending,
-      notes: notes.map((note) => ({
-        ...note,
-        supplierName: bySupplier.get(note.supplier_id) || note.issuer_cnpj,
-        inspection: byInspection.get(note.id),
-      })),
-    };
-    setData(next);
-    return next;
-  }
-
-  useEffect(() => {
-    loadLists()
-      .catch((failure) => setError(failure.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-
-  function canLeave() {
-    return !dirty || window.confirm('Há alterações sem salvar. Sair desta conferência?');
-  }
-
-  function navigate(next) {
-    if (next === screen || !canLeave()) return;
-    setDirty(false);
-    setScreen(next);
-    setError('');
-    setFeedback('');
-    if (next === 'new') {
-      setSelected(null);
-      setKey('');
-      setMissing(false);
-    }
-  }
-
-  async function open(note) {
-    const current = apiRef.current;
-    const filter = { invoice_id: 'eq.' + note.id };
-    const [original, saved, allocations, inspections] = await Promise.all([
-      selectAll(current, 'invoice_items', { ...filter, order: 'item_number' }),
-      selectAll(current, 'inspection_items', { ...filter, order: 'id' }),
-      selectAll(current, 'distribution_items', {
-        ...filter,
-        order: 'purchase_request_id,product_id,customer_id',
-      }),
-      current.select('receiving_inspections', {
-        ...filter,
-        select: 'status,inspector_id,completed_at',
-      }),
-    ]);
-    const byItem = new Map(saved.map((row) => [row.invoice_item_id, row]));
-    setItems(
-      original.map((item) => {
-        const previous = byItem.get(item.id);
-        return {
-          ...item,
-          productId: previous ? previous.product_id || '' : item.product_id || '',
-          received: previous ? String(previous.received_quantity) : '',
-          notes: previous?.notes || '',
-          saved: Boolean(previous),
-        };
-      }),
-    );
-    setDistribution(allocations);
-    setDirty(false);
-    setSelected({ ...note, inspection: inspections[0], canOverride: role === 'administrador' });
-    setScreen('inspection');
-  }
-
-  async function run(action) {
-    if (running.current) return;
-    running.current = true;
-    setBusy(true);
-    setError('');
-    setFeedback('');
-    try {
-      await action();
-    } catch (failure) {
-      setError(failure.message);
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  }
-
-  function lookup() {
-    run(async () => {
-      const value = accessKey(key);
-      if (!validAccessKey(value))
-        throw new Error(
-          'Informe uma chave de acesso válida, com 44 dígitos e dígito verificador correto.',
-        );
-      const [note] = await api.select('invoices', { access_key: 'eq.' + value, limit: 1 });
-      if (!note) {
-        setMissing(true);
-        return;
-      }
-      const supplier = data.suppliers.find((row) => row.id === note.supplier_id);
-      await open({
-        ...note,
-        supplierName: supplier?.trade_name || supplier?.legal_name || note.issuer_cnpj,
-      });
-    });
-  }
-
-  function importXml(file) {
-    run(async () => {
-      if (file.size > xmlLimit) throw new Error('O XML deve ter até 10 MiB.');
-      const source = await file.text();
-      if (missing) {
-        const doc = new DOMParser().parseFromString(source, 'application/xml');
-        const info = doc.getElementsByTagNameNS(fiscalNamespace, 'infNFe')[0];
-        if (info?.getAttribute('Id') !== 'NFe' + accessKey(key))
-          throw new Error('O XML deve corresponder à chave consultada.');
-      }
-      const id = await api.rpc('import_invoice_xml', { source });
-      const { notes } = await loadLists();
-      const note = notes.find((row) => row.id === id);
-      if (!note) throw new Error('O XML foi gravado. Localize a nota pelo histórico.');
-      await open(note);
-      setFeedback('XML importado.');
-    });
-  }
-
-  function save(complete) {
-    run(async () => {
-      const filled = items.filter((item) => item.received !== '');
-      if (complete && filled.length !== items.length)
-        throw new Error('Informe a quantidade física de todos os itens, inclusive zero.');
-      if (items.some((item) => item.saved && item.received === ''))
-        throw new Error('Informe a nova quantidade para o item já salvo, inclusive zero.');
-      if (filled.some((item) => !checkedQuantity(item.received)))
-        throw new Error('Informe quantidades não negativas com até quatro casas decimais.');
-      const substitute = filled.find(
-        (item) => item.productId && item.productId !== item.product_id && !item.notes.trim(),
-      );
-      if (substitute)
-        throw new Error(
-          'Justifique a substituição em “Produto e observações” para ' +
-            substitute.description +
-            '.',
-        );
-      await api.rpc('save_inspection', {
-        note_id: selected.id,
-        items: filled.map(({ id, received, productId, notes }) => ({
-          id,
-          received,
-          productId,
-          notes,
-        })),
-        complete,
-      });
-      setDirty(false);
-      const note = complete ? { ...selected, status: 'received' } : selected;
-      setSelected(note);
-      setFeedback(
-        complete ? 'Conferência finalizada e distribuição registrada.' : 'Rascunho salvo.',
-      );
-      const { notes } = await loadLists();
-      await open(notes.find((row) => row.id === note.id) || note);
-    });
-  }
-
-  function download() {
-    run(async () => {
-      const source = await api.rpc('get_invoice_xml', { note_id: selected.id });
-      if (!source) throw new Error('XML indisponível.');
-      const url = URL.createObjectURL(new Blob([source], { type: 'application/xml' }));
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = selected.access_key + '.xml';
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
-  }
-
-  const resolve = (target, justification) =>
-    run(async () => {
-      await api.rpc('resolve_occurrence', { target, justification });
-      await loadLists();
-      setFeedback('Ocorrência resolvida.');
-    });
-  const openNote = (note) => run(() => open(note));
+export default function Receiving({
+  api,
+  role,
+  userId,
+  company,
+  onBuyer,
+  onSignOut,
+  sessionError,
+}) {
+  const {
+    screen,
+    data,
+    key,
+    setKey,
+    missing,
+    lookupJob,
+    setLookupJob,
+    setMissing,
+    selected,
+    items,
+    setItems,
+    distribution,
+    busy,
+    loading,
+    error,
+    feedback,
+    dirty,
+    setDirty,
+    canLeave,
+    run,
+    loadLists,
+    navigate,
+    lookup,
+    importXml,
+    save,
+    download,
+    resolve,
+    openNote,
+  } = useReceivingWorkflow({ api, role, company });
   const { notes, products, suppliers, alerts, pending } = data;
   return (
     <div className="rx-app">
@@ -775,11 +578,13 @@ export default function Receiving({ api, role, userId, onBuyer, onSignOut, sessi
             setValue={(value) => {
               setKey(value);
               setMissing(false);
+              setLookupJob(null);
             }}
             lookup={lookup}
             importXml={importXml}
             busy={busy || loading}
             missing={missing}
+            lookupJob={lookupJob}
             onHistory={() => navigate('history')}
           />
         )}
@@ -800,7 +605,15 @@ export default function Receiving({ api, role, userId, onBuyer, onSignOut, sessi
             change={(id, field, value) => {
               setDirty(true);
               setItems((previous) =>
-                previous.map((item) => (item.id === id ? { ...item, [field]: value } : item)),
+                previous.map((item) =>
+                  item.id === id
+                    ? {
+                        ...item,
+                        [field]: value,
+                        ...(field === 'productId' ? { substitutionDecision: '' } : {}),
+                      }
+                    : item,
+                ),
               );
             }}
           />
@@ -846,6 +659,7 @@ export default function Receiving({ api, role, userId, onBuyer, onSignOut, sessi
             open={openNote}
             resolve={resolve}
             busy={busy}
+            canResolve={role === 'administrador'}
           />
         )}
         {screen === 'catalog' && role === 'administrador' && (

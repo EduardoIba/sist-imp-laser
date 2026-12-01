@@ -76,3 +76,16 @@ test('Uma gravação recusada permanece como erro para a interface', async (cont
   const api = createSupabaseApi(url, 'public-key', 'profile-jwt');
   await assert.rejects(api.rpc('save_buyer_workspace'), /Recarregue antes de salvar/);
 });
+
+test('A consulta de perfil usa o endpoint autenticado do Supabase', async (context) => {
+  const fetch = context.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(JSON.stringify({ id: 'user-id' }), { status: 200 }),
+  );
+  const api = createSupabaseApi(url, 'public-key', 'profile-jwt');
+  assert.deepEqual(await api.user(), { id: 'user-id' });
+  const [endpoint, options] = fetch.mock.calls[0].arguments;
+  assert.equal(endpoint.href, url + '/auth/v1/user');
+  assert.equal(options.headers.Authorization, 'Bearer profile-jwt');
+});

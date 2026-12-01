@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import {
   ArrowRight,
   CircleAlert,
@@ -9,6 +9,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import './auth.css';
+import { useLoginScreen } from './hooks/use-login-screen.js';
 
 export default function LoginScreen({
   onSubmit,
@@ -18,22 +19,10 @@ export default function LoginScreen({
   checkingProfile,
   onSignOut,
 }) {
-  const [visible, setVisible] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-
-  useEffect(() => {
-    if (!retryAt) {
-      setSeconds(0);
-      return;
-    }
-    const update = () => setSeconds(Math.max(0, Math.ceil((retryAt - Date.now()) / 1000)));
-    update();
-    const interval = setInterval(update, 1000);
-    return () => clearInterval(interval);
-  }, [retryAt]);
-
-  const locked = Boolean(retryAt);
-  const submitText = busy ? 'Entrando…' : locked ? 'Aguarde para tentar novamente' : 'Entrar';
+  const { visible, togglePasswordVisibility, seconds, locked, submitText } = useLoginScreen({
+    busy,
+    retryAt,
+  });
 
   return (
     <main className="auth-page">
@@ -119,7 +108,7 @@ export default function LoginScreen({
                       type="button"
                       aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
                       aria-controls="auth-password"
-                      onClick={() => setVisible(!visible)}
+                      onClick={togglePasswordVisibility}
                     >
                       {visible ? (
                         <EyeOff size={18} aria-hidden="true" />

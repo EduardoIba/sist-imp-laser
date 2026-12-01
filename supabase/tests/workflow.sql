@@ -10,6 +10,14 @@ declare
  note uuid;
  second_note uuid;
  item uuid;
+ product_sub uuid;
+ batch_sub uuid;
+ customer_sub uuid;
+ request_sub uuid;
+ note_sub uuid;
+ note_accept uuid;
+ inspection_sub uuid;
+ inspection_accept uuid;
  inspection uuid;
  snapshot jsonb;
  xml_template text := '<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe%KEY%"><ide><nNF>123</nNF><serie>1</serie><dhEmi>2026-11-19T08:00:00-03:00</dhEmi></ide><emit><CNPJ>98765432000199</CNPJ></emit><dest><CNPJ>12345678000199</CNPJ></dest><det nItem="1"><prod><cProd>EXT</cProd><xProd>Produto teste</xProd><uCom>UN</uCom><qCom>20</qCom><vUnCom>1.42</vUnCom><vProd>28.40</vProd></prod></det></infNFe></NFe>';
@@ -90,6 +98,43 @@ begin
     or (select pending_quantity from public.purchase_requests where id=request_b) is distinct from 0::numeric
     or not exists(select 1 from public.occurrences where invoice_id=note and occurrence_type='shortage') then
   raise exception 'Saldo entre notas, excesso de alocação ou divergência incorretos';
+ end if;
+ product_sub := public.register_product('SUB','Produto substituto','UN');
+ insert into public.customers(name) values('Cliente substituicao') returning id into customer_sub;
+ insert into public.purchase_batches(supplier_id,original_message,confirmed_by,status)
+ values(supplier_key,'Lote substituicao',actor,'confirmed') returning id into batch_sub;
+ insert into public.purchase_requests(batch_id,supplier_id,customer_id,product_id,original_product_description,
+  requested_quantity,customer_position,item_position,created_by)
+ values(batch_sub,supplier_key,customer_sub,product_sub,'Produto substituto',10,1,1,actor)
+ returning id into request_sub;
+ note_sub := public.import_invoice_xml(replace(xml_template,'%KEY%','35261198765432000199550010000001233333333336'));
+ select id into strict item from public.invoice_items where invoice_id=note_sub;
+ begin
+  perform public.save_inspection(note_sub,jsonb_build_array(jsonb_build_object(
+   'id',item,'productId',product_sub,'received',2,'notes','Sem decisao'
+  )),null,false);
+  raise exception 'Substituicao sem decisao foi aceita';
+ exception when raise_exception then
+  if sqlerrm='Substituicao sem decisao foi aceita' then raise; end if;
+ end;
+ inspection_sub := public.save_inspection(note_sub,jsonb_build_array(jsonb_build_object(
+  'id',item,'productId',product_sub,'received',2,'notes','Aguardando decisao','substitutionDecision','pending'
+ )),null,true);
+ if (select allocated_quantity from public.purchase_requests where id=request_sub)<>0
+   or exists(select 1 from public.allocations where inspection_id=inspection_sub)
+   or not exists(select 1 from public.occurrences where invoice_id=note_sub
+    and description like 'Substituicao aguardando decisao de Compras:%') then
+  raise exception 'Substituicao pendente foi alocada ou nao gerou alerta';
+ end if;
+ note_accept := public.import_invoice_xml(replace(xml_template,'%KEY%','35261198765432000199550010000001234444444444'));
+ select id into strict item from public.invoice_items where invoice_id=note_accept;
+ inspection_accept := public.save_inspection(note_accept,jsonb_build_array(jsonb_build_object(
+  'id',item,'productId',product_sub,'received',3,'notes','Substituicao aceita','substitutionDecision','accepted'
+ )),null,true);
+ if (select allocated_quantity from public.purchase_requests where id=request_sub)<>3
+   or not exists(select 1 from public.allocations where inspection_id=inspection_accept
+    and product_id=product_sub and allocated_quantity=3) then
+  raise exception 'Substituicao aceita nao entrou na distribuicao';
  end if;
  snapshot := public.save_buyer_workspace((snapshot->>'revision')::bigint,
   jsonb_set(snapshot->'data','{requests}','[]'));

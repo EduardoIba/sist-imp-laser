@@ -8,3 +8,5 @@ dist/
 build/
 .specs/
 .playwright-mcp/
+.playwright-cli/
+output/
