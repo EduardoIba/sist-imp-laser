@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { createSupabaseApi, loginAlias } from '../src/shared/api/supabaseApi.js';
+import { ROLE } from '../src/shared/auth/roles.js';
 
 const projectUrl = 'https://fqippqnarynmtxwbkurx.supabase.co';
 const masterId = '5366f3fe-a2f7-4150-8c70-985f9097b4e0';
@@ -106,7 +107,7 @@ async function main() {
   try {
     if (
       session.user?.id !== masterId ||
-      (await api.rpc('current_profile_role')) !== 'administrador'
+      (await api.rpc('current_profile_role')) !== ROLE.ADMINISTRATOR
     ) {
       throw new Error('O perfil administrador de Eduardo não foi confirmado.');
     }

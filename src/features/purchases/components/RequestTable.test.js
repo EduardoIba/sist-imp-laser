@@ -1,31 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { transformSync } from 'esbuild';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { purchasedValue, purchaseDateLabel } from '../domain/purchases.js';
-import { orderStage } from '../domain/orderWorkflow.js';
+import { createServer } from 'vite';
 
-// Render the real JSX component with the existing Vite/esbuild dependency.
-const compiled = transformSync(
-  readFileSync(new URL('./RequestTable.jsx', import.meta.url), 'utf8'),
-  { loader: 'jsx', format: 'cjs' },
-).code;
-const require = createRequire(import.meta.url);
-const output = { exports: {} };
-new Function('require', 'module', 'exports', compiled)(
-  (name) =>
-    name === '../domain/purchases.js'
-      ? { purchasedValue, purchaseDateLabel }
-      : name === '../domain/orderWorkflow.js'
-        ? { orderStage }
-        : require(name),
-  output,
-  output.exports,
+const vite = await createServer({
+  appType: 'custom',
+  server: { middlewareMode: true },
+});
+const { default: RequestTable } = await vite.ssrLoadModule(
+  '/src/features/purchases/components/RequestTable.jsx',
 );
-const RequestTable = output.exports.default;
 const numbers = (html) =>
   [...html.matchAll(/class="rowNumber">(\d+)</g)].map((match) => Number(match[1]));
 const records = [
@@ -67,3 +52,5 @@ test('Numeração aceita deslocamento de página e tabela vazia não inventa lin
   assert.deepEqual(numbers(empty), []);
   assert.ok(empty.includes('Nenhuma solicitação encontrada'));
 });
+
+test.after(async () => vite.close());

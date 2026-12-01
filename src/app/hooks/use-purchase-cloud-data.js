@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ROLE } from '../../shared/auth/roles.js';
 
 async function loadAlerts(api) {
   return api.select('occurrences', {
@@ -7,7 +8,7 @@ async function loadAlerts(api) {
   });
 }
 
-export function useBuyerWorkspace(api, session, role, section, setError) {
+export function usePurchaseCloudData(api, session, role, activeArea, setError) {
   const [workspace, setWorkspace] = useState(null);
   const [loading, setLoading] = useState(Boolean(session));
   const [ready, setReady] = useState(false);
@@ -25,7 +26,7 @@ export function useBuyerWorkspace(api, session, role, section, setError) {
     setLoading(true);
     async function load() {
       try {
-        const result = ['conferente', 'vendedor'].includes(role)
+        const result = [ROLE.INSPECTOR, ROLE.SELLER].includes(role)
           ? null
           : await api.rpc('load_buyer_workspace');
         const alerts = result ? await loadAlerts(api) : [];
@@ -46,7 +47,7 @@ export function useBuyerWorkspace(api, session, role, section, setError) {
   }, [api, role, session, setError]);
 
   useEffect(() => {
-    if (!session || !workspace || section !== 'buyer') return undefined;
+    if (!session || !workspace || activeArea !== 'buyer') return undefined;
     let active = true;
     async function refreshAlerts() {
       try {
@@ -62,7 +63,7 @@ export function useBuyerWorkspace(api, session, role, section, setError) {
       active = false;
       window.removeEventListener('focus', refreshAlerts);
     };
-  }, [api, session, section, Boolean(workspace), setError]);
+  }, [api, session, activeArea, Boolean(workspace), setError]);
 
   async function saveBuyer(data, previous) {
     if (saving.current) throw new Error('Aguarde a gravação em andamento.');

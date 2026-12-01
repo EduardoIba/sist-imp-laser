@@ -1,0 +1,100 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
+import React from 'react';
+
+export default function Catalog({ api, suppliers, products, run, busy }) {
+  function submit(name, keys) {
+    return (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const data = new FormData(form);
+      run(async () => {
+        await api.rpc(name, Object.fromEntries(keys.map((key) => [key, data.get(key)])));
+        form.reset();
+      });
+    };
+  }
+
+  const supplierSelect = (name) => (
+    <SelectField required name={name}>
+      <option value="">Selecione</option>
+      {suppliers.map((supplier) => (
+        <option key={supplier.id} value={supplier.id}>
+          {supplier.legal_name}
+        </option>
+      ))}
+    </SelectField>
+  );
+
+  return (
+    <div className="rx-catalog">
+      <form className="rx-card" onSubmit={submit('set_supplier_cnpj', ['target', 'document'])}>
+        <h2>Fornecedor</h2>
+        <label>Fornecedor{supplierSelect('target')}</label>
+        <label>
+          CNPJ
+          <Input name="document" pattern="[0-9]{14}" placeholder="14 dígitos" required />
+        </label>
+        <Button className="rx-primary" disabled={busy}>
+          Vincular CNPJ
+        </Button>
+      </form>
+      <form
+        className="rx-card"
+        onSubmit={submit('register_product', ['code', 'description', 'stock_unit'])}
+      >
+        <h2>Produto</h2>
+        <label>
+          Código interno
+          <Input name="code" required />
+        </label>
+        <label>
+          Descrição
+          <Input name="description" required />
+        </label>
+        <label>
+          Unidade
+          <Input name="stock_unit" required />
+        </label>
+        <Button className="rx-primary" disabled={busy}>
+          Cadastrar produto
+        </Button>
+      </form>
+      <form
+        className="rx-card"
+        onSubmit={submit('validate_equivalence', [
+          'product',
+          'supplier',
+          'external_code',
+          'external_unit',
+        ])}
+      >
+        <h2>Equivalência</h2>
+        <label>
+          Produto
+          <SelectField name="product" required>
+            <option value="">Selecione</option>
+            {products.map((product) => (
+              <option key={product.id} value={product.id}>
+                {product.internal_code} · {product.name}
+              </option>
+            ))}
+          </SelectField>
+        </label>
+        <label>Fornecedor{supplierSelect('supplier')}</label>
+        <label>
+          Código no fornecedor
+          <Input name="external_code" required />
+        </label>
+        <label>
+          Unidade no fornecedor
+          <Input name="external_unit" required />
+        </label>
+        <Button className="rx-primary" disabled={busy}>
+          Validar equivalência
+        </Button>
+      </form>
+    </div>
+  );
+}

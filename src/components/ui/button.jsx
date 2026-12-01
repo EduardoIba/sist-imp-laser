@@ -18,6 +18,7 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",
+        sidebar:"w-full justify-start rounded-[9px] border-0 bg-transparent px-3.25 py-3 text-left text-[13px] font-medium text-[#f5f8fe] hover:bg-[#21314ad9] hover:text-white data-[active=true]:bg-[#2f476b]! data-[active=true]:font-semibold data-[active=true]:text-white! max-[700px]:w-auto max-[700px]:shrink-0 max-[700px]:whitespace-nowrap max-[700px]:px-2.5 max-[700px]:py-2.5",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

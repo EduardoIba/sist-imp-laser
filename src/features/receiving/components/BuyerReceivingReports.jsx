@@ -1,7 +1,6 @@
-
 import React from 'react';
 import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
-import ReceivingReports from './ReceivingReports.jsx';
+import ReceivingReports from '../screens/shared/reports/ReceivingReports.jsx';
 import { useBuyerReceivingReports } from '../hooks/use-buyer-receiving-reports.js';
 import './receiving.css';
 

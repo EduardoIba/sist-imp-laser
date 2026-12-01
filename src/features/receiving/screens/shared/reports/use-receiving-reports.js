@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { exportCsv, number } from '../domain/receivingWorkflow.js';
-import { batchLabel, date, noteLabel, statusOf } from '../domain/receivingReports.js';
+import { exportCsv, number } from '../../../domain/receivingWorkflow.js';
+import { batchLabel, date, noteLabel, statusOf } from '../../../domain/receivingReports.js';
 
 export function useReceivingReports({ screen, notes, pending, alerts }) {
   const [tab, setTab] = useState(

@@ -1,133 +1,80 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
+import { ROLE, ROLE_LABELS } from '../../shared/auth/roles.js';
+import { navigationItemsForRole, SCREEN } from './screens.js';
 
 const vite = await createServer({
-  configFile: false,
   appType: 'custom',
   server: { middlewareMode: true },
 });
-const { default: Sidebar, sidebarOptions } = await vite.ssrLoadModule(
-  '/src/features/navigation/Sidebar.jsx',
-);
-const render = (props) => renderToStaticMarkup(React.createElement(Sidebar, props));
+const [{ default: Sidebar }, { SidebarNavigationContext }] = await Promise.all([
+  vite.ssrLoadModule('/src/features/navigation/Sidebar.jsx'),
+  vite.ssrLoadModule('/src/features/navigation/sidebar-navigation-context.jsx'),
+]);
+const render = (role) =>
+  renderToStaticMarkup(
+    React.createElement(
+      SidebarNavigationContext.Provider,
+      {
+        value: {
+          role,
+          roleLabel: ROLE_LABELS[role],
+          accessLabel: 'Acesso operacional',
+          screen: SCREEN.BUYER_DASHBOARD,
+          items: navigationItemsForRole(role),
+          onNavigate: () => {},
+          canSignOut: async () => true,
+          logout: async () => {},
+          signOut: () => {},
+          navigationDisabled: false,
+        },
+      },
+      React.createElement(Sidebar),
+    ),
+  );
 
-test('Compras e Conferência compartilham estrutura e identidade de sidebar', () => {
-  const shared = [
-    'il-sidebar-brand',
-    'IMPORT LASER',
-    'Gestão de Compras',
-    'il-sidebar-label',
-    'il-sidebar-profile',
-  ];
-  const buyer = render({
-    items: [{ id: 'Painel', label: 'Painel' }],
-    active: 'Painel',
-    moduleLabel: 'Módulo de compras',
-    roleLabel: 'Comprador',
-    accessLabel: 'Acesso operacional',
-  });
-  const receiving = render({
-    items: [{ id: 'new', label: 'Nova conferência' }],
-    active: 'new',
-    moduleLabel: 'Módulo de conferência',
-    roleLabel: 'Conferente',
-    accessLabel: 'Acesso operacional',
-  });
-  for (const marker of shared) {
-    assert.ok(buyer.includes(marker), `Compras inclui ${marker}`);
-    assert.ok(receiving.includes(marker), `Conferência inclui ${marker}`);
-  }
-  assert.match(buyer, /Comprador/);
-  assert.match(buyer, /Acesso operacional/);
+test('IDs de navegação são únicos e seguem padrão namespace.tela', () => {
+  const ids = Object.values(SCREEN);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.every((id) => /^[a-z]+\.[a-z-]+$/.test(id)));
 });
 
-test('opções do menu respeitam os perfis e permissões atuais', () => {
-  const labels = (module, role) => sidebarOptions(module, role).map((item) => item.label);
-  assert.deepEqual(labels('buyer', 'comprador'), [
-    'Painel',
-    'Nova solicitação',
-    'Solicitações',
-    'Relatórios',
-    'Configurações',
-  ]);
-  assert.deepEqual(labels('buyer', 'administrador'), [
-    'Painel',
-    'Nova solicitação',
-    'Solicitações',
-    'Relatórios',
-    'Configurações',
-  ]);
-  assert.deepEqual(labels('receiving', 'conferente'), [
-    'Painel',
-    'Nova conferência',
-    'Histórico',
-    'Pendências',
-    'Relatórios',
-  ]);
-  assert.deepEqual(labels('receiving', 'administrador'), [
-    'Painel',
-    'Nova conferência',
-    'Histórico',
-    'Pendências',
-    'Relatórios',
-    'Cadastro fiscal',
-  ]);
-  assert.deepEqual(labels('buyer', 'conferente'), []);
-  assert.deepEqual(labels('receiving', 'comprador'), []);
+test('cada perfil recebe somente destinos autorizados; administrador recebe todos', () => {
+  const all = navigationItemsForRole(ROLE.ADMINISTRATOR);
+  const buyer = navigationItemsForRole(ROLE.BUYER);
+  const inspector = navigationItemsForRole(ROLE.INSPECTOR);
+  assert.deepEqual(buyer, all.filter((item) => item.roles.includes(ROLE.BUYER)));
+  assert.deepEqual(inspector, all.filter((item) => item.roles.includes(ROLE.INSPECTOR)));
+  assert.equal(all.some((item) => item.id === SCREEN.ADMIN_COMPANIES), true);
+  assert.equal(all.some((item) => item.id === SCREEN.RECEIVING_CATALOG), true);
+  assert.equal(inspector.some((item) => item.id === SCREEN.RECEIVING_CATALOG), false);
+  assert.deepEqual(navigationItemsForRole(ROLE.SELLER), []);
 });
 
-test('tela ativa marca apenas opção selecionada', () => {
-  const markup = render({
-    items: sidebarOptions('receiving', 'administrador'),
-    active: 'catalog',
-    moduleLabel: 'Módulo de conferência',
-    roleLabel: 'Administrador',
-    accessLabel: 'Acesso Master',
-  });
-  assert.match(markup, /Nova conferência/);
-  assert.match(markup, /<button aria-current="page">Cadastro fiscal<\/button>/);
+test('Sidebar deriva role, tela ativa e opções do contexto sem props', () => {
+  const markup = render(ROLE.ADMINISTRATOR);
+  assert.match(markup, /Painel de compras/);
+  assert.match(markup, /Painel de conferência/);
+  assert.match(markup, /Empresas e acessos/);
+  assert.match(markup, /Administrador/);
   assert.equal((markup.match(/aria-current="page"/g) || []).length, 1);
-  const conferenteMarkup = render({
-    items: sidebarOptions('receiving', 'conferente'),
-    active: 'new',
-    moduleLabel: 'Módulo de conferência',
-    roleLabel: 'Conferente',
-    accessLabel: 'Acesso operacional',
-  });
-  assert.doesNotMatch(conferenteMarkup, /Cadastro fiscal/);
+  assert.match(markup, /aria-current="page"[^>]*>Painel de compras<\/button>/);
+  assert.equal(Sidebar.length, 0);
 });
 
-test('cartão mantém troca de módulo e saída e segue visível no mobile', async () => {
-  const markup = render({
-    items: [],
-    active: '',
-    moduleLabel: 'Módulo de compras',
-    roleLabel: 'Administrador',
-    accessLabel: 'Acesso Master',
-    switchLabel: 'Conferência',
-    onSwitch: () => {},
-    onSignOut: () => {},
-  });
-  assert.match(markup, /Conferência/);
-  assert.match(markup, /Sair/);
-  const css = await readFile(new URL('./sidebar.css', import.meta.url), 'utf8');
-  const mobile = css.slice(css.indexOf('@media (max-width: 700px)'));
-  assert.match(mobile, /\.il-sidebar nav\s*\{\s*display:\s*flex;\s*overflow-x:\s*auto;\s*\}/);
-  assert.doesNotMatch(mobile, /\.il-sidebar-profile\s*\{\s*display:\s*none\s*\}/);
-  const buyerCss = await readFile(new URL('../../styles/style.css', import.meta.url), 'utf8');
-  assert.match(buyerCss, /@media\s*\(max-width:\s*700px\)\s*\{[^}]*\.app\s*\{\s*display:\s*block;/);
-  const receivingCss = await readFile(
-    new URL('../receiving/components/receiving.css', import.meta.url),
-    'utf8',
-  );
-  assert.match(
-    receivingCss,
-    /@media\s*\(max-width:\s*700px\)\s*\{\s*\.rx-app\s*\{\s*display:\s*block;/,
-  );
+test('Sidebar mobile mantém rolagem horizontal e exibe saída da conta', () => {
+  const markup = render(ROLE.INSPECTOR);
+  assert.match(markup, /max-\[700px\]:overflow-x-auto/);
+  assert.match(markup, /Sair<\/button>/);
+});
+
+test('botão Sair aparece para todas as roles', () => {
+  for (const role of Object.values(ROLE)) {
+    assert.match(render(role), /Sair<\/button>/, `role ${role} tem botão Sair`);
+  }
 });
 
 test.after(async () => vite.close());
