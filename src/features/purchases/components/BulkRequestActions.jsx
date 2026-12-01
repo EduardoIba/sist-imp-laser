@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { CheckboxField } from '@/components/ui/checkbox.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
+import { useConfirm } from '@/components/ui/confirm-provider.jsx';
 import React, { useRef, useState } from 'react';
 import { boughtQuantity, purchasePlan, registeredPrice } from '../domain/purchaseLedger.js';
 import { makeId } from '../domain/whatsapp.js';
@@ -17,6 +19,7 @@ export default function BulkRequestActions({
   onApply,
   onClear,
 }) {
+  const confirmAction = useConfirm();
   const [panel, setPanel] = useState('');
   const [enabled, setEnabled] = useState({});
   const [fields, setFields] = useState({ supplier: '', seller: '', client: '', date: '' });
@@ -71,9 +74,9 @@ export default function BulkRequestActions({
         </Button>
         <Button
           className="link danger"
-          onClick={() => {
+          onClick={async () => {
             if (
-              confirm(
+              await confirmAction(
                 `Excluir ${rows.length} solicitações selecionadas? Esta ação não pode ser desfeita.`,
               )
             )
@@ -304,11 +307,7 @@ export default function BulkRequestActions({
           </div>
         </form>
       )}
-      {error && (
-        <p className="bulkError" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <SonnerAlert message={error} />}
     </div>
   );
 }

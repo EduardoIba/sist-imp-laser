@@ -1,5 +1,6 @@
 import { Disclosure } from '@/components/ui/disclosure.jsx';
 import { Button } from '@/components/ui/button.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React, { useState } from 'react';
 import { BACKUP_KEY, RESET_BACKUP_KEY, downloadJson } from '../../../shared/data/storage.js';
 
@@ -43,11 +44,7 @@ export default function BackupPanel({ db, cloud = false }) {
           Baixar backup atual
         </Button>
       </div>
-      {feedback && (
-        <p role="status" className="muted">
-          {feedback}
-        </p>
-      )}
+      {feedback && <SonnerAlert message={feedback} type="info" />}
     </Disclosure>
   );
 }

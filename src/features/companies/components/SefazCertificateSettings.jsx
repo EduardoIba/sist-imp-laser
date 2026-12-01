@@ -1,3 +1,9 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { Textarea } from '@/components/ui/textarea.jsx';
+import { CheckboxField } from '@/components/ui/checkbox.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React, { useEffect, useState } from 'react';
 import { useSefazCertificate } from '../hooks/use-sefaz-certificate.js';
 
@@ -155,16 +161,8 @@ export default function SefazCertificateSettings({ api, company }) {
         </span>
       </header>
 
-      {error && (
-        <p className="rx-message rx-message-error" role="alert">
-          {error}
-        </p>
-      )}
-      {feedback && (
-        <p className="rx-message rx-message-ok" role="status">
-          {feedback}
-        </p>
-      )}
+      {error && <SonnerAlert message={error} />}
+      {feedback && <SonnerAlert message={feedback} type="success" />}
 
       {status?.fingerprint && (
         <dl className="sefaz-certificate-metadata">
@@ -203,7 +201,7 @@ export default function SefazCertificateSettings({ api, company }) {
         </h3>
         <label>
           Arquivo .pfx ou .p12
-          <input
+          <Input
             name="certificate"
             type="file"
             accept=".pfx,.p12,application/x-pkcs12"
@@ -213,7 +211,7 @@ export default function SefazCertificateSettings({ api, company }) {
         </label>
         <label>
           Senha do certificado
-          <input
+          <Input
             type="password"
             autoComplete="new-password"
             value={password}
@@ -222,9 +220,9 @@ export default function SefazCertificateSettings({ api, company }) {
             disabled={busy}
           />
         </label>
-        <button className="rx-primary" disabled={busy || !company}>
+        <Button className="rx-primary" disabled={busy || !company}>
           Validar e armazenar
-        </button>
+        </Button>
         <small>
           Arquivo e senha são enviados ao backend por conexão segura e não ficam salvos no
           navegador.
@@ -235,7 +233,7 @@ export default function SefazCertificateSettings({ api, company }) {
         <h3>Testar comunicação com SEFAZ</h3>
         <label>
           Chave autorizada para consulta
-          <input
+          <Input
             inputMode="numeric"
             maxLength={44}
             value={accessKey}
@@ -245,18 +243,18 @@ export default function SefazCertificateSettings({ api, company }) {
         </label>
         <label>
           Ambiente
-          <select value={environment} onChange={(event) => setEnvironment(event.target.value)}>
+          <SelectField value={environment} onChange={(event) => setEnvironment(event.target.value)}>
             <option value="homologation">Homologação</option>
             <option value="production">Produção</option>
-          </select>
+          </SelectField>
         </label>
-        <button
+        <Button
           type="submit"
           className="rx-secondary"
           disabled={busy || status?.status !== 'active' || accessKey.length !== 44}
         >
           Testar mTLS e autenticação
-        </button>
+        </Button>
         <small>O teste consulta somente a chave informada. Não envia manifestação fiscal.</small>
       </form>
 
@@ -267,7 +265,7 @@ export default function SefazCertificateSettings({ api, company }) {
           expressa do responsável fiscal.
         </p>
         <label className="sefaz-check">
-          <input
+          <CheckboxField
             type="checkbox"
             checked={settings.consultationEnabled}
             onChange={(event) => update('consultationEnabled', event.target.checked)}
@@ -275,7 +273,7 @@ export default function SefazCertificateSettings({ api, company }) {
           Consulta automática de XML da NF-e
         </label>
         <label className="sefaz-check">
-          <input
+          <CheckboxField
             type="checkbox"
             checked={settings.scienceEnabled}
             onChange={(event) => update('scienceEnabled', event.target.checked)}
@@ -283,7 +281,7 @@ export default function SefazCertificateSettings({ api, company }) {
           Ciência da Emissão quando necessária
         </label>
         <label className="sefaz-check">
-          <input
+          <CheckboxField
             type="checkbox"
             checked={settings.confirmationEnabled}
             onChange={(event) => update('confirmationEnabled', event.target.checked)}
@@ -291,7 +289,7 @@ export default function SefazCertificateSettings({ api, company }) {
           Confirmação após recebimento aprovado
         </label>
         <label className="sefaz-check">
-          <input
+          <CheckboxField
             type="checkbox"
             checked={settings.productionEnabled}
             onChange={(event) => update('productionEnabled', event.target.checked)}
@@ -300,29 +298,29 @@ export default function SefazCertificateSettings({ api, company }) {
         </label>
         <label>
           Responsável fiscal autorizador
-          <input
+          <Input
             value={settings.fiscalName}
             onChange={(event) => update('fiscalName', event.target.value)}
           />
         </label>
         <label>
           Função do autorizador
-          <input
+          <Input
             value={settings.fiscalRole}
             onChange={(event) => update('fiscalRole', event.target.value)}
           />
         </label>
         <label>
           Justificativa / referência da autorização
-          <textarea
+          <Textarea
             value={settings.authorizationNote}
             onChange={(event) => update('authorizationNote', event.target.value)}
             rows={2}
           />
         </label>
-        <button className="rx-secondary" disabled={busy}>
+        <Button className="rx-secondary" disabled={busy}>
           Salvar configuração e trilha de autorização
-        </button>
+        </Button>
       </form>
 
       {settings.confirmationEnabled && settings.productionEnabled && (
@@ -335,16 +333,8 @@ export default function SefazCertificateSettings({ api, company }) {
             Quantidades divergentes, sozinhas, não bloqueiam. Pendências configuradas pela política
             fiscal exigem análise antes da confirmação.
           </p>
-          {candidateError && (
-            <p className="rx-message rx-message-error" role="alert">
-              {candidateError}
-            </p>
-          )}
-          {candidateFeedback && (
-            <p className="rx-message rx-message-ok" role="status">
-              {candidateFeedback}
-            </p>
-          )}
+          {candidateError && <SonnerAlert message={candidateError} />}
+          {candidateFeedback && <SonnerAlert message={candidateFeedback} type="success" />}
           {!candidates.length ? (
             <p>Nenhum recebimento elegível agora.</p>
           ) : (
@@ -363,7 +353,7 @@ export default function SefazCertificateSettings({ api, company }) {
                 </div>
                 <label>
                   Justificativa da aprovação
-                  <input
+                  <Input
                     value={approvalReasons[candidate.invoice_id] || ''}
                     onChange={(event) =>
                       setApprovalReasons((current) => ({
@@ -374,9 +364,9 @@ export default function SefazCertificateSettings({ api, company }) {
                     required
                   />
                 </label>
-                <button className="rx-primary" disabled={busy}>
+                <Button className="rx-primary" disabled={busy}>
                   Aprovar e enfileirar Confirmação
-                </button>
+                </Button>
               </form>
             ))
           )}

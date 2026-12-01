@@ -1187,6 +1187,86 @@
   }
 }
 
+/* Apply shadcn tokens after legacy feature styles. */
+[data-slot='input'],
+[data-slot='textarea'],
+[data-slot='select-trigger'] {
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--card);
+  color: var(--foreground);
+  font: inherit;
+}
+[data-slot='input'] {
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0.55rem 0.75rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+}
+[data-slot='textarea'] {
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+}
+[data-slot='select-trigger'] {
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0.55rem 0.75rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+}
+[data-slot='button'] {
+  min-height: 2.35rem;
+  border-radius: var(--radius);
+  transition-duration: 150ms;
+}
+[data-slot='button'].primary,
+[data-slot='button'].rx-primary,
+[data-slot='button'].auth-submit {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+[data-slot='button'].primary:hover,
+[data-slot='button'].rx-primary:hover,
+[data-slot='button'].auth-submit:hover {
+  background-color: color-mix(in oklab, var(--primary) 88%, black);
+}
+[data-slot='button'].secondary,
+[data-slot='button'].rx-secondary,
+[data-slot='button'].auth-cancel {
+  border-color: var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+}
+[data-slot='button'].link,
+[data-slot='button'].rx-text-button {
+  background: transparent;
+  color: var(--primary);
+}
+.rx-app [data-slot='input'],
+.rx-app [data-slot='select-trigger'] {
+  background: #fff;
+}
+.auth-page [data-slot='input'] {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 0.9rem;
+}
+.company-context [data-slot='select-trigger'] {
+  min-width: 220px;
+}
+.buyer-classify [data-slot='select-trigger'] {
+  width: auto;
+}
+.popover-disclosure-content > div {
+  display: grid;
+  gap: 0.375rem;
+}
+.rowActions [data-slot='button'] {
+  width: auto;
+  min-height: 1.75rem;
+  padding: 0.25rem 0.5rem;
+}
+
 /* shadcn controls layered over legacy page layout rules. */
 .buy-shell [data-slot='input'],
 .buy-shell [data-slot='select-trigger'] {

@@ -1,3 +1,4 @@
+import { SelectField } from '@/components/ui/select-field.jsx';
 import React from 'react';
 import Receiving, { Occurrences } from '../features/receiving/components/Receiving.jsx';
 import LoginScreen from '../features/auth/LoginScreen.jsx';
@@ -63,13 +64,13 @@ export default function CloudApp({ Buyer, url, publishableKey }) {
       <>
         <label className="company-context">
           Empresa recebedora
-          <select value={companyId} onChange={(event) => selectCompany(event.target.value)}>
+          <SelectField value={companyId} onChange={(event) => selectCompany(event.target.value)}>
             {companies.map((row) => (
               <option key={row.company_id} value={row.company_id}>
                 {row.legal_name} · {row.cnpj}
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
         <Receiving
           api={api}

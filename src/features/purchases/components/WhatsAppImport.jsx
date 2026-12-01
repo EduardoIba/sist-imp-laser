@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input.jsx';
 import { Textarea } from '@/components/ui/textarea.jsx';
 import { CheckboxField } from '@/components/ui/checkbox.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React, { useRef, useState } from 'react';
 import { printDispatch } from '../../../shared/printing/dispatchPrint.js';
 import {
@@ -215,11 +216,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
           Salvar regras
         </Button>
       </Disclosure>
-      {feedback && (
-        <p role="status" className="importFeedback">
-          {feedback}
-        </p>
-      )}
+      {feedback && <SonnerAlert message={feedback} type="info" />}
       {preview && (
         <>
           <div className="importMode">

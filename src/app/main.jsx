@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { Textarea } from '@/components/ui/textarea.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
+import { ConfirmProvider, useConfirm } from '@/components/ui/confirm-provider.jsx';
 import CloudApp from './CloudApp.jsx';
 import Sidebar, { sidebarOptions } from '../features/navigation/Sidebar.jsx';
 import { reconcilePurchaseEdit } from '../features/purchases/domain/purchaseLedger.js';
@@ -72,6 +74,7 @@ function App({
   onManageCompanies,
   api,
 } = {}) {
+  const confirmAction = useConfirm();
   const [boot] = useState(() => {
     if (saveCloud) return { db: { ...initial, ...cloudData }, error: '' };
     try {
@@ -230,11 +233,11 @@ function App({
   }
   async function deleteSeller(name) {
     if (
-      !confirm(
+      !(await confirmAction(
         'Excluir o vendedor ' +
           name +
           ' do cadastro? As solicitações e compras anteriores serão preservadas.',
-      )
+      ))
     )
       return;
     try {
@@ -253,7 +256,7 @@ function App({
   }
   async function cancel(r) {
     if (
-      !confirm('Cancelar esta solicitação? Os valores comprados serão retirados dos indicadores.')
+      !(await confirmAction('Cancelar esta solicitação? Os valores comprados serão retirados dos indicadores.'))
     )
       return;
     if (
@@ -267,7 +270,7 @@ function App({
       notify('Solicitação cancelada.');
   }
   async function remove(r) {
-    if (!confirm('Excluir a solicitação de ' + r.sku + '? Esta ação não pode ser desfeita.'))
+    if (!(await confirmAction('Excluir a solicitação de ' + r.sku + '? Esta ação não pode ser desfeita.')))
       return;
     if (await updateRecords({ ...db, requests: db.requests.filter((x) => x.id !== r.id) })) {
       setSelectedIds((p) => p.filter((id) => id !== r.id));
@@ -289,7 +292,7 @@ function App({
     const value =
       batch.rows.reduce((sum, row) => sum + Math.round(purchasedValue(row) * 100), 0) / 100;
     if (
-      !confirm(
+      !(await confirmAction(
         'Excluir ' +
           batch.label +
           ' inteira, com ' +
@@ -297,7 +300,7 @@ function App({
           ' produto(s)? Todos os itens e seus históricos de compra serão apagados. ' +
           currency(value) +
           ' serão retirados dos indicadores. Esta ação não pode ser desfeita.',
-      )
+      ))
     )
       return;
     try {
@@ -425,7 +428,7 @@ function App({
       <div className="buy-shell">
         <div className="panel">
           <h1>Dados preservados</h1>
-          <p role="alert">{boot.error}</p>
+          <SonnerAlert message={boot.error} />
           <Button className="primary" onClick={() => location.reload()}>
             Tentar novamente
           </Button>
@@ -520,11 +523,7 @@ function App({
           {api && company && tab === 'Relatórios' && (
             <BuyerReceivingReports api={api} company={company} />
           )}
-          {sessionError && (
-            <p className="toast" role="alert">
-              {sessionError}
-            </p>
-          )}
+          {sessionError && <SonnerAlert message={sessionError} />}
           {['Painel', 'Relatórios', 'Solicitações'].includes(tab) && (
             <div className="filters">
               <label>
@@ -1108,12 +1107,12 @@ const publishableKey =
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
   import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 createRoot(document.getElementById('root')).render(
-  <>
+  <ConfirmProvider>
     <Toaster position="top-right" richColors />
     {cloudUrl && publishableKey ? (
       <CloudApp Buyer={App} url={cloudUrl} publishableKey={publishableKey} />
     ) : (
       <App key={PURCHASE_RESET_VERSION} />
     )}
-  </>,
+  </ConfirmProvider>,
 );

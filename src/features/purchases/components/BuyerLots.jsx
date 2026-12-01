@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React from 'react';
 import { useBuyerLots } from '../hooks/use-buyer-lots.js';
 
@@ -89,7 +90,7 @@ export default function BuyerLots({ api, company }) {
       {requests.length === 0 && (
         <p className="muted">Nenhuma solicitação de vendedor para esta empresa.</p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <SonnerAlert message={error} />}
     </section>
   );
 }

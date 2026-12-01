@@ -1,7 +1,9 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React from 'react';
 import {
   ArrowRight,
-  CircleAlert,
   Eye,
   EyeOff,
   LoaderCircle,
@@ -47,19 +49,7 @@ export default function LoginScreen({
             {!checkingProfile && (
               <p className="auth-intro">Informe seu usuário e sua senha para acessar o sistema.</p>
             )}
-            {error && (
-              <div className="auth-feedback" role="alert">
-                <CircleAlert size={18} aria-hidden="true" />
-                <div>
-                  {error}
-                  {locked && seconds > 0 && (
-                    <span className="auth-countdown" aria-hidden="true">
-                      Tente novamente em {seconds} s.
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
+            {error && <SonnerAlert message={error} />}
             {checkingProfile ? (
               <>
                 {!error && (
@@ -67,9 +57,9 @@ export default function LoginScreen({
                     <LoaderCircle size={18} aria-hidden="true" /> Carregando perfil…
                   </p>
                 )}
-                <button className="auth-cancel" type="button" onClick={onSignOut}>
+                <Button className="auth-cancel" type="button" onClick={onSignOut}>
                   Sair
-                </button>
+                </Button>
               </>
             ) : (
               <form className="auth-form" onSubmit={onSubmit} aria-busy={busy}>
@@ -77,7 +67,7 @@ export default function LoginScreen({
                   <label htmlFor="auth-username">Usuário</label>
                   <div className="auth-input">
                     <UserRound size={18} aria-hidden="true" />
-                    <input
+                    <Input
                       id="auth-username"
                       name="username"
                       placeholder="Seu nome de usuário"
@@ -94,7 +84,7 @@ export default function LoginScreen({
                   <label htmlFor="auth-password">Senha</label>
                   <div className="auth-input">
                     <LockKeyhole size={18} aria-hidden="true" />
-                    <input
+                    <Input
                       id="auth-password"
                       name="password"
                       type={visible ? 'text' : 'password'}
@@ -103,7 +93,7 @@ export default function LoginScreen({
                       autoComplete="current-password"
                       readOnly={busy}
                     />
-                    <button
+                    <Button
                       className="auth-toggle"
                       type="button"
                       aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
@@ -115,14 +105,14 @@ export default function LoginScreen({
                       ) : (
                         <Eye size={18} aria-hidden="true" />
                       )}
-                    </button>
+                    </Button>
                   </div>
                 </div>
-                <button className="auth-submit" type="submit" disabled={busy || locked}>
+                <Button className="auth-submit" type="submit" disabled={busy || locked}>
                   {busy && <LoaderCircle size={18} aria-hidden="true" />}
                   {submitText}
                   {!busy && !locked && <ArrowRight size={18} aria-hidden="true" />}
-                </button>
+                </Button>
               </form>
             )}
             {busy && (

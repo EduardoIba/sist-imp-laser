@@ -1,9 +1,12 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
+import { Disclosure } from '@/components/ui/disclosure.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Barcode,
   ChevronDown,
-  CircleAlert,
-  ClipboardCheck,
   Download,
   Plus,
   Upload,
@@ -56,9 +59,9 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, lookupJob
         title="Nova conferência"
         description="Leia a chave de acesso para iniciar o recebimento."
       >
-        <button className="rx-primary" onClick={onHistory}>
+        <Button className="rx-primary" onClick={onHistory}>
           Histórico de notas
-        </button>
+        </Button>
       </Header>
       <section className="rx-card rx-identify">
         <h2>Identificação da NF-e</h2>
@@ -72,7 +75,7 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, lookupJob
           <label htmlFor="rx-access-key">Chave de acesso</label>
           <div className="rx-input-icon rx-key-input">
             <Barcode size={18} />
-            <input
+            <Input
               id="rx-access-key"
               ref={keyInput}
               value={value}
@@ -85,10 +88,10 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, lookupJob
             />
           </div>
           <div className="rx-actions">
-            <button className="rx-primary" disabled={busy}>
+            <Button className="rx-primary" disabled={busy}>
               {busy ? 'Aguarde…' : 'Consultar NF-e'}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className="rx-secondary"
               disabled={busy}
@@ -96,7 +99,7 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, lookupJob
               onClick={() => setShowUpload(!showUpload)}
             >
               Importar XML
-            </button>
+            </Button>
           </div>
         </form>
         <div className="rx-notice" role="status">
@@ -132,7 +135,7 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, lookupJob
           >
             <label>
               Arquivo XML
-              <input
+              <Input
                 ref={fileInput}
                 type="file"
                 name="file"
@@ -141,9 +144,9 @@ function Identify({ value, setValue, lookup, importXml, busy, missing, lookupJob
                 disabled={busy}
               />
             </label>
-            <button className="rx-primary" disabled={busy}>
+            <Button className="rx-primary" disabled={busy}>
               <Upload size={15} /> Carregar XML
-            </button>
+            </Button>
           </form>
         )}
       </section>
@@ -191,16 +194,16 @@ function Distribution({ rows, completed }) {
     <section className="rx-card rx-distribution">
       <h2>{completed ? 'Distribuição registrada' : 'Distribuição sugerida'}</h2>
       <div className="rx-segments" role="group" aria-label="Visualização da distribuição">
-        <button type="button" aria-pressed={view === 'product'} onClick={() => setView('product')}>
+        <Button type="button" aria-pressed={view === 'product'} onClick={() => setView('product')}>
           Por produto
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           aria-pressed={view === 'customer'}
           onClick={() => setView('customer')}
         >
           Por cliente
-        </button>
+        </Button>
       </div>
       {!groups.size && (
         <p className="rx-empty">
@@ -281,9 +284,9 @@ function Inspection({
         title="Conferência de NF-e"
         description="Conferência física, cruzamento com solicitações e distribuição por prioridade."
       >
-        <button className="rx-primary" onClick={fresh} disabled={busy}>
+        <Button className="rx-primary" onClick={fresh} disabled={busy}>
           <Plus size={16} /> Nova conferência
-        </button>
+        </Button>
       </Header>
       <section className="rx-card rx-note-summary">
         <div>
@@ -300,9 +303,9 @@ function Inspection({
         </div>
         <div className="rx-summary-status">
           <Badge tone="success">{completed ? 'Finalizada' : 'XML carregado'}</Badge>
-          <button className="rx-text-button" onClick={download} disabled={busy}>
+          <Button className="rx-text-button" onClick={download} disabled={busy}>
             <Download size={14} /> Baixar XML
-          </button>
+          </Button>
         </div>
       </section>
       {locked && (
@@ -356,7 +359,7 @@ function Inspection({
                       </small>
                     </div>
                     <strong className="rx-invoiced">{number.format(item.invoiced_quantity)}</strong>
-                    <input
+                    <Input
                       aria-label={label(item, 'Quantidade conferida')}
                       type="number"
                       min="0"
@@ -388,14 +391,14 @@ function Inspection({
                             : 'OK'}
                     </Badge>
                   </div>
-                  <details>
+                  <Disclosure>
                     <summary>
                       <ChevronDown size={13} /> Produto e observações
                     </summary>
                     <div className="rx-product-details">
                       <label>
                         Produto vinculado
-                        <select
+                        <SelectField
                           value={item.productId}
                           disabled={readOnly || busy}
                           onChange={(event) => change(item.id, 'productId', event.target.value)}
@@ -409,12 +412,12 @@ function Inspection({
                               {product.name} · {product.unit}
                             </option>
                           ))}
-                        </select>
+                        </SelectField>
                       </label>
                       {item.productId && item.productId !== item.product_id && (
                         <label>
                           Decisão da substituição
-                          <select
+                          <SelectField
                             required
                             value={item.substitutionDecision || ''}
                             disabled={readOnly || busy}
@@ -425,14 +428,14 @@ function Inspection({
                             <option value="">Selecione uma decisão</option>
                             <option value="accepted">Aceitar e incluir na distribuição</option>
                             <option value="pending">Deixar pendente, sem distribuição</option>
-                          </select>
+                          </SelectField>
                         </label>
                       )}
                       <label>
                         {item.productId && item.productId !== item.product_id
                           ? 'Justificativa da substituição'
                           : 'Observações'}
-                        <input
+                        <Input
                           value={item.notes}
                           readOnly={readOnly}
                           disabled={busy}
@@ -440,7 +443,7 @@ function Inspection({
                         />
                       </label>
                     </div>
-                  </details>
+                  </Disclosure>
                 </article>
               );
             })}
@@ -478,17 +481,17 @@ function Inspection({
         )}
         {!readOnly && (
           <div className="rx-actions rx-inspection-actions">
-            <button className="rx-secondary" value="draft" type="submit" disabled={busy}>
+            <Button className="rx-secondary" value="draft" type="submit" disabled={busy}>
               Salvar rascunho
-            </button>
-            <button
+            </Button>
+            <Button
               className="rx-primary"
               value="finalize"
               type="submit"
               disabled={busy || !items.length}
             >
               Finalizar conferência
-            </button>
+            </Button>
           </div>
         )}
       </form>
@@ -555,18 +558,8 @@ export default function Receiving({
         disabled={busy}
       />
       <main className="rx-main" aria-busy={loading || busy}>
-        {(error || sessionError) && (
-          <div className="rx-message rx-message-error" role="alert">
-            <CircleAlert size={18} />
-            {error || sessionError}
-          </div>
-        )}
-        {feedback && (
-          <div className="rx-message rx-message-ok" role="status">
-            <ClipboardCheck size={18} />
-            {feedback}
-          </div>
-        )}
+        {(error || sessionError) && <SonnerAlert message={error || sessionError} />}
+        {feedback && <SonnerAlert message={feedback} type="success" />}
         {loading && (
           <div className="rx-notice" role="status">
             Carregando dados de conferência…
@@ -624,9 +617,9 @@ export default function Receiving({
               title="Painel de conferência"
               description="Acompanhe notas, recebimentos e pendências do módulo."
             >
-              <button className="rx-primary" onClick={() => navigate('new')}>
+              <Button className="rx-primary" onClick={() => navigate('new')}>
                 <Plus size={16} /> Nova conferência
-              </button>
+              </Button>
             </Header>
             <div className="rx-stats rx-stats-three">
               <Stat

@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
 import React from 'react';
 
 export function Catalog({ api, suppliers, products, run, busy }) {
@@ -14,14 +17,14 @@ export function Catalog({ api, suppliers, products, run, busy }) {
   }
 
   const supplierSelect = (name) => (
-    <select required name={name}>
+    <SelectField required name={name}>
       <option value="">Selecione</option>
       {suppliers.map((supplier) => (
         <option key={supplier.id} value={supplier.id}>
           {supplier.legal_name}
         </option>
       ))}
-    </select>
+    </SelectField>
   );
 
   return (
@@ -31,11 +34,11 @@ export function Catalog({ api, suppliers, products, run, busy }) {
         <label>Fornecedor{supplierSelect('target')}</label>
         <label>
           CNPJ
-          <input name="document" pattern="[0-9]{14}" placeholder="14 dígitos" required />
+          <Input name="document" pattern="[0-9]{14}" placeholder="14 dígitos" required />
         </label>
-        <button className="rx-primary" disabled={busy}>
+        <Button className="rx-primary" disabled={busy}>
           Vincular CNPJ
-        </button>
+        </Button>
       </form>
       <form
         className="rx-card"
@@ -44,19 +47,19 @@ export function Catalog({ api, suppliers, products, run, busy }) {
         <h2>Produto</h2>
         <label>
           Código interno
-          <input name="code" required />
+          <Input name="code" required />
         </label>
         <label>
           Descrição
-          <input name="description" required />
+          <Input name="description" required />
         </label>
         <label>
           Unidade
-          <input name="stock_unit" required />
+          <Input name="stock_unit" required />
         </label>
-        <button className="rx-primary" disabled={busy}>
+        <Button className="rx-primary" disabled={busy}>
           Cadastrar produto
-        </button>
+        </Button>
       </form>
       <form
         className="rx-card"
@@ -70,27 +73,27 @@ export function Catalog({ api, suppliers, products, run, busy }) {
         <h2>Equivalência</h2>
         <label>
           Produto
-          <select name="product" required>
+          <SelectField name="product" required>
             <option value="">Selecione</option>
             {products.map((product) => (
               <option key={product.id} value={product.id}>
                 {product.internal_code} · {product.name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
         <label>Fornecedor{supplierSelect('supplier')}</label>
         <label>
           Código no fornecedor
-          <input name="external_code" required />
+          <Input name="external_code" required />
         </label>
         <label>
           Unidade no fornecedor
-          <input name="external_unit" required />
+          <Input name="external_unit" required />
         </label>
-        <button className="rx-primary" disabled={busy}>
+        <Button className="rx-primary" disabled={busy}>
           Validar equivalência
-        </button>
+        </Button>
       </form>
     </div>
   );
@@ -116,9 +119,9 @@ export function Occurrences({ alerts, onResolve }) {
             >
               <label>
                 Resolução
-                <input name="justification" required />
+                <Input name="justification" required />
               </label>
-              <button className="secondary">Registrar resolução</button>
+              <Button className="secondary">Registrar resolução</Button>
             </form>
           )}
         </div>

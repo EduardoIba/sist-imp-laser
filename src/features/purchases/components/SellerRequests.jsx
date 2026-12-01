@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React from 'react';
 import { useSellerRequests } from '../hooks/use-seller-requests.js';
 
@@ -152,11 +153,7 @@ export default function SellerRequests({ api, company, onSignOut }) {
           </div>
         )}
       </section>
-      {error && (
-        <p className="rx-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <SonnerAlert message={error} />}
     </main>
   );
 }

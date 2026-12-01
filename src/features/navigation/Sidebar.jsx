@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button.jsx';
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import './sidebar.css';
@@ -50,23 +51,23 @@ export default function Sidebar({
       </div>
       <nav aria-label={moduleLabel}>
         {items.map((item) => (
-          <button
+          <Button
             key={item.id}
             aria-current={active === item.id ? 'page' : undefined}
             onClick={() => onNavigate(item.id)}
             disabled={disabled}
           >
             {item.label}
-          </button>
+          </Button>
         ))}
       </nav>
       <p className="il-sidebar-label">{moduleLabel}</p>
       <div className="il-sidebar-profile">
         {switchLabel && (
-          <button className="il-sidebar-switch" onClick={onSwitch} disabled={disabled}>
+          <Button className="il-sidebar-switch" onClick={onSwitch} disabled={disabled}>
             {switchLabel}
             <ArrowRight size={14} />
-          </button>
+          </Button>
         )}
         <div>
           <span>
@@ -74,9 +75,9 @@ export default function Sidebar({
             <small>{accessLabel}</small>
           </span>
           {onSignOut && (
-            <button onClick={onSignOut} disabled={disabled}>
+            <Button onClick={onSignOut} disabled={disabled}>
               Sair
-            </button>
+            </Button>
           )}
         </div>
       </div>

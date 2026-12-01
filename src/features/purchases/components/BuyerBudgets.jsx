@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React from 'react';
 import { useBuyerBudgets } from '../hooks/use-buyer-budgets.js';
 
@@ -358,7 +359,7 @@ export default function BuyerBudgets({ api, company }) {
           )}
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <SonnerAlert message={error} />}
     </section>
   );
 }

@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React, { useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { date, noteLabel } from '../domain/receivingReports.js';
@@ -52,13 +54,13 @@ export default function BuyerReceivingAlerts({ api, onOpenReports }) {
           {!error && <p>{alerts.length} ocorrência(s) aguardando análise de Compras.</p>}
         </div>
         {!error && (
-          <button className="rx-text-button" onClick={onOpenReports}>
+          <Button className="rx-text-button" onClick={onOpenReports}>
             Ver relatórios
-          </button>
+          </Button>
         )}
       </div>
       {error ? (
-        <p role="alert">{error}</p>
+        <SonnerAlert message={error} />
       ) : (
         <ul>
           {alerts.map((alert) => {

@@ -1,3 +1,8 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { CheckboxField } from '@/components/ui/checkbox.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React from 'react';
 import { useCompanyAccess } from './hooks/use-company-access.js';
 import SefazCertificateSettings from './components/SefazCertificateSettings.jsx';
@@ -70,7 +75,7 @@ export default function CompanyAccess({
             <h2>Empresa ativa</h2>
             <label>
               <span>Selecionar empresa</span>
-              <select
+              <SelectField
                 value={company?.company_id || ''}
                 onChange={(event) => onSelect(event.target.value)}
               >
@@ -79,7 +84,7 @@ export default function CompanyAccess({
                     {row.legal_name} · {row.cnpj}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </label>
           </section>
         )}
@@ -95,7 +100,7 @@ export default function CompanyAccess({
                 </div>
               </div>
               {!creating && (
-                <button
+                <Button
                   type="button"
                   className="rx-secondary"
                   onClick={() => {
@@ -103,15 +108,15 @@ export default function CompanyAccess({
                   }}
                 >
                   Nova empresa
-                </button>
+                </Button>
               )}
               <label>
                 <span>Razão social</span>
-                <input required value={name} onChange={(event) => setName(event.target.value)} />
+                <Input required value={name} onChange={(event) => setName(event.target.value)} />
               </label>
               <label>
                 <span>CNPJ</span>
-                <input
+                <Input
                   required
                   inputMode="numeric"
                   maxLength={18}
@@ -119,9 +124,9 @@ export default function CompanyAccess({
                   onChange={(event) => setCnpj(event.target.value)}
                 />
               </label>
-              <button className="rx-primary" disabled={busy || !validCnpj}>
+              <Button className="rx-primary" disabled={busy || !validCnpj}>
                 {creating ? 'Cadastrar empresa' : 'Salvar empresa'}
-              </button>
+              </Button>
             </form>
             <form className="rx-card company-access-membership-form" onSubmit={saveMembership}>
               <div className="company-access-section-heading">
@@ -133,7 +138,7 @@ export default function CompanyAccess({
               </div>
               <label>
                 <span>Perfil</span>
-                <select
+                <SelectField
                   required
                   value={selectedUser}
                   onChange={(event) => setSelectedUser(event.target.value)}
@@ -144,11 +149,11 @@ export default function CompanyAccess({
                       {row.full_name} · {row.role}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </label>
               <label>
                 <span>Empresa</span>
-                <select
+                <SelectField
                   required
                   value={selectedCompany}
                   onChange={(event) => setSelectedCompany(event.target.value)}
@@ -159,22 +164,22 @@ export default function CompanyAccess({
                       {row.legal_name}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </label>
               <label className="company-access-default-field">
-                <input
+                <CheckboxField
                   type="checkbox"
                   checked={makeDefault}
                   onChange={(event) => setMakeDefault(event.target.checked)}
                 />{' '}
                 Empresa padrão
               </label>
-              <button
+              <Button
                 className="rx-primary"
                 disabled={busy || !selectedUser || !selectedCompany || !profiles.length}
               >
                 Conceder acesso
-              </button>
+              </Button>
             </form>
             <section className="rx-card company-access-membership-list">
               <div className="company-access-section-heading">
@@ -208,14 +213,14 @@ export default function CompanyAccess({
                             <span className="company-access-default">Empresa padrão</span>
                           )}
                         </div>
-                        <button
+                        <Button
                           type="button"
                           className="rx-secondary"
                           disabled={busy}
                           onClick={() => removeMembership(row)}
                         >
                           Revogar
-                        </button>
+                        </Button>
                       </li>
                     ))}
                 </ul>
@@ -234,7 +239,7 @@ export default function CompanyAccess({
                 </div>
                 <label>
                   <span>Conta</span>
-                  <select
+                  <SelectField
                     required
                     value={sellerUser}
                     onChange={(event) => setSellerUser(event.target.value)}
@@ -245,11 +250,11 @@ export default function CompanyAccess({
                         {row.full_name}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
                 </label>
                 <label>
                   <span>Cadastro</span>
-                  <select
+                  <SelectField
                     required
                     value={salespersonId}
                     onChange={(event) => setSalespersonId(event.target.value)}
@@ -260,20 +265,16 @@ export default function CompanyAccess({
                         {row.name}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
                 </label>
-                <button className="rx-primary" disabled={busy || !sellerUser || !salespersonId}>
+                <Button className="rx-primary" disabled={busy || !sellerUser || !salespersonId}>
                   Vincular
-                </button>
+                </Button>
               </form>
             )}
           </>
         )}
-        {error && (
-          <p className="rx-error" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <SonnerAlert message={error} />}
       </main>
     </div>
   );

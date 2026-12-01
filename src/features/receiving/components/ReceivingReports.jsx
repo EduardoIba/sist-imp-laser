@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
 import React from 'react';
 import { Download, FileSpreadsheet, Search } from 'lucide-react';
 import { number } from '../domain/receivingWorkflow.js';
@@ -65,9 +68,9 @@ export function NoteTable({ notes, open, busy, readOnly = false }) {
                 </td>
                 {!readOnly && (
                   <td>
-                    <button className="rx-text-button" disabled={busy} onClick={() => open(note)}>
+                    <Button className="rx-text-button" disabled={busy} onClick={() => open(note)}>
                       {note.status === 'received' ? 'Ver conferência' : 'Abrir'}
-                    </button>
+                    </Button>
                   </td>
                 )}
               </tr>
@@ -129,26 +132,26 @@ export default function ReceivingReports({
           <p>Consulte conferências, divergências e solicitações por prioridade.</p>
         </div>
         <div className="rx-export">
-          <button
+          <Button
             className="rx-primary"
             aria-expanded={exportOpen}
             onClick={() => setExportOpen(!exportOpen)}
           >
             <Download size={15} /> Exportar PDF / CSV
-          </button>
+          </Button>
           {exportOpen && (
             <div className="rx-export-options">
-              <button onClick={download}>
+              <Button onClick={download}>
                 <FileSpreadsheet size={15} /> Baixar CSV
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => {
                   setExportOpen(false);
                   window.print();
                 }}
               >
                 Imprimir / salvar PDF
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -159,9 +162,9 @@ export default function ReceivingReports({
             ? tabs.filter(([key]) => key === 'pending' || key === 'issues')
             : tabs
           ).map(([key, label]) => (
-            <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
+            <Button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
               {label}
-            </button>
+            </Button>
           ))}
         </nav>
       )}
@@ -170,29 +173,29 @@ export default function ReceivingReports({
         <div className="rx-filters">
           <label>
             Período
-            <select value={period} onChange={(event) => setPeriod(event.target.value)}>
+            <SelectField value={period} onChange={(event) => setPeriod(event.target.value)}>
               <option value="">Todo o histórico</option>
               <option value="7">Últimos 7 dias</option>
               <option value="30">Últimos 30 dias</option>
               <option value="90">Últimos 90 dias</option>
-            </select>
+            </SelectField>
           </label>
           <label>
             Fornecedor
-            <select value={supplier} onChange={(event) => setSupplier(event.target.value)}>
+            <SelectField value={supplier} onChange={(event) => setSupplier(event.target.value)}>
               <option value="">Todos</option>
               {suppliers.map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.trade_name || row.legal_name}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </label>
           <label>
             Buscar
             <span className="rx-input-icon">
               <Search size={15} />
-              <input
+              <Input
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
                 placeholder={
@@ -292,11 +295,11 @@ export default function ReceivingReports({
                   >
                     <label>
                       Resolução
-                      <input name="justification" required />
+                      <Input name="justification" required />
                     </label>
-                    <button className="rx-secondary" disabled={busy}>
+                    <Button className="rx-secondary" disabled={busy}>
                       Resolver
-                    </button>
+                    </Button>
                   </form>
                 )}
               </article>
