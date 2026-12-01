@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
 import React from 'react';
 import { useBuyerBudgets } from '../hooks/use-buyer-budgets.js';
 
@@ -49,7 +52,7 @@ export default function BuyerBudgets({ api, company }) {
       <form className="budget-upload" onSubmit={upload}>
         <label>
           Fornecedor
-          <select
+          <SelectField
             required
             value={supplierId}
             onChange={(event) => {
@@ -63,30 +66,30 @@ export default function BuyerBudgets({ api, company }) {
                 {row.trade_name || row.legal_name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
         <label>
           Lote relacionado (opcional)
-          <select value={batchId} onChange={(event) => setBatchId(event.target.value)}>
+          <SelectField value={batchId} onChange={(event) => setBatchId(event.target.value)}>
             <option value="">Sem vínculo com lote</option>
             {supplierLots.map((row) => (
               <option key={row.batch_id} value={row.batch_id}>
                 Lote · {row.created_at.slice(0, 10)} · {row.supplier_name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
         <label>
           PDF
-          <input
+          <Input
             type="file"
             accept="application/pdf,.pdf"
             onChange={(event) => preparePdf(event.target.files?.[0] || null)}
           />
         </label>
-        <button className="primary" disabled={busy || extracting || !supplierId || !file}>
+        <Button className="primary" disabled={busy || extracting || !supplierId || !file}>
           Anexar orçamento
-        </button>
+        </Button>
       </form>
       {extracting && (
         <p className="muted" role="status">
@@ -108,20 +111,20 @@ export default function BuyerBudgets({ api, company }) {
         <>
           <label>
             Orçamento
-            <select value={activeBudget} onChange={(event) => setActiveBudget(event.target.value)}>
+            <SelectField value={activeBudget} onChange={(event) => setActiveBudget(event.target.value)}>
               {budgets.map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.supplier_name} · {new Date(row.created_at).toLocaleDateString('pt-BR')} ·{' '}
                   {row.original_filename}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </label>
           {selected && (
             <>
-              <button className="secondary" onClick={() => openPdf(selected)}>
+              <Button className="secondary" onClick={() => openPdf(selected)}>
                 Abrir PDF original
-              </button>
+              </Button>
               {selected.id === extractionBudgetId && extractedLines.length > 0 && (
                 <section className="budget-extracted-lines">
                   <h3>Linhas extraídas para revisão</h3>
@@ -143,7 +146,7 @@ export default function BuyerBudgets({ api, company }) {
                           humana obrigatória · {candidate.rawText}
                         </small>
                       </div>
-                      <button
+                      <Button
                         className="secondary"
                         type="button"
                         onClick={() =>
@@ -161,7 +164,7 @@ export default function BuyerBudgets({ api, company }) {
                         }
                       >
                         Revisar linha
-                      </button>
+                      </Button>
                     </article>
                   ))}
                 </section>
@@ -172,14 +175,14 @@ export default function BuyerBudgets({ api, company }) {
                 </h3>
                 <label>
                   Código fornecedor
-                  <input
+                  <Input
                     value={line.code}
                     onChange={(event) => setLine({ ...line, code: event.target.value })}
                   />
                 </label>
                 <label>
                   Descrição
-                  <input
+                  <Input
                     required
                     value={line.description}
                     onChange={(event) => setLine({ ...line, description: event.target.value })}
@@ -187,7 +190,7 @@ export default function BuyerBudgets({ api, company }) {
                 </label>
                 <label>
                   Quantidade
-                  <input
+                  <Input
                     type="number"
                     min="0.0001"
                     step="0.0001"
@@ -197,7 +200,7 @@ export default function BuyerBudgets({ api, company }) {
                 </label>
                 <label>
                   Preço unitário
-                  <input
+                  <Input
                     type="number"
                     min="0"
                     step="0.000001"
@@ -207,7 +210,7 @@ export default function BuyerBudgets({ api, company }) {
                 </label>
                 <label>
                   Total
-                  <input
+                  <Input
                     type="number"
                     min="0"
                     step="0.01"
@@ -217,7 +220,7 @@ export default function BuyerBudgets({ api, company }) {
                 </label>
                 <label>
                   Solicitação comparada
-                  <select
+                  <SelectField
                     value={line.requestId}
                     onChange={(event) => setLine({ ...line, requestId: event.target.value })}
                   >
@@ -227,11 +230,11 @@ export default function BuyerBudgets({ api, company }) {
                         {row.description} · {row.customer_name} · {row.quantity}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
                 </label>
-                <button className="primary" disabled={busy}>
+                <Button className="primary" disabled={busy}>
                   Salvar linha revisada
-                </button>
+                </Button>
               </form>
               <div className="budget-review-list">
                 {compared.map((item) => (
@@ -268,7 +271,7 @@ export default function BuyerBudgets({ api, company }) {
                     )}
                     {item.decision === 'pending' && (
                       <div className="budget-decision">
-                        <input
+                        <Input
                           aria-label="Justificativa comercial"
                           placeholder="Justificativa obrigatória"
                           value={reasons[item.id] || ''}
@@ -276,14 +279,14 @@ export default function BuyerBudgets({ api, company }) {
                             setReasons({ ...reasons, [item.id]: event.target.value })
                           }
                         />
-                        <button
+                        <Button
                           className="secondary"
                           disabled={busy || !reasons[item.id]?.trim()}
                           onClick={() => decide(item, 'accepted')}
                         >
                           Aceitar
-                        </button>
-                        <input
+                        </Button>
+                        <Input
                           aria-label="Descrição corrigida"
                           placeholder="Descrição corrigida"
                           value={corrections[item.id]?.description || ''}
@@ -297,7 +300,7 @@ export default function BuyerBudgets({ api, company }) {
                             })
                           }
                         />
-                        <input
+                        <Input
                           aria-label="Quantidade corrigida"
                           type="number"
                           min="0.0001"
@@ -311,7 +314,7 @@ export default function BuyerBudgets({ api, company }) {
                             })
                           }
                         />
-                        <input
+                        <Input
                           aria-label="Preço unitário corrigido"
                           type="number"
                           min="0"
@@ -325,7 +328,7 @@ export default function BuyerBudgets({ api, company }) {
                             })
                           }
                         />
-                        <button
+                        <Button
                           className="secondary"
                           disabled={
                             busy ||
@@ -337,14 +340,14 @@ export default function BuyerBudgets({ api, company }) {
                           onClick={() => decide(item, 'corrected')}
                         >
                           Salvar correção
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           className="secondary"
                           disabled={busy || !reasons[item.id]?.trim()}
                           onClick={() => decide(item, 'kept_pending')}
                         >
                           Manter pendente
-                        </button>
+                        </Button>
                       </div>
                     )}
                     {item.decision_reason && <small>{item.decision_reason}</small>}

@@ -1,3 +1,8 @@
+import { Disclosure } from '@/components/ui/disclosure.jsx';
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { Textarea } from '@/components/ui/textarea.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
 import CloudApp from './CloudApp.jsx';
 import Sidebar, { sidebarOptions } from '../features/navigation/Sidebar.jsx';
 import { reconcilePurchaseEdit } from '../features/purchases/domain/purchaseLedger.js';
@@ -421,9 +426,9 @@ function App({
         <div className="panel">
           <h1>Dados preservados</h1>
           <p role="alert">{boot.error}</p>
-          <button className="primary" onClick={() => location.reload()}>
+          <Button className="primary" onClick={() => location.reload()}>
             Tentar novamente
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -476,7 +481,7 @@ function App({
               {companyOptions.length > 1 && (
                 <label className="company-context">
                   Empresa
-                  <select
+                  <SelectField
                     value={company?.company_id || ''}
                     onChange={(event) => onCompanyChange?.(event.target.value)}
                   >
@@ -485,15 +490,15 @@ function App({
                         {row.legal_name}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
                 </label>
               )}
               {onManageCompanies && (
-                <button className="secondary" onClick={onManageCompanies}>
+                <Button className="secondary" onClick={onManageCompanies}>
                   Empresas e acessos
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 className="primary"
                 onClick={() => {
                   setSelectedIds([]);
@@ -504,7 +509,7 @@ function App({
                 }}
               >
                 + Nova solicitação
-              </button>
+              </Button>
             </div>
           </header>
           {api && company && (
@@ -524,26 +529,26 @@ function App({
             <div className="filters">
               <label>
                 Período
-                <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+                <SelectField value={period} onChange={(e) => setPeriod(e.target.value)}>
                   <option value="hoje">Hoje</option>
                   <option value="mes">Este mês</option>
                   <option value="todos">Todo o histórico</option>
                   {period === 'personalizado' && (
                     <option value="personalizado">Período personalizado</option>
                   )}
-                </select>
+                </SelectField>
               </label>
               <label>
                 Fornecedor
-                <select value={supplier} onChange={(e) => setSupplier(e.target.value)}>
+                <SelectField value={supplier} onChange={(e) => setSupplier(e.target.value)}>
                   {['Todos', ...suppliers].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
-                </select>
+                </SelectField>
               </label>
               <label className="grow">
                 Pesquisar
-                <input
+                <Input
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="Cliente, vendedor ou produto"
@@ -599,7 +604,7 @@ function App({
                       <div>
                         <span>
                           {index + 1}.{' '}
-                          <button
+                          <Button
                             type="button"
                             className="link"
                             aria-label={`Ver compras de ${entry.name}`}
@@ -610,7 +615,7 @@ function App({
                             }}
                           >
                             {entry.name}
-                          </button>
+                          </Button>
                         </span>
                         <b>{currency(entry.total)}</b>
                       </div>
@@ -636,7 +641,7 @@ function App({
                   onSave={persistImport}
                 />
               )}
-              <details className="panel manualEntry" key={editing || 'manual'} open={!!editing}>
+              <Disclosure className="panel manualEntry" key={editing || 'manual'} open={!!editing}>
                 <summary>{editing ? 'Editar solicitação' : 'Cadastrar manualmente'}</summary>
                 <div className="formPanel">
                   <p className="muted">
@@ -654,7 +659,7 @@ function App({
                     <div className="formGrid">
                       <label>
                         Status
-                        <select
+                        <SelectField
                           aria-label="Status da solicitação"
                           value={form.status}
                           onChange={(e) => setForm(prepareStatus(form, e.target.value))}
@@ -667,7 +672,7 @@ function App({
                             </option>
                           )}
                           <option value="Cancelado">Cancelado</option>
-                        </select>
+                        </SelectField>
                       </label>
                       <div className="statusHint">
                         <strong>{statusForQuantity(form)}</strong>
@@ -679,7 +684,7 @@ function App({
                       </div>
                       <label>
                         Vendedor *
-                        <select
+                        <SelectField
                           required
                           value={form.seller}
                           onChange={(e) => setForm({ ...form, seller: e.target.value })}
@@ -693,11 +698,11 @@ function App({
                           {db.sellers.map((x) => (
                             <option key={x}>{x}</option>
                           ))}
-                        </select>
+                        </SelectField>
                       </label>
                       <label>
                         Cliente *
-                        <input
+                        <Input
                           required
                           value={form.client}
                           onChange={(e) => setForm({ ...form, client: e.target.value })}
@@ -706,7 +711,7 @@ function App({
                       </label>
                       <label>
                         Produto / SKU *
-                        <input
+                        <Input
                           required
                           value={form.sku}
                           onChange={(e) => setForm({ ...form, sku: e.target.value })}
@@ -715,7 +720,7 @@ function App({
                       </label>
                       <label>
                         Quantidade solicitada *
-                        <input
+                        <Input
                           required
                           type="number"
                           min="1"
@@ -729,7 +734,7 @@ function App({
                       </label>
                       <label>
                         Data da solicitação
-                        <input
+                        <Input
                           type="date"
                           value={form.date}
                           onChange={(e) => setForm({ ...form, date: e.target.value })}
@@ -737,7 +742,7 @@ function App({
                       </label>
                       <label>
                         Fornecedor
-                        <select
+                        <SelectField
                           value={form.supplier}
                           onChange={(e) => setForm({ ...form, supplier: e.target.value })}
                         >
@@ -745,11 +750,11 @@ function App({
                           {suppliers.map((x) => (
                             <option key={x}>{x}</option>
                           ))}
-                        </select>
+                        </SelectField>
                       </label>
                       <label>
                         Quantidade comprada
-                        <input
+                        <Input
                           type="number"
                           min="0"
                           max={form.quantity}
@@ -767,7 +772,7 @@ function App({
                         {individualPurchaseLocked
                           ? 'Custo unitário médio (R$)'
                           : 'Custo unitário (R$)'}
-                        <input
+                        <Input
                           type="number"
                           min="0"
                           step={individualPurchaseLocked ? 'any' : '0.01'}
@@ -779,7 +784,7 @@ function App({
                       </label>
                       <label>
                         Cotação unitária de referência (R$)
-                        <input
+                        <Input
                           type="number"
                           min="0"
                           step="0.01"
@@ -789,7 +794,7 @@ function App({
                       </label>
                       <label>
                         Data da compra
-                        <input
+                        <Input
                           type="date"
                           readOnly={individualPurchaseLocked}
                           value={form.purchaseDate}
@@ -805,7 +810,7 @@ function App({
                     </div>
                     <label>
                       Observações
-                      <textarea
+                      <Textarea
                         rows="3"
                         value={form.notes}
                         onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -813,26 +818,26 @@ function App({
                       />
                     </label>
                     <div className="actions">
-                      <button
+                      <Button
                         type="button"
                         className="secondary"
                         onClick={() => setTab('Solicitações')}
                       >
                         Cancelar edição
-                      </button>
-                      <button className="primary" type="submit">
+                      </Button>
+                      <Button className="primary" type="submit">
                         Salvar solicitação
-                      </button>
+                      </Button>
                     </div>
                   </form>
                 </div>
-              </details>
+              </Disclosure>
             </>
           )}
           {tab === 'Solicitações' && (
             <div className="panel">
               <div className="orderViews" role="tablist" aria-label="Solicitações e histórico">
-                <button
+                <Button
                   type="button"
                   role="tab"
                   aria-selected={requestsView === 'current'}
@@ -840,8 +845,8 @@ function App({
                   onClick={() => setRequestsView('current')}
                 >
                   Solicitação atual
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   role="tab"
                   aria-selected={requestsView === 'history'}
@@ -854,7 +859,7 @@ function App({
                   }}
                 >
                   Histórico de solicitações
-                </button>
+                </Button>
               </div>
               {requestsView === 'history' ? (
                 <ImportHistory
@@ -871,22 +876,22 @@ function App({
                     <h2>{activeBatch.label}</h2>
                     <div className="batchActions">
                       <span className="muted">{activeBatch.rows.length} produto(s)</span>
-                      <button
+                      <Button
                         type="button"
                         className="secondary"
                         disabled={!activeBatch.rows.length}
                         onClick={() => printBatch(activeBatch.id)}
                       >
                         Imprimir
-                      </button>
+                      </Button>
                       {!activeBatch.legacy && (
-                        <button
+                        <Button
                           type="button"
                           className="secondary danger"
                           onClick={() => deleteBatch(activeBatch.id)}
                         >
                           Excluir solicitação inteira
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -897,10 +902,10 @@ function App({
                     </p>
                   )}
                   {activeBatch.originalMessage && (
-                    <details className="importSource">
+                    <Disclosure className="importSource">
                       <summary>Mensagem original</summary>
                       <pre className="sourceText">{activeBatch.originalMessage}</pre>
-                    </details>
+                    </Disclosure>
                   )}
                   <p className="muted">
                     Selecione os produtos desta solicitação. Gerar pedido cria uma mensagem por
@@ -986,21 +991,21 @@ function App({
                   }
                 }}
               >
-                <input
+                <Input
                   required
                   aria-label="Nome do novo fornecedor"
                   value={newSupplier}
                   onChange={(event) => setNewSupplier(event.target.value)}
                   placeholder="Nome do fornecedor"
                 />
-                <button className="primary">Adicionar fornecedor</button>
+                <Button className="primary">Adicionar fornecedor</Button>
               </form>
               <h2>Vendedores</h2>
               <div className="chips">
                 {db.sellers.map((x) => (
                   <span key={x}>
                     {x}{' '}
-                    <button
+                    <Button
                       type="button"
                       className="link"
                       aria-label={`Editar vendedor ${x}`}
@@ -1010,15 +1015,15 @@ function App({
                       }}
                     >
                       Editar
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       className="link danger"
                       aria-label={`Excluir vendedor ${x}`}
                       onClick={() => deleteSeller(x)}
                     >
                       Excluir
-                    </button>
+                    </Button>
                   </span>
                 ))}
               </div>
@@ -1044,7 +1049,7 @@ function App({
                 >
                   <label>
                     Editar nome do vendedor
-                    <input
+                    <Input
                       required
                       autoFocus
                       value={sellerName}
@@ -1052,7 +1057,7 @@ function App({
                     />
                   </label>
                   <div className="actions">
-                    <button
+                    <Button
                       type="button"
                       className="secondary"
                       onClick={() => {
@@ -1061,10 +1066,10 @@ function App({
                       }}
                     >
                       Cancelar
-                    </button>
-                    <button className="primary" type="submit">
+                    </Button>
+                    <Button className="primary" type="submit">
                       Salvar vendedor
-                    </button>
+                    </Button>
                   </div>
                 </form>
               )}
@@ -1078,12 +1083,12 @@ function App({
                   }
                 }}
               >
-                <input
+                <Input
                   value={newSeller}
                   onChange={(e) => setNewSeller(e.target.value)}
                   placeholder="Nome do vendedor"
                 />
-                <button className="primary">Adicionar</button>
+                <Button className="primary">Adicionar</Button>
               </form>
               <BackupPanel db={db} cloud={Boolean(saveCloud)} />
               {!saveCloud && <p className="muted">Os dados ficam neste navegador.</p>}

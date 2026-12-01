@@ -26,4 +26,17 @@ function Checkbox({
   )
 }
 
-export { Checkbox }
+function CheckboxField({ onChange, name, value = 'on', type, ...props }) {
+  return (
+    <Checkbox
+      name={name}
+      value={value}
+      onCheckedChange={(checked) =>
+        onChange?.({ target: { name, value, checked: checked === true } })
+      }
+      {...props}
+    />
+  )
+}
+
+export { Checkbox, CheckboxField }

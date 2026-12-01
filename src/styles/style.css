@@ -1186,3 +1186,74 @@
     flex-direction: column;
   }
 }
+
+/* shadcn controls layered over legacy page layout rules. */
+.buy-shell [data-slot='input'],
+.buy-shell [data-slot='select-trigger'] {
+  min-width: 0;
+  min-height: 2.4rem;
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+}
+.buy-shell [data-slot='select-trigger'] {
+  width: 100%;
+  justify-content: space-between;
+  padding: 0.55rem 0.75rem;
+}
+.buy-shell [data-slot='textarea'] {
+  min-width: 0;
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--card);
+  color: var(--foreground);
+  font: inherit;
+}
+.buy-shell [data-slot='button'] {
+  min-height: 2.35rem;
+  border-radius: var(--radius);
+  transition-duration: 150ms;
+}
+.buy-shell [data-slot='button'].primary,
+.buy-shell [data-slot='button'].rx-primary {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.buy-shell [data-slot='button'].primary:hover,
+.buy-shell [data-slot='button'].rx-primary:hover {
+  background-color: color-mix(in oklab, var(--primary) 88%, black);
+}
+.buy-shell [data-slot='button'].secondary,
+.buy-shell [data-slot='button'].rx-secondary {
+  border-color: var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+}
+.buy-shell [data-slot='button'].link,
+.buy-shell [data-slot='button'].rx-text-button {
+  background: transparent;
+  color: var(--primary);
+}
+.shadcn-disclosure-trigger {
+  width: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='dialog-overlay'],
+  [data-slot='dialog-content'],
+  [data-slot='select-content'],
+  [data-slot='popover-content'],
+  [data-slot='collapsible-content'],
+  [data-sonner-toaster] * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

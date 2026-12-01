@@ -1,8 +1,11 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Textarea } from '@/components/ui/textarea.jsx';
 import React, { useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog.jsx';
 
 export default function OrderMessages({ groups, onClose, onConfirm }) {
   const [messages, setMessages] = useState(groups);
-  const [feedback, setFeedback] = useState('');
   const fields = useRef([]);
   const confirming = useRef(false);
   async function confirmOrders() {
@@ -11,7 +14,7 @@ export default function OrderMessages({ groups, onClose, onConfirm }) {
     try {
       await onConfirm(messages);
     } catch (error) {
-      setFeedback(error.message);
+      toast.error(error.message);
     } finally {
       confirming.current = false;
     }
@@ -23,30 +26,31 @@ export default function OrderMessages({ groups, onClose, onConfirm }) {
         fields.current[index].select();
         if (!document.execCommand('copy')) throw new Error('Cópia indisponível');
       }
-      setFeedback(`Mensagem de ${messages[index].title} copiada.`);
+      toast.success(`Mensagem de ${messages[index].title} copiada.`);
     } catch {
       fields.current[index].focus();
       fields.current[index].select();
-      setFeedback('Não foi possível copiar automaticamente. O texto está selecionado; use Ctrl+C.');
+      toast.error('Não foi possível copiar automaticamente. O texto está selecionado; use Ctrl+C.');
     }
   }
   return (
-    <section className="orderMessages" aria-labelledby="order-title">
+    <Dialog open onOpenChange={(open) => !open && onClose?.()}>
+      <DialogContent className="orderDialog sm:max-w-3xl">
       <div className="panelHead">
-        <h3 id="order-title">Pedidos por fornecedor</h3>
-        <button type="button" className="secondary" onClick={onClose}>
+        <DialogTitle id="order-title">Pedidos por fornecedor</DialogTitle>
+        <Button type="button" className="secondary" onClick={onClose}>
           Fechar pedido
-        </button>
+        </Button>
       </div>
-      <p className="muted">
+      <DialogDescription className="muted">
         Uma mensagem por fornecedor com os produtos selecionados desta solicitação. Confira, edite e
         copie. Gerar ou copiar não registra uma compra.
-      </p>
+      </DialogDescription>
       {messages.map((group, index) => (
         <div className="supplierMessage" key={group.id}>
           <label>
             {group.title}
-            <textarea
+            <Textarea
               ref={(element) => {
                 fields.current[index] = element;
               }}
@@ -67,7 +71,7 @@ export default function OrderMessages({ groups, onClose, onConfirm }) {
               Há itens sem preço informado. Substitua “[informar valor]” antes de enviar.
             </p>
           )}
-          <button
+          <Button
             type="button"
             className="primary"
             aria-label={`Copiar mensagem ${group.title}`}
@@ -75,10 +79,9 @@ export default function OrderMessages({ groups, onClose, onConfirm }) {
             onClick={() => copy(index)}
           >
             Copiar mensagem
-          </button>
+          </Button>
         </div>
       ))}
-      {feedback && <p role="status">{feedback}</p>}
       {onConfirm && (
         <div className="importSummary">
           <p className="muted">
@@ -87,16 +90,17 @@ export default function OrderMessages({ groups, onClose, onConfirm }) {
             selecionados como Pedido gerado, mantendo-os neste lote. Não registra compra nem
             comprova envio ao fornecedor.
           </p>
-          <button
+          <Button
             type="button"
             className="primary"
             disabled={messages.some((message) => !message.text.trim())}
             onClick={confirmOrders}
           >
             Confirmar pedido gerado
-          </button>
+          </Button>
         </div>
       )}
-    </section>
+      </DialogContent>
+    </Dialog>
   );
 }

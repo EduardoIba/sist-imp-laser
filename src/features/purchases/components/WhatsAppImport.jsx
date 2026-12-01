@@ -1,3 +1,9 @@
+import { Disclosure } from '@/components/ui/disclosure.jsx';
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { Textarea } from '@/components/ui/textarea.jsx';
+import { CheckboxField } from '@/components/ui/checkbox.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
 import React, { useRef, useState } from 'react';
 import { printDispatch } from '../../../shared/printing/dispatchPrint.js';
 import {
@@ -131,7 +137,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
       <p className="muted">Cole a lista, confira a prévia e salve todos os produtos de uma vez.</p>
       <label>
         Mensagem original
-        <textarea
+        <Textarea
           rows="7"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
@@ -141,18 +147,18 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
         />
       </label>
       <div className="importToolbar">
-        <button type="button" className="primary" disabled={!message.trim()} onClick={interpret}>
+        <Button type="button" className="primary" disabled={!message.trim()} onClick={interpret}>
           {preview ? 'Interpretar novamente' : 'Interpretar mensagem'}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className="secondary"
           disabled={!message.trim() && !preview?.items.length}
           onClick={printForDispatch}
         >
           Imprimir
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className="secondary"
           onClick={() => {
@@ -164,7 +170,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
           }}
         >
           Limpar
-        </button>
+        </Button>
       </div>
       {preview && message !== preview.originalMessage && (
         <p className="importWarning">
@@ -172,11 +178,11 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
           anteriores serão substituídas.
         </p>
       )}
-      <details className="importRules">
+      <Disclosure className="importRules">
         <summary>Regras de interpretação</summary>
         <label>
           Variações de fornecedor (uma por linha: ALTERNATIVA=Fornecedor)
-          <textarea
+          <Textarea
             rows="4"
             value={rules.aliases}
             onChange={(e) => setRules((p) => ({ ...p, aliases: e.target.value }))}
@@ -193,7 +199,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
           valem para os produtos seguintes. Data ausente usa hoje. Regras novas valem ao interpretar
           novamente.
         </p>
-        <button
+        <Button
           type="button"
           className="secondary"
           onClick={async () => {
@@ -207,8 +213,8 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
           }}
         >
           Salvar regras
-        </button>
-      </details>
+        </Button>
+      </Disclosure>
       {feedback && (
         <p role="status" className="importFeedback">
           {feedback}
@@ -219,7 +225,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
           <div className="importMode">
             <label>
               Como registrar
-              <select
+              <SelectField
                 value={mode}
                 onChange={(e) => {
                   setMode(e.target.value);
@@ -228,20 +234,20 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
               >
                 <option value="request">Registrar solicitação — pendente</option>
                 <option value="purchase">Registrar compra realizada</option>
-              </select>
+              </SelectField>
             </label>
             {mode === 'purchase' ? (
               <>
                 <label>
                   Data da compra
-                  <input
+                  <Input
                     type="date"
                     value={purchaseDate}
                     onChange={(e) => setPurchaseDate(e.target.value)}
                   />
                 </label>
                 <label className="checkLabel">
-                  <input
+                  <CheckboxField
                     type="checkbox"
                     checked={confirmed}
                     onChange={(e) => setConfirmed(e.target.checked)}
@@ -261,7 +267,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
           <div className="importBulk">
             <label>
               Fornecedor em lote
-              <select
+              <SelectField
                 value={bulk.supplier}
                 onChange={(e) => setBulk((p) => ({ ...p, supplier: e.target.value }))}
               >
@@ -269,11 +275,11 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                 {suppliers.map((name) => (
                   <option key={name}>{name}</option>
                 ))}
-              </select>
+              </SelectField>
             </label>
             <label>
               Vendedor em lote
-              <select
+              <SelectField
                 value={bulk.seller}
                 onChange={(e) => setBulk((p) => ({ ...p, seller: e.target.value }))}
               >
@@ -281,21 +287,21 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                 {sellers.map((name) => (
                   <option key={name}>{name}</option>
                 ))}
-              </select>
+              </SelectField>
             </label>
             <label>
               Cliente em lote
-              <input
+              <Input
                 value={bulk.client}
                 onChange={(e) => setBulk((p) => ({ ...p, client: e.target.value }))}
                 placeholder="Manter atual"
               />
             </label>
-            <button type="button" className="secondary" onClick={applyBulk}>
+            <Button type="button" className="secondary" onClick={applyBulk}>
               {selected.length
                 ? `Aplicar aos selecionados (${selected.length})`
                 : 'Aplicar a todos'}
-            </button>
+            </Button>
           </div>
           <p className="muted">
             {selected.length
@@ -307,7 +313,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
               <thead>
                 <tr>
                   <th>
-                    <input
+                    <CheckboxField
                       type="checkbox"
                       aria-label="Selecionar todos os itens"
                       checked={!!preview.items.length && selected.length === preview.items.length}
@@ -340,7 +346,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                   return (
                     <tr key={item.id}>
                       <td>
-                        <input
+                        <CheckboxField
                           type="checkbox"
                           aria-label={`Selecionar item ${index + 1}`}
                           checked={selected.includes(item.id)}
@@ -352,7 +358,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                         />
                       </td>
                       <td>
-                        <select
+                        <SelectField
                           aria-label={label('Fornecedor')}
                           value={item.supplier}
                           onChange={(e) => update(item.id, 'supplier', e.target.value)}
@@ -361,10 +367,10 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                           {suppliers.map((name) => (
                             <option key={name}>{name}</option>
                           ))}
-                        </select>
+                        </SelectField>
                       </td>
                       <td>
-                        <select
+                        <SelectField
                           aria-label={label('Vendedor')}
                           value={item.seller}
                           onChange={(e) => update(item.id, 'seller', e.target.value)}
@@ -373,17 +379,17 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                           {sellers.map((name) => (
                             <option key={name}>{name}</option>
                           ))}
-                        </select>
+                        </SelectField>
                       </td>
                       <td>
-                        <input
+                        <Input
                           aria-label={label('Cliente')}
                           value={item.client}
                           onChange={(e) => update(item.id, 'client', e.target.value)}
                         />
                       </td>
                       <td>
-                        <input
+                        <Input
                           aria-label={label('Quantidade')}
                           type="number"
                           min="1"
@@ -393,7 +399,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                         />
                       </td>
                       <td>
-                        <textarea
+                        <Textarea
                           aria-label={label('Produto')}
                           rows="3"
                           value={item.sku}
@@ -401,7 +407,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                         />
                       </td>
                       <td>
-                        <input
+                        <Input
                           aria-label={label('Valor unitário')}
                           type="number"
                           min={mode === 'purchase' ? '0.01' : '0'}
@@ -412,7 +418,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                       </td>
                       <td>{money(previewTotal([item]))}</td>
                       <td>
-                        <input
+                        <Input
                           aria-label={label('Data')}
                           type="date"
                           value={item.date}
@@ -420,7 +426,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                         />
                       </td>
                       <td>
-                        <textarea
+                        <Textarea
                           aria-label={label('Observações')}
                           rows="2"
                           value={item.notes}
@@ -436,7 +442,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                         {item.price === '' && mode === 'request' && <small>Sem cotação</small>}
                       </td>
                       <td>
-                        <button
+                        <Button
                           type="button"
                           className="link danger"
                           onClick={() => {
@@ -448,12 +454,12 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                           }}
                         >
                           Excluir linha
-                        </button>
+                        </Button>
                         {item.originalLine && (
-                          <details>
+                          <Disclosure>
                             <summary>Original</summary>
                             <p className="sourceText">{item.originalLine}</p>
-                          </details>
+                          </Disclosure>
                         )}
                       </td>
                     </tr>
@@ -462,7 +468,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
               </tbody>
             </table>
           </div>
-          <button
+          <Button
             type="button"
             className="secondary"
             onClick={() => {
@@ -472,7 +478,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
             }}
           >
             + Adicionar produto
-          </button>
+          </Button>
           {preview.review.length > 0 && (
             <div className="manualReview">
               <h3>Revisar manualmente (opcional)</h3>
@@ -494,7 +500,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                     <div className="reviewAction">
                       <label>
                         Como usar este texto
-                        <select
+                        <SelectField
                           aria-label={`Como usar o texto da linha ${line.line}`}
                           value=""
                           onChange={(e) => resolve(line, e.target.value)}
@@ -511,7 +517,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                               {option.label}
                             </option>
                           ))}
-                        </select>
+                        </SelectField>
                       </label>
                       <small>
                         Cliente e observações alteram apenas os produtos marcados. Criar produto
@@ -543,9 +549,9 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
                 <p className="muted">Tudo pronto. O registro só será criado ao confirmar abaixo.</p>
               )}
             </div>
-            <button type="button" className="primary" disabled={invalid} onClick={save}>
+            <Button type="button" className="primary" disabled={invalid} onClick={save}>
               Confirmar e salvar solicitações
-            </button>
+            </Button>
           </div>
         </>
       )}
