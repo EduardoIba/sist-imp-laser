@@ -1327,6 +1327,8 @@
 @media (prefers-reduced-motion: reduce) {
   [data-slot='dialog-overlay'],
   [data-slot='dialog-content'],
+  [data-slot='alert-dialog-overlay'],
+  [data-slot='alert-dialog-content'],
   [data-slot='select-content'],
   [data-slot='popover-content'],
   [data-slot='collapsible-content'],

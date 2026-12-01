@@ -549,11 +549,11 @@ export default function Receiving({
         roleLabel={role === 'administrador' ? 'Administrador' : 'Conferente'}
         accessLabel={role === 'administrador' ? 'Acesso Master' : 'Acesso operacional'}
         switchLabel={onBuyer ? 'Compras' : undefined}
-        onSwitch={() => {
-          if (canLeave()) onBuyer();
+        onSwitch={async () => {
+          if (await canLeave()) onBuyer();
         }}
-        onSignOut={() => {
-          if (canLeave()) onSignOut();
+        onSignOut={async () => {
+          if (await canLeave()) onSignOut();
         }}
         disabled={busy}
       />

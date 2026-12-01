@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useConfirm } from '@/components/ui/confirm-provider.jsx';
 import { accessKey, checkedQuantity, validAccessKey } from '../domain/receivingWorkflow.js';
 
 const xmlLimit = 10 * 1024 * 1024;
@@ -18,6 +19,7 @@ const selectAll = (api, table, query) =>
   readPages((page) => api.select(table, { ...query, ...page }));
 
 export function useReceivingWorkflow({ api, role, company }) {
+  const confirmAction = useConfirm();
   const [screen, setScreen] = useState('new');
   const [data, setData] = useState({
     notes: [],
@@ -165,12 +167,12 @@ export function useReceivingWorkflow({ api, role, company }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  function canLeave() {
-    return !dirty || window.confirm('HÃ¡ alteraÃ§Ãµes sem salvar. Sair desta conferÃªncia?');
+  async function canLeave() {
+    return !dirty || (await confirmAction('Há alterações sem salvar. Sair desta conferência?'));
   }
 
-  function navigate(next) {
-    if (next === screen || !canLeave()) return;
+  async function navigate(next) {
+    if (next === screen || !(await canLeave())) return;
     setDirty(false);
     setScreen(next);
     setError('');
