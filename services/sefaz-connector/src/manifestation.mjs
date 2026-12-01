@@ -4,6 +4,34 @@ import { DOMParser } from '@xmldom/xmldom';
 import { certificateFromPfx } from './certificate.mjs';
 import { validateAccessKey } from './protocol.mjs';
 
+const RSA_SHA1 = 'http://www.w3.org/2000/09/xmldsig#rsa-sha1';
+
+class ForgeRsaSha1 {
+  getAlgorithmName() {
+    return RSA_SHA1;
+  }
+
+  getSignature(signedInfo, privateKeyPem) {
+    const digest = forge.md.sha1.create();
+    digest.update(signedInfo, 'utf8');
+    const privateKey = forge.pki.privateKeyFromPem(privateKeyPem);
+    return forge.util.encode64(privateKey.sign(digest));
+  }
+
+  verifySignature(signedInfo, certificatePem, signatureValue) {
+    const digest = forge.md.sha1.create();
+    digest.update(signedInfo, 'utf8');
+    const certificate = forge.pki.certificateFromPem(certificatePem);
+    const signature = forge.util.decode64(signatureValue);
+    return certificate.publicKey.verify(digest.digest().bytes(), signature);
+  }
+}
+
+function registerRsaSha1WithForge(signature) {
+  signature.SignatureAlgorithms[RSA_SHA1] = ForgeRsaSha1;
+  return signature;
+}
+
 export function signManifestationEvent(
   key,
   cnpj,
@@ -27,13 +55,13 @@ export function signManifestationEvent(
   const certificateBase64 = material.certificatePem
     .replace(/-----[^-]+-----/g, '')
     .replace(/\s/g, '');
-  const signature = new SignedXml({
+  const signature = registerRsaSha1WithForge(new SignedXml({
     privateKey: material.privateKeyPem,
-    signatureAlgorithm: 'http://www.w3.org/2000/09/xmldsig#rsa-sha1',
+    signatureAlgorithm: RSA_SHA1,
     canonicalizationAlgorithm: 'http://www.w3.org/2001/10/xml-exc-c14n#',
     getKeyInfoContent: () =>
       `<X509Data><X509Certificate>${certificateBase64}</X509Certificate></X509Data>`,
-  });
+  }));
   signature.addReference({
     xpath: "//*[local-name(.)='infEvento']",
     transforms: [
@@ -61,7 +89,11 @@ export function verifySignedManifestation(signedXml, certificatePem) {
     .getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature')
     .item(0);
   if (!signatureNode) return false;
-  const verifier = new SignedXml({ publicCert: certificatePem });
+  const verifier = registerRsaSha1WithForge(new SignedXml({ publicCert: certificatePem }));
   verifier.loadSignature(signatureNode);
-  return verifier.checkSignature(signedXml);
+  try {
+    return verifier.checkSignature(signedXml);
+  } catch {
+    return false;
+  }
 }
