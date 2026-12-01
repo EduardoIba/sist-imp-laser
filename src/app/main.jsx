@@ -43,6 +43,8 @@ import {
 import { DEFAULT_SUPPLIERS, getSuppliers, addSupplier } from '../shared/data/catalogs.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { toast } from 'sonner';
+import { Toaster } from '../components/ui/sonner.jsx';
 import '../styles/base.css';
 import '../styles/style.css';
 const currency = (n) =>
@@ -103,7 +105,6 @@ function App({
   const [newSupplier, setNewSupplier] = useState('');
   const [editingSeller, setEditingSeller] = useState(null);
   const [sellerName, setSellerName] = useState('');
-  const [message, setMessage] = useState('');
   useEffect(() => {
     setSelectedIds([]);
     setOrderGroups(null);
@@ -113,7 +114,7 @@ function App({
     try {
       localStorage.setItem(key, JSON.stringify(db));
     } catch {
-      setMessage(
+      toast.error(
         'Não foi possível salvar no navegador. Use o backup em Configurações e libere espaço antes de continuar.',
       );
     }
@@ -153,8 +154,7 @@ function App({
     };
   }
   function notify(s) {
-    setMessage(s);
-    setTimeout(() => setMessage(''), 3500);
+    toast(s);
   }
   async function updateRecords(next) {
     try {
@@ -520,7 +520,6 @@ function App({
               {sessionError}
             </p>
           )}
-          {message && <div className="toast">{message}</div>}
           {['Painel', 'Relatórios', 'Solicitações'].includes(tab) && (
             <div className="filters">
               <label>
@@ -1104,9 +1103,12 @@ const publishableKey =
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
   import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 createRoot(document.getElementById('root')).render(
-  cloudUrl && publishableKey ? (
-    <CloudApp Buyer={App} url={cloudUrl} publishableKey={publishableKey} />
-  ) : (
-    <App key={PURCHASE_RESET_VERSION} />
-  ),
+  <>
+    <Toaster position="top-right" richColors />
+    {cloudUrl && publishableKey ? (
+      <CloudApp Buyer={App} url={cloudUrl} publishableKey={publishableKey} />
+    ) : (
+      <App key={PURCHASE_RESET_VERSION} />
+    )}
+  </>,
 );
