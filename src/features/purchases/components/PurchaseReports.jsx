@@ -13,7 +13,7 @@ export function LastPaidPrices({ rows, supplier, search }) {
   const matches = lastPaidPrices(rows, { supplier, search });
   return (
     <section className="panel lastPaidPrices">
-      <h2>Último preço unitário pago</h2>
+      <h2 className="text-lg font-semibold">Último preço unitário pago</h2>
       <p className="muted">
         Pesquise um produto ou SKU no campo Pesquisar acima. Esta consulta usa o histórico completo
         e o fornecedor selecionado, independentemente do período do painel.

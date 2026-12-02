@@ -43,7 +43,7 @@ export default function BuyerBudgets({ api, company }) {
     <section className="panel buyer-budgets">
       <div className="panelHead">
         <div>
-          <h2>Orçamentos de fornecedor (PDF)</h2>
+          <h2 className="text-lg font-semibold">Orçamentos de fornecedor (PDF)</h2>
           <p className="muted">
             Revisão comercial separada da NF-e, da contagem física e dos saldos. Confira o PDF ao
             transcrever as linhas.
@@ -56,6 +56,7 @@ export default function BuyerBudgets({ api, company }) {
           <SelectField
             required
             value={supplierId}
+            className="mt-1"
             onChange={(event) => {
               setSupplierId(event.target.value);
               setBatchId('');
@@ -77,7 +78,7 @@ export default function BuyerBudgets({ api, company }) {
         </label>
         <label>
           Lote relacionado (opcional)
-          <SelectField value={batchId} onChange={(event) => setBatchId(event.target.value)}>
+          <SelectField value={batchId} onChange={(event) => setBatchId(event.target.value)} className="mt-1">
             <option value="">Sem vínculo com lote</option>
             {supplierLots.length === 0 ? (
               <option value="__no_supplier_lots__" disabled>
@@ -92,15 +93,25 @@ export default function BuyerBudgets({ api, company }) {
             )}
           </SelectField>
         </label>
-        <label>
+        <label className="budgetPdfField">
           PDF
-          <Input
-            type="file"
-            accept="application/pdf,.pdf"
-            onChange={(event) => preparePdf(event.target.files?.[0] || null)}
-          />
+          <span className="budgetPdfControl">
+            <Input
+              type="file"
+              className="budgetPdfInput"
+              accept="application/pdf,.pdf"
+              aria-label="Arquivo PDF do orçamento"
+              onChange={(event) => preparePdf(event.target.files?.[0] || null)}
+            />
+            <span className="budgetPdfAction" aria-hidden="true">
+              Selecionar PDF
+            </span>
+            <span className={`budgetPdfName${file ? ' hasFile' : ''}`} aria-live="polite">
+              {file?.name || 'Selecione arquivo PDF'}
+            </span>
+          </span>
         </label>
-        <Button className="primary" disabled={busy || extracting || !supplierId || !file}>
+        <Button className="primary mt-4" disabled={busy || extracting || !supplierId || !file}>
           Anexar orçamento
         </Button>
       </form>

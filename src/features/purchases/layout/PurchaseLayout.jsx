@@ -8,6 +8,7 @@ import { useSidebarNavigation } from '@/features/navigation/use-sidebar-navigati
 import BuyerReceivingAlerts from '@/features/receiving/components/BuyerReceivingAlerts.jsx';
 import React from 'react';
 import { usePurchases } from '../workspace/PurchasesProvider.jsx';
+import { Plus } from 'lucide-react';
 
 const filterScreens = new Set([
   SCREEN.BUYER_DASHBOARD,
@@ -62,7 +63,7 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
           <header className="buy-header">
             <div>
               <span className="eyebrow">IMPORT LASER / COMPRAS</span>
-              <h1>{title}</h1>
+              <h1 className="font-bold">{title}</h1>
               <p>Controle de solicitações e compras por fornecedor, vendedor e cliente.</p>
             </div>
             <div className="buy-header-controls">
@@ -91,7 +92,10 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
                   setActiveScreen(SCREEN.BUYER_NEW_REQUEST);
                 }}
               >
-                + Nova solicitação
+                <div className="flex gap-2 items-center">
+                  <Plus />
+                  Nova solicitação
+                </div>
               </Button>
             </div>
           </header>

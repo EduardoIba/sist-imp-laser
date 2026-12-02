@@ -41,7 +41,7 @@ export default function DashboardScreen() {
         </section>
         <LastPaidPrices rows={db.requests} supplier={supplier} search={filter} />
         <div className="panel">
-          <h2>Compras por fornecedor</h2>
+          <h2 className="text-lg font-semibold">Compras por fornecedor</h2>
           {suppliers.map((s) => {
             const v = by('supplier').find((x) => x[0] === s)?.[1] || 0;
             return (
@@ -58,7 +58,7 @@ export default function DashboardScreen() {
           })}
         </div>
         <div className="panel sellerRanking">
-          <h2>Ranking de compras por vendedor</h2>
+          <h2 className="text-lg font-semibold">Ranking de compras por vendedor</h2>
           <p className="muted">
             Valores efetivamente comprados, do maior para o menor, conforme os filtros acima.
           </p>

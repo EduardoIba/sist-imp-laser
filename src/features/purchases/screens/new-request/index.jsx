@@ -37,7 +37,7 @@ export default function NewRequestScreen() {
         )}
         <Disclosure className="panel manualEntry" key={editing || 'manual'} open={!!editing}>
           <summary>
-            <span className="manualEntryTitle">
+            <span className="disclosureTitle">
               <strong>{editing ? 'Editar solicitação' : 'Cadastrar manualmente'}</strong>
               <span>
                 {editing
@@ -45,7 +45,7 @@ export default function NewRequestScreen() {
                   : 'Preencha os dados para registrar uma nova solicitação.'}
               </span>
             </span>
-            <span className="manualEntryChevron" aria-hidden="true" />
+            <span className="disclosureChevron" aria-hidden="true" />
           </summary>
           <div className="formPanel">
             <p className="muted">
@@ -65,6 +65,7 @@ export default function NewRequestScreen() {
                   Status
                   <SelectField
                     aria-label="Status da solicitação"
+                    className="mt-2"
                     value={form.status}
                     onChange={(e) => setForm(prepareStatus(form, e.target.value))}
                   >
@@ -90,6 +91,7 @@ export default function NewRequestScreen() {
                   Vendedor *
                   <SelectField
                     required
+                    className="mt-2"
                     value={form.seller}
                     onChange={(e) => setForm({ ...form, seller: e.target.value })}
                   >
@@ -146,6 +148,7 @@ export default function NewRequestScreen() {
                   Fornecedor
                   <SelectField
                     value={form.supplier}
+                    className="mt-2"
                     onChange={(e) => setForm({ ...form, supplier: e.target.value })}
                   >
                     <option value="">Ainda não definido</option>
@@ -217,7 +220,7 @@ export default function NewRequestScreen() {
                   placeholder="Detalhes da solicitação, condições ou observações"
                 />
               </label>
-              <div className="actions">
+              <div className="actions text-sm!">
                 <Button type="button" className="secondary" onClick={() => setTab('Solicitações')}>
                   Cancelar edição
                 </Button>

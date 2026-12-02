@@ -20,7 +20,7 @@ export default function BuyerLots({ api, company }) {
     <section className="panel buyer-lots">
       <div className="panelHead">
         <div>
-          <h2>Solicitações de vendedores por lote</h2>
+          <h2 className="text-lg font-semibold">Solicitações de vendedores por lote</h2>
           <p className="muted">Prioridade segue lote mais antigo e cadastro original.</p>
         </div>
       </div>

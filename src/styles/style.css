@@ -844,22 +844,46 @@
   border-bottom: 1px solid #e8edf4;
   background: #f8fafc;
 }
-:where(.buy-shell) .manualEntryTitle,
-:where(.buy-shell) .manualEntryTitle strong,
-:where(.buy-shell) .manualEntryTitle > span {
+:where(.buy-shell) .importRules {
+  overflow: hidden;
+  border: 1px solid #e6ebf2;
+  border-radius: 14px;
+  background: #fff;
+}
+:where(.buy-shell) .importRules .shadcn-disclosure-trigger {
+  min-height: 72px;
+  padding: 15px 20px;
+  justify-content: space-between;
+  gap: 16px;
+  border-radius: 14px;
+  color: #34445b;
+  text-align: left;
+  transition: background-color 160ms ease, border-radius 160ms ease;
+}
+:where(.buy-shell) .importRules .shadcn-disclosure-trigger:hover {
+  background: #f8fafc;
+}
+:where(.buy-shell) .importRules[data-state='open'] .shadcn-disclosure-trigger {
+  border-radius: 14px 14px 0 0;
+  border-bottom: 1px solid #e8edf4;
+  background: #f8fafc;
+}
+:where(.buy-shell) .disclosureTitle,
+:where(.buy-shell) .disclosureTitle strong,
+:where(.buy-shell) .disclosureTitle > span {
   display: block;
 }
-:where(.buy-shell) .manualEntryTitle strong {
+:where(.buy-shell) .disclosureTitle strong {
   font-size: 16px;
   font-weight: 650;
 }
-:where(.buy-shell) .manualEntryTitle > span {
+:where(.buy-shell) .disclosureTitle > span {
   margin-top: 4px;
   color: #7a889c;
   font-size: 13px;
   font-weight: 400;
 }
-:where(.buy-shell) .manualEntryChevron {
+:where(.buy-shell) .disclosureChevron {
   display: grid;
   width: 34px;
   height: 34px;
@@ -868,7 +892,7 @@
   border-radius: 50%;
   background: #edf3fa;
 }
-:where(.buy-shell) .manualEntryChevron::before {
+:where(.buy-shell) .disclosureChevron::before {
   width: 8px;
   height: 8px;
   border-right: 2px solid #52647c;
@@ -877,10 +901,12 @@
   transform: translateY(-2px) rotate(45deg);
   transition: transform 160ms ease;
 }
-:where(.buy-shell) .manualEntry[data-state='open'] .manualEntryChevron::before {
+:where(.buy-shell) .manualEntry[data-state='open'] .disclosureChevron::before,
+:where(.buy-shell) .importRules[data-state='open'] .disclosureChevron::before {
   transform: translateY(2px) rotate(225deg);
 }
-:where(.buy-shell) .manualEntry .shadcn-disclosure-content {
+:where(.buy-shell) .manualEntry .shadcn-disclosure-content,
+:where(.buy-shell) .importRules .shadcn-disclosure-content {
   overflow: hidden;
   padding: 20px 22px 22px;
 }
@@ -888,6 +914,12 @@
   animation: manualEntryExpand 220ms ease-out;
 }
 :where(.buy-shell) .manualEntry .shadcn-disclosure-content[data-state='closed'] {
+  animation: manualEntryCollapse 180ms ease-in;
+}
+:where(.buy-shell) .importRules .shadcn-disclosure-content[data-state='open'] {
+  animation: manualEntryExpand 220ms ease-out;
+}
+:where(.buy-shell) .importRules .shadcn-disclosure-content[data-state='closed'] {
   animation: manualEntryCollapse 180ms ease-in;
 }
 @keyframes manualEntryExpand {
@@ -924,6 +956,54 @@
 }
 :where(.buy-shell) .manualEntry .formPanel {
   max-width: 950px;
+}
+:where(.buy-shell) .budgetPdfControl {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid #d8e0eb;
+  border-radius: 9px;
+  background: #fff;
+  cursor: pointer;
+}
+:where(.buy-shell) .budgetPdfControl:has(.budgetPdfInput:focus-visible) {
+  outline: 3px solid #176fe044;
+  outline-offset: 1px;
+  border-color: #176fe0;
+}
+:where(.buy-shell) .budgetPdfInput {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+:where(.buy-shell) .budgetPdfAction {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: #edf3fa;
+  color: #34445b;
+  font-size: 13px;
+  font-weight: 600;
+}
+:where(.buy-shell) .budgetPdfName {
+  min-width: 0;
+  overflow: hidden;
+  color: #7a889c;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.buy-shell) .budgetPdfName.hasFile {
+  color: #34445b;
 }
 :where(.buy-shell) .quantityBought {
   display: block;

@@ -133,8 +133,8 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
     }
   }
   return (
-    <section className="panel whatsappImport" aria-labelledby="import-title">
-      <h2 id="import-title">Importar mensagem do WhatsApp</h2>
+    <section className="panel" aria-labelledby="import-title">
+      <h2 id="import-title" className="font-semibold">Importar mensagem do WhatsApp</h2>
       <p className="muted">Cole a lista, confira a prévia e salve todos os produtos de uma vez.</p>
       <label>
         Mensagem original
@@ -148,12 +148,12 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
         />
       </label>
       <div className="importToolbar">
-        <Button type="button" className="primary" disabled={!message.trim()} onClick={interpret}>
+        <Button type="button" className="primary text-sm!" disabled={!message.trim()} onClick={interpret}>
           {preview ? 'Interpretar novamente' : 'Interpretar mensagem'}
         </Button>
         <Button
           type="button"
-          className="secondary"
+          className="secondary text-sm!"
           disabled={!message.trim() && !preview?.items.length}
           onClick={printForDispatch}
         >
@@ -161,7 +161,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
         </Button>
         <Button
           type="button"
-          className="secondary"
+          className="secondary text-sm!"
           onClick={() => {
             setMessage('');
             setPreview(null);
@@ -180,11 +180,18 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
         </p>
       )}
       <Disclosure className="importRules">
-        <summary>Regras de interpretação</summary>
-        <label>
+        <summary>
+          <span className="disclosureTitle">
+            <strong>Regras de interpretação</strong>
+            <span>Personalize os nomes de fornecedores e regras da mensagem.</span>
+          </span>
+          <span className="disclosureChevron" aria-hidden="true" />
+        </summary>
+        <label className="mt-0!">
           Variações de fornecedor (uma por linha: ALTERNATIVA=Fornecedor)
           <Textarea
             rows="4"
+            className="mt-1"
             value={rules.aliases}
             onChange={(e) => setRules((p) => ({ ...p, aliases: e.target.value }))}
           />
@@ -202,7 +209,7 @@ export default function WhatsAppImport({ sellers, suppliers, savedRules, onRules
         </p>
         <Button
           type="button"
-          className="secondary"
+          className="secondary mt-2"
           onClick={async () => {
             try {
               supplierAliases(rules, suppliers);
