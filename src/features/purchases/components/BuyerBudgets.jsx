@@ -62,22 +62,34 @@ export default function BuyerBudgets({ api, company }) {
             }}
           >
             <option value="">Selecione</option>
-            {suppliers.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.trade_name || row.legal_name}
+            {suppliers.length === 0 ? (
+              <option value="__no_suppliers__" disabled>
+                Nenhum fornecedor ativo disponível
               </option>
-            ))}
+            ) : (
+              suppliers.map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.trade_name || row.legal_name}
+                </option>
+              ))
+            )}
           </SelectField>
         </label>
         <label>
           Lote relacionado (opcional)
           <SelectField value={batchId} onChange={(event) => setBatchId(event.target.value)}>
             <option value="">Sem vínculo com lote</option>
-            {supplierLots.map((row) => (
-              <option key={row.batch_id} value={row.batch_id}>
-                Lote · {row.created_at.slice(0, 10)} · {row.supplier_name}
+            {supplierLots.length === 0 ? (
+              <option value="__no_supplier_lots__" disabled>
+                Nenhum lote disponível para este fornecedor
               </option>
-            ))}
+            ) : (
+              supplierLots.map((row) => (
+                <option key={row.batch_id} value={row.batch_id}>
+                  Lote · {row.created_at.slice(0, 10)} · {row.supplier_name}
+                </option>
+              ))
+            )}
           </SelectField>
         </label>
         <label>
