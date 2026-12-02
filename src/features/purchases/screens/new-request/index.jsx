@@ -36,7 +36,17 @@ export default function NewRequestScreen() {
           />
         )}
         <Disclosure className="panel manualEntry" key={editing || 'manual'} open={!!editing}>
-          <summary>{editing ? 'Editar solicitação' : 'Cadastrar manualmente'}</summary>
+          <summary>
+            <span className="manualEntryTitle">
+              <strong>{editing ? 'Editar solicitação' : 'Cadastrar manualmente'}</strong>
+              <span>
+                {editing
+                  ? 'Atualize os dados da solicitação.'
+                  : 'Preencha os dados para registrar uma nova solicitação.'}
+              </span>
+            </span>
+            <span className="manualEntryChevron" aria-hidden="true" />
+          </summary>
           <div className="formPanel">
             <p className="muted">
               Registre a necessidade recebida pelo WhatsApp. Quando a compra acontecer, informe
