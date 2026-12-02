@@ -834,6 +834,7 @@
   border-radius: 14px;
   color: #34445b;
   text-align: left;
+  transition: background-color 160ms ease, border-radius 160ms ease;
 }
 :where(.buy-shell) .manualEntry .shadcn-disclosure-trigger:hover {
   background: #f8fafc;
@@ -880,7 +881,46 @@
   transform: translateY(2px) rotate(225deg);
 }
 :where(.buy-shell) .manualEntry .shadcn-disclosure-content {
+  overflow: hidden;
   padding: 20px 22px 22px;
+}
+:where(.buy-shell) .manualEntry .shadcn-disclosure-content[data-state='open'] {
+  animation: manualEntryExpand 220ms ease-out;
+}
+:where(.buy-shell) .manualEntry .shadcn-disclosure-content[data-state='closed'] {
+  animation: manualEntryCollapse 180ms ease-in;
+}
+@keyframes manualEntryExpand {
+  from {
+    height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    padding-top: 20px;
+    padding-bottom: 22px;
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes manualEntryCollapse {
+  from {
+    height: var(--radix-collapsible-content-height);
+    padding-top: 20px;
+    padding-bottom: 22px;
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
 :where(.buy-shell) .manualEntry .formPanel {
   max-width: 950px;
