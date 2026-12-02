@@ -31,9 +31,6 @@ export default function LoginScreen({
       <div className="auth-frame">
         <div className="auth-brand">
           <div className="auth-wordmark">
-            <span className="auth-monogram" aria-hidden="true">
-              IL
-            </span>
             <span>IMPORT LASER</span>
           </div>
           <div className="auth-brand-copy">
