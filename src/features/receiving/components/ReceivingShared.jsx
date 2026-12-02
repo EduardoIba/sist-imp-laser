@@ -5,7 +5,7 @@ import React from 'react';
 export function Occurrences({ alerts, onResolve }) {
   return (
     <section className="panel">
-      <h2>Ocorrências de conferência</h2>
+      <h2 className="text-lg font-semibold">Ocorrências de conferência</h2>
       {!alerts.length && <p>Nenhuma ocorrência registrada.</p>}
       {alerts.map((alert) => (
         <div key={alert.id} className="occurrence-body">

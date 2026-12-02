@@ -9,6 +9,7 @@ export default function ReceivingCompanySelector() {
     <label className="company-context rx-company-context">
       Empresa recebedora
       <SelectField
+      className="mt-1"
         value={company?.company_id || ''}
         onChange={(event) => onCompanyChange?.(event.target.value)}
       >
