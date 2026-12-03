@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ROLE } from '../../../shared/auth/roles.js';
 
 const digits = (value) =>
   String(value || '')
@@ -9,7 +10,7 @@ export function useCompanyAccess({ api, role, company, companies, onChanged }) {
   const [name, setName] = useState(company?.legal_name || '');
   const [cnpj, setCnpj] = useState(company?.cnpj || '');
   const [profiles, setProfiles] = useState([]);
-  const [profilesLoading, setProfilesLoading] = useState(role === 'administrador');
+  const [profilesLoading, setProfilesLoading] = useState(role === ROLE.ADMINISTRATOR);
   const [sellerAccounts, setSellerAccounts] = useState([]);
   const [salespeople, setSalespeople] = useState([]);
   const [sellerUser, setSellerUser] = useState('');
@@ -23,7 +24,7 @@ export function useCompanyAccess({ api, role, company, companies, onChanged }) {
   const uniqueProfiles = [...new Map(profiles.map((row) => [row.user_id, row])).values()];
 
   useEffect(() => {
-    if (role !== 'administrador') {
+    if (role !== ROLE.ADMINISTRATOR) {
       setProfilesLoading(false);
       return undefined;
     }

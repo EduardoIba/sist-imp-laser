@@ -1,3 +1,6 @@
+import { Disclosure } from '@/components/ui/disclosure.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
 import React from 'react';
 import { usePurchaseReports } from '../hooks/use-purchase-reports.js';
 import Table from './RequestTable.jsx';
@@ -10,7 +13,7 @@ export function LastPaidPrices({ rows, supplier, search }) {
   const matches = lastPaidPrices(rows, { supplier, search });
   return (
     <section className="panel lastPaidPrices">
-      <h2>Último preço unitário pago</h2>
+      <h2 className="text-lg font-semibold">Último preço unitário pago</h2>
       <p className="muted">
         Pesquise um produto ou SKU no campo Pesquisar acima. Esta consulta usa o histórico completo
         e o fornecedor selecionado, independentemente do período do painel.
@@ -127,7 +130,7 @@ export default function PurchaseReports({
       <div className="filters reportFilters">
         <label>
           Compras de
-          <input
+          <Input
             aria-label="Data inicial da compra"
             type="date"
             value={dates.from}
@@ -136,7 +139,7 @@ export default function PurchaseReports({
         </label>
         <label>
           Compras até
-          <input
+          <Input
             aria-label="Data final da compra"
             type="date"
             value={dates.to}
@@ -145,7 +148,7 @@ export default function PurchaseReports({
         </label>
         <label>
           Cliente
-          <select
+          <SelectField
             aria-label="Cliente do relatório"
             value={client}
             onChange={(event) => setClient(event.target.value)}
@@ -154,11 +157,11 @@ export default function PurchaseReports({
             {names('client').map((name) => (
               <option key={name}>{name}</option>
             ))}
-          </select>
+          </SelectField>
         </label>
         <label>
           Vendedor
-          <select
+          <SelectField
             aria-label="Vendedor do relatório"
             value={seller}
             onChange={(event) => setSeller(event.target.value)}
@@ -167,7 +170,7 @@ export default function PurchaseReports({
             {names('seller').map((name) => (
               <option key={name}>{name}</option>
             ))}
-          </select>
+          </SelectField>
         </label>
       </div>
       {invalid ? (
@@ -194,7 +197,7 @@ export default function PurchaseReports({
           <div className="report">
             <label>
               Somar compras por
-              <select
+              <SelectField
                 aria-label="Agrupar compras por"
                 value={groupBy}
                 onChange={(event) => setGroupBy(event.target.value)}
@@ -202,7 +205,7 @@ export default function PurchaseReports({
                 <option value="client">Cliente</option>
                 <option value="seller">Vendedor</option>
                 <option value="supplier">Fornecedor</option>
-              </select>
+              </SelectField>
             </label>
             <div className="tableWrap">
               <table className="purchaseSummary">
@@ -310,7 +313,7 @@ export default function PurchaseReports({
             </p>
             <Table purchaseHistory rows={report.purchases} edit={edit} />
           </div>
-          <details className="report">
+          <Disclosure className="report">
             <summary>Solicitações pendentes</summary>
             <Table
               rows={pendingRows.filter((row) => {
@@ -324,7 +327,7 @@ export default function PurchaseReports({
               })}
               edit={edit}
             />
-          </details>
+          </Disclosure>
         </>
       )}
     </div>

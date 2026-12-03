@@ -65,6 +65,8 @@ test('signs recipient events with the synthetic A1 and verifies the XML signatur
   assert.match(signed, /<tpEvento>210210<\/tpEvento>/);
   assert.match(signed, /<tpAmb>2<\/tpAmb>/);
   assert.equal(verifySignedManifestation(signed, fixture.certificatePem), true);
+  const tampered = signed.replace('<tpEvento>210210</tpEvento>', '<tpEvento>210200</tpEvento>');
+  assert.equal(verifySignedManifestation(tampered, fixture.certificatePem), false);
   assert.throws(() =>
     signManifestationEvent(validKey, '12345678000195', fixture.pfx, password, 'unknown'),
   );

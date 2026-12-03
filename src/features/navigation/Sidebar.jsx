@@ -1,83 +1,62 @@
+import { Button } from '@/components/ui/button.jsx';
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
-import './sidebar.css';
+import { LogOut } from 'lucide-react';
+import { useSidebarNavigation } from './use-sidebar-navigation.js';
 
-const buyerItems = [
-  { id: 'Painel', label: 'Painel' },
-  { id: 'Nova solicitação', label: 'Nova solicitação' },
-  { id: 'Solicitações', label: 'Solicitações' },
-  { id: 'Relatórios', label: 'Relatórios' },
-  { id: 'Configurações', label: 'Configurações' },
-];
-const receivingItems = [
-  { id: 'dashboard', label: 'Painel' },
-  { id: 'new', label: 'Nova conferência' },
-  { id: 'history', label: 'Histórico' },
-  { id: 'pending', label: 'Pendências' },
-  { id: 'reports', label: 'Relatórios' },
-];
+export default function Sidebar() {
+  const { items, screen, onNavigate, roleLabel, accessLabel, signOut, navigationDisabled } =
+    useSidebarNavigation();
+  const groups = [...new Set(items.map((item) => item.group))];
 
-export function sidebarOptions(module, role) {
-  if (module === 'buyer' && ['comprador', 'administrador'].includes(role)) return buyerItems;
-  if (module === 'receiving' && ['conferente', 'administrador'].includes(role)) {
-    return role === 'administrador'
-      ? [...receivingItems, { id: 'catalog', label: 'Cadastro fiscal' }]
-      : receivingItems;
-  }
-  return [];
-}
-
-export default function Sidebar({
-  items,
-  active,
-  onNavigate,
-  moduleLabel,
-  roleLabel,
-  accessLabel,
-  switchLabel,
-  onSwitch,
-  onSignOut,
-  disabled = false,
-}) {
   return (
-    <aside className="il-sidebar">
-      <div className="il-sidebar-brand">
-        <span>IL</span>
+    <aside className="sticky top-0 w-full flex h-dvh flex-col bg-[#11213a] px-3 py-6 text-white max-[700px]:relative max-[700px]:top-auto max-[700px]:h-auto max-[700px]:w-full max-[700px]:basis-auto max-[700px]:p-3">
+      <div className="flex items-center gap-2.5 px-1.25 pt-1 pb-7 max-[700px]:px-1 max-[700px]:pt-1 max-[700px]:pb-3">
         <div>
-          <strong>IMPORT LASER</strong>
-          <small>Gestão de Compras</small>
+          <strong className="block text-lg">IMPORT LASER</strong>
+          <small className="mt-1 block text-[11px] text-[#b8c9e1]">Gestão de Compras</small>
         </div>
       </div>
-      <nav aria-label={moduleLabel}>
-        {items.map((item) => (
-          <button
-            key={item.id}
-            aria-current={active === item.id ? 'page' : undefined}
-            onClick={() => onNavigate(item.id)}
-            disabled={disabled}
-          >
-            {item.label}
-          </button>
+      <nav
+        className="grid min-h-0 flex-1 gap-5 overflow-y-auto overflow-x-hidden max-[700px]:flex max-[700px]:flex-none max-[700px]:overflow-x-auto max-[700px]:overflow-y-hidden"
+        aria-label="Navegação principal"
+      >
+        {groups.map((group) => (
+          <section key={group} className="grid content-start gap-1 max-[700px]:contents">
+            <h2 className="mb-1 px-3 text-[10px] font-semibold text-[#b4c5de] uppercase max-[700px]:hidden">
+              {group}
+            </h2>
+            {items
+              .filter((item) => item.group === group)
+              .map((item) => (
+                <Button
+                  key={item.id}
+                  aria-current={screen === item.id ? 'page' : undefined}
+                  data-active={screen === item.id}
+                  onClick={() => onNavigate(item.id)}
+                  disabled={navigationDisabled}
+                  variant="sidebar"
+                >
+                  {item.label}
+                </Button>
+              ))}
+          </section>
         ))}
       </nav>
-      <p className="il-sidebar-label">{moduleLabel}</p>
-      <div className="il-sidebar-profile">
-        {switchLabel && (
-          <button className="il-sidebar-switch" onClick={onSwitch} disabled={disabled}>
-            {switchLabel}
-            <ArrowRight size={14} />
-          </button>
-        )}
-        <div>
-          <span>
+      <div className="mt-auto rounded-[9px] bg-[#293e5d] px-3 py-2.5 text-xs max-[700px]:mt-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold">
             {roleLabel}
-            <small>{accessLabel}</small>
+            <small className="mt-1 block text-[11px] text-[#b8c9e1]">{accessLabel}</small>
           </span>
-          {onSignOut && (
-            <button onClick={onSignOut} disabled={disabled}>
-              Sair
-            </button>
-          )}
+          <Button
+            variant="ghost"
+            className="h-auto min-h-0 gap-1.5 px-0 py-1 text-xs text-[#f1f6ff] hover:bg-transparent hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#7db2ff]"
+            onClick={signOut}
+            disabled={navigationDisabled}
+          >
+            <LogOut size={14} />
+            Sair
+          </Button>
         </div>
       </div>
     </aside>

@@ -1,3 +1,10 @@
+import { Disclosure } from '@/components/ui/disclosure.jsx';
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { CheckboxField } from '@/components/ui/checkbox.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
+import { useConfirm } from '@/components/ui/confirm-provider.jsx';
 import React, { useRef, useState } from 'react';
 import { boughtQuantity, purchasePlan, registeredPrice } from '../domain/purchaseLedger.js';
 import { makeId } from '../domain/whatsapp.js';
@@ -12,6 +19,7 @@ export default function BulkRequestActions({
   onApply,
   onClear,
 }) {
+  const confirmAction = useConfirm();
   const [panel, setPanel] = useState('');
   const [enabled, setEnabled] = useState({});
   const [fields, setFields] = useState({ supplier: '', seller: '', client: '', date: '' });
@@ -55,20 +63,20 @@ export default function BulkRequestActions({
     <div className="bulkRequests">
       <div className="selectionBar" role="toolbar" aria-label="Ações das solicitações selecionadas">
         <strong>{rows.length} selecionado(s)</strong>
-        <button className="primary" onClick={onGenerate}>
+        <Button className="primary" onClick={onGenerate}>
           Gerar pedido
-        </button>
-        <button className="secondary" onClick={() => show('edit')}>
+        </Button>
+        <Button className="secondary" onClick={() => show('edit')}>
           Editar
-        </button>
-        <button className="secondary" onClick={() => show('status')}>
+        </Button>
+        <Button className="secondary" onClick={() => show('status')}>
           Alterar status
-        </button>
-        <button
+        </Button>
+        <Button
           className="link danger"
-          onClick={() => {
+          onClick={async () => {
             if (
-              confirm(
+              await confirmAction(
                 `Excluir ${rows.length} solicitações selecionadas? Esta ação não pode ser desfeita.`,
               )
             )
@@ -76,10 +84,10 @@ export default function BulkRequestActions({
           }}
         >
           Excluir
-        </button>
-        <button className="link" onClick={onClear}>
+        </Button>
+        <Button className="link" onClick={onClear}>
           Limpar seleção
-        </button>
+        </Button>
       </div>
       {panel === 'edit' && (
         <form
@@ -105,7 +113,7 @@ export default function BulkRequestActions({
             ].map(([field, label]) => (
               <div key={field}>
                 <label className="checkLabel">
-                  <input
+                  <CheckboxField
                     type="checkbox"
                     checked={!!enabled[field]}
                     onChange={(event) =>
@@ -115,7 +123,7 @@ export default function BulkRequestActions({
                   Alterar {label.toLowerCase()}
                 </label>
                 {field === 'supplier' || field === 'seller' ? (
-                  <select
+                  <SelectField
                     aria-label={`${label} das selecionadas`}
                     disabled={!enabled[field]}
                     value={fields[field]}
@@ -127,9 +135,9 @@ export default function BulkRequestActions({
                     {(field === 'supplier' ? suppliers : sellers).map((name) => (
                       <option key={name}>{name}</option>
                     ))}
-                  </select>
+                  </SelectField>
                 ) : (
-                  <input
+                  <Input
                     aria-label={`${label} das selecionadas`}
                     disabled={!enabled[field]}
                     type={field === 'date' ? 'date' : 'text'}
@@ -143,12 +151,12 @@ export default function BulkRequestActions({
             ))}
           </div>
           <div className="actions">
-            <button className="secondary" type="button" onClick={() => setPanel('')}>
+            <Button className="secondary" type="button" onClick={() => setPanel('')}>
               Cancelar
-            </button>
-            <button className="primary" type="submit">
+            </Button>
+            <Button className="primary" type="submit">
               Salvar alterações em massa
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -174,7 +182,7 @@ export default function BulkRequestActions({
           <h3>Alterar status das selecionadas</h3>
           <label>
             Status
-            <select
+            <SelectField
               aria-label="Status das selecionadas"
               value={status}
               onChange={(event) => {
@@ -188,7 +196,7 @@ export default function BulkRequestActions({
               <option value="Parcial">Parcialmente comprado</option>
               <option value="Pendente">Pendente</option>
               <option value="Cancelado">Cancelado</option>
-            </select>
+            </SelectField>
           </label>
           {status === 'Pendente' && (
             <p className="muted">
@@ -220,7 +228,7 @@ export default function BulkRequestActions({
                           <td className="productCell">{row.sku}</td>
                           <td>{Number(row.quantity) - boughtQuantity(row)}</td>
                           <td>
-                            <input
+                            <Input
                               aria-label={`Quantidade desta compra ${index + 1}`}
                               type="number"
                               min="1"
@@ -256,7 +264,7 @@ export default function BulkRequestActions({
                   terão novo lançamento.
                 </p>
               )}
-              <details className="purchasePriceAdjust">
+              <Disclosure className="purchasePriceAdjust">
                 <summary>Ajustar preço pago (opcional)</summary>
                 <p className="muted">
                   A alteração vale somente para esta nova compra. As parcelas anteriores mantêm seus
@@ -265,7 +273,7 @@ export default function BulkRequestActions({
                 {eligible.map((row, index) => (
                   <label key={row.id}>
                     {row.sku}
-                    <input
+                    <Input
                       aria-label={`Preço pago nesta compra ${index + 1}`}
                       type="number"
                       min="0.01"
@@ -277,7 +285,7 @@ export default function BulkRequestActions({
                     />
                   </label>
                 ))}
-              </details>
+              </Disclosure>
               {!!plan.errors.length && (
                 <p role="alert" className="bulkError">
                   {plan.errors.join('\n')}
@@ -286,24 +294,20 @@ export default function BulkRequestActions({
             </>
           )}
           <div className="actions">
-            <button className="secondary" type="button" onClick={() => setPanel('')}>
+            <Button className="secondary" type="button" onClick={() => setPanel('')}>
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
               className="primary"
               type="submit"
               disabled={!status || (buying && (!!plan.errors.length || !plan.items.length))}
             >
               {buying ? 'Confirmar compra' : 'Aplicar status'}
-            </button>
+            </Button>
           </div>
         </form>
       )}
-      {error && (
-        <p className="bulkError" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <SonnerAlert message={error} />}
     </div>
   );
 }

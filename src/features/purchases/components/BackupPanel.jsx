@@ -1,3 +1,6 @@
+import { Disclosure } from '@/components/ui/disclosure.jsx';
+import { Button } from '@/components/ui/button.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React, { useState } from 'react';
 import { BACKUP_KEY, RESET_BACKUP_KEY, downloadJson } from '../../../shared/data/storage.js';
 
@@ -21,7 +24,7 @@ export default function BackupPanel({ db, cloud = false }) {
     }
   }
   return (
-    <details className="backupPanel">
+    <Disclosure className="backupPanel">
       <summary>Backup de segurança</summary>
       <p className="muted">
         {cloud
@@ -30,22 +33,18 @@ export default function BackupPanel({ db, cloud = false }) {
       </p>
       <div className="requestActions">
         {!cloud && (
-          <button className="secondary" onClick={previousBackup}>
+          <Button className="secondary" onClick={previousBackup}>
             Baixar backup anterior à limpeza
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           className="secondary"
           onClick={() => downloadJson('import-laser-backup-atual.json', db)}
         >
           Baixar backup atual
-        </button>
+        </Button>
       </div>
-      {feedback && (
-        <p role="status" className="muted">
-          {feedback}
-        </p>
-      )}
-    </details>
+      {feedback && <SonnerAlert message={feedback} type="info" />}
+    </Disclosure>
   );
 }

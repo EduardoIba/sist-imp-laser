@@ -30,6 +30,18 @@
   justify-content: space-between;
   margin: 0 0 28px;
 }
+.rx-app .rx-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.rx-app .rx-company-context {
+  flex: 0 1 auto;
+}
+.rx-app .rx-company-context [data-slot='select-trigger'] {
+  max-width: min(36vw, 320px);
+}
 :where(.rx-app) .rx-header h1 {
   font-size: clamp(26px, 3vw, 34px);
   letter-spacing: -0.025em;
@@ -620,6 +632,9 @@
   :where(.rx-app) .rx-guide ol {
     gap: 13px;
   }
+  .rx-app .rx-header {
+    flex-wrap: wrap;
+  }
 }
 @media (max-width: 700px) {
   .rx-app {
@@ -631,9 +646,22 @@
     padding: 19px 12px;
   }
   .rx-app .rx-header {
+    flex-direction: column;
     align-items: start;
     gap: 10px;
     margin-bottom: 17px;
+  }
+  .rx-app .rx-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .rx-app .rx-company-context {
+    width: 100%;
+  }
+  .rx-app .rx-company-context [data-slot='select-trigger'] {
+    width: min(100%, 320px);
+    max-width: 100%;
   }
   :where(.rx-app) .rx-header h1 {
     font-size: 23px;

@@ -1,3 +1,7 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React from 'react';
 import { useSellerRequests } from '../hooks/use-seller-requests.js';
 
@@ -33,15 +37,15 @@ export default function SellerRequests({ api, company, onSignOut }) {
             classificação por Compras.
           </p>
         </div>
-        <button className="rx-secondary" onClick={onSignOut}>
+        <Button className="rx-secondary" onClick={onSignOut}>
           Sair
-        </button>
+        </Button>
       </header>
       <form className="rx-card" onSubmit={create}>
         <h2>Nova solicitação</h2>
         <label>
           Cliente
-          <input
+          <Input
             required
             value={customerName}
             onChange={(event) => setCustomerName(event.target.value)}
@@ -49,7 +53,7 @@ export default function SellerRequests({ api, company, onSignOut }) {
         </label>
         <label>
           Produto / descrição
-          <input
+          <Input
             required
             value={description}
             onChange={(event) => setDescription(event.target.value)}
@@ -57,7 +61,7 @@ export default function SellerRequests({ api, company, onSignOut }) {
         </label>
         <label>
           Quantidade
-          <input
+          <Input
             required
             type="number"
             min="0.0001"
@@ -68,7 +72,7 @@ export default function SellerRequests({ api, company, onSignOut }) {
         </label>
         <label>
           Fornecedor (opcional)
-          <select
+          <SelectField
             value={supplierId}
             disabled={editingUnassigned}
             onChange={(event) => setSupplierId(event.target.value)}
@@ -79,16 +83,16 @@ export default function SellerRequests({ api, company, onSignOut }) {
                 {row.trade_name || row.legal_name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
-        <button className="rx-primary" disabled={busy}>
+        <Button className="rx-primary" disabled={busy}>
           {editingId ? 'Salvar alterações' : 'Cadastrar solicitação'}
-        </button>
+        </Button>
         {editingUnassigned && <small>A classificação do fornecedor é feita por Compras.</small>}
         {editingId && (
-          <button type="button" className="rx-secondary" onClick={resetForm}>
+          <Button type="button" className="rx-secondary" onClick={resetForm}>
             Cancelar edição
-          </button>
+          </Button>
         )}
       </form>
       <section className="rx-card">
@@ -125,20 +129,20 @@ export default function SellerRequests({ api, company, onSignOut }) {
                     <td>
                       {row.status === 'open' && row.batch_status !== 'confirmed' && (
                         <span className="seller-row-actions">
-                          <button
+                          <Button
                             className="rx-secondary"
                             disabled={busy}
                             onClick={() => edit(row)}
                           >
                             Editar
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             className="rx-secondary"
                             disabled={busy}
                             onClick={() => cancel(row.id)}
                           >
                             Cancelar
-                          </button>
+                          </Button>
                         </span>
                       )}
                     </td>
@@ -149,11 +153,7 @@ export default function SellerRequests({ api, company, onSignOut }) {
           </div>
         )}
       </section>
-      {error && (
-        <p className="rx-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <SonnerAlert message={error} />}
     </main>
   );
 }

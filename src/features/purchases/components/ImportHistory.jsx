@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button.jsx';
 import React from 'react';
 import { requestBatches } from '../domain/whatsapp.js';
 export default function ImportHistory({
@@ -66,14 +67,14 @@ export default function ImportHistory({
                     })}
                   </td>
                   <td>
-                    <button
+                    <Button
                       className="secondary"
                       aria-label={`Abrir ${batch.label}`}
                       onClick={() => onOpen(batch.id)}
                     >
                       Abrir
-                    </button>{' '}
-                    <button
+                    </Button>{' '}
+                    <Button
                       type="button"
                       className="secondary"
                       disabled={!batch.rows.length}
@@ -81,16 +82,16 @@ export default function ImportHistory({
                       onClick={() => onPrint(batch.id)}
                     >
                       Imprimir
-                    </button>{' '}
+                    </Button>{' '}
                     {!batch.legacy && (
-                      <button
+                      <Button
                         type="button"
                         className="link danger"
                         aria-label={`Excluir ${batch.label}`}
                         onClick={() => onDelete(batch.id)}
                       >
                         Excluir solicitação
-                      </button>
+                      </Button>
                     )}
                   </td>
                 </tr>

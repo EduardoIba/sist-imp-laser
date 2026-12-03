@@ -822,16 +822,188 @@
     padding: 12px;
   }
 }
-:where(.buy-shell) .manualEntry > summary {
-  font-weight: 650;
-  font-size: 16px;
-  color: #34445b;
+:where(.buy-shell) .manualEntry {
+  padding: 0;
+  overflow: hidden;
 }
-:where(.buy-shell) .manualEntry[open] > summary {
-  margin-bottom: 18px;
+:where(.buy-shell) .manualEntry .shadcn-disclosure-trigger {
+  min-height: 78px;
+  padding: 17px 22px;
+  justify-content: space-between;
+  gap: 18px;
+  border-radius: 14px;
+  color: #34445b;
+  text-align: left;
+  transition: background-color 160ms ease, border-radius 160ms ease;
+}
+:where(.buy-shell) .manualEntry .shadcn-disclosure-trigger:hover {
+  background: #f8fafc;
+}
+:where(.buy-shell) .manualEntry[data-state='open'] .shadcn-disclosure-trigger {
+  border-radius: 14px 14px 0 0;
+  border-bottom: 1px solid #e8edf4;
+  background: #f8fafc;
+}
+:where(.buy-shell) .importRules {
+  overflow: hidden;
+  border: 1px solid #e6ebf2;
+  border-radius: 14px;
+  background: #fff;
+}
+:where(.buy-shell) .importRules .shadcn-disclosure-trigger {
+  min-height: 72px;
+  padding: 15px 20px;
+  justify-content: space-between;
+  gap: 16px;
+  border-radius: 14px;
+  color: #34445b;
+  text-align: left;
+  transition: background-color 160ms ease, border-radius 160ms ease;
+}
+:where(.buy-shell) .importRules .shadcn-disclosure-trigger:hover {
+  background: #f8fafc;
+}
+:where(.buy-shell) .importRules[data-state='open'] .shadcn-disclosure-trigger {
+  border-radius: 14px 14px 0 0;
+  border-bottom: 1px solid #e8edf4;
+  background: #f8fafc;
+}
+:where(.buy-shell) .disclosureTitle,
+:where(.buy-shell) .disclosureTitle strong,
+:where(.buy-shell) .disclosureTitle > span {
+  display: block;
+}
+:where(.buy-shell) .disclosureTitle strong {
+  font-size: 16px;
+  font-weight: 650;
+}
+:where(.buy-shell) .disclosureTitle > span {
+  margin-top: 4px;
+  color: #7a889c;
+  font-size: 13px;
+  font-weight: 400;
+}
+:where(.buy-shell) .disclosureChevron {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf3fa;
+}
+:where(.buy-shell) .disclosureChevron::before {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #52647c;
+  border-bottom: 2px solid #52647c;
+  content: '';
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 160ms ease;
+}
+:where(.buy-shell) .manualEntry[data-state='open'] .disclosureChevron::before,
+:where(.buy-shell) .importRules[data-state='open'] .disclosureChevron::before {
+  transform: translateY(2px) rotate(225deg);
+}
+:where(.buy-shell) .manualEntry .shadcn-disclosure-content,
+:where(.buy-shell) .importRules .shadcn-disclosure-content {
+  overflow: hidden;
+  padding: 20px 22px 22px;
+}
+:where(.buy-shell) .manualEntry .shadcn-disclosure-content[data-state='open'] {
+  animation: manualEntryExpand 220ms ease-out;
+}
+:where(.buy-shell) .manualEntry .shadcn-disclosure-content[data-state='closed'] {
+  animation: manualEntryCollapse 180ms ease-in;
+}
+:where(.buy-shell) .importRules .shadcn-disclosure-content[data-state='open'] {
+  animation: manualEntryExpand 220ms ease-out;
+}
+:where(.buy-shell) .importRules .shadcn-disclosure-content[data-state='closed'] {
+  animation: manualEntryCollapse 180ms ease-in;
+}
+@keyframes manualEntryExpand {
+  from {
+    height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    padding-top: 20px;
+    padding-bottom: 22px;
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes manualEntryCollapse {
+  from {
+    height: var(--radix-collapsible-content-height);
+    padding-top: 20px;
+    padding-bottom: 22px;
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
 :where(.buy-shell) .manualEntry .formPanel {
   max-width: 950px;
+}
+:where(.buy-shell) .budgetPdfControl {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid #d8e0eb;
+  border-radius: 9px;
+  background: #fff;
+  cursor: pointer;
+}
+:where(.buy-shell) .budgetPdfControl:has(.budgetPdfInput:focus-visible) {
+  outline: 3px solid #176fe044;
+  outline-offset: 1px;
+  border-color: #176fe0;
+}
+:where(.buy-shell) .budgetPdfInput {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+:where(.buy-shell) .budgetPdfAction {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: #edf3fa;
+  color: #34445b;
+  font-size: 13px;
+  font-weight: 600;
+}
+:where(.buy-shell) .budgetPdfName {
+  min-width: 0;
+  overflow: hidden;
+  color: #7a889c;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.buy-shell) .budgetPdfName.hasFile {
+  color: #34445b;
 }
 :where(.buy-shell) .quantityBought {
   display: block;
@@ -1184,5 +1356,158 @@
   .budget-extracted-lines article {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+/* Apply shadcn tokens after legacy feature styles. */
+[data-slot='input'],
+[data-slot='textarea'],
+[data-slot='select-trigger'] {
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--card);
+  color: var(--foreground);
+  font: inherit;
+}
+[data-slot='input'] {
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0.55rem 0.75rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+}
+[data-slot='textarea'] {
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+}
+[data-slot='select-trigger'] {
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0.55rem 0.75rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+}
+[data-slot='button'] {
+  min-height: 2.35rem;
+  border-radius: var(--radius);
+  transition-duration: 150ms;
+}
+[data-slot='button'].primary,
+[data-slot='button'].rx-primary,
+[data-slot='button'].auth-submit {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+[data-slot='button'].primary:hover,
+[data-slot='button'].rx-primary:hover,
+[data-slot='button'].auth-submit:hover {
+  background-color: color-mix(in oklab, var(--primary) 88%, black);
+}
+[data-slot='button'].secondary,
+[data-slot='button'].rx-secondary,
+[data-slot='button'].auth-cancel {
+  border-color: var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+}
+[data-slot='button'].link,
+[data-slot='button'].rx-text-button {
+  background: transparent;
+  color: var(--primary);
+}
+.rx-app [data-slot='input'],
+.rx-app [data-slot='select-trigger'] {
+  background: #fff;
+}
+.auth-page [data-slot='input'] {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 0.9rem;
+}
+.company-context [data-slot='select-trigger'] {
+  min-width: 220px;
+}
+.buyer-classify [data-slot='select-trigger'] {
+  width: auto;
+}
+.popover-disclosure-content > div {
+  display: grid;
+  gap: 0.375rem;
+}
+.rowActions [data-slot='button'] {
+  width: auto;
+  min-height: 1.75rem;
+  padding: 0.25rem 0.5rem;
+}
+
+/* shadcn controls layered over legacy page layout rules. */
+.buy-shell [data-slot='input'],
+.buy-shell [data-slot='select-trigger'] {
+  min-width: 0;
+  min-height: 2.4rem;
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+}
+.buy-shell [data-slot='select-trigger'] {
+  width: 100%;
+  justify-content: space-between;
+  padding: 0.55rem 0.75rem;
+}
+.buy-shell [data-slot='textarea'] {
+  min-width: 0;
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--card);
+  color: var(--foreground);
+  font: inherit;
+}
+.buy-shell [data-slot='button'] {
+  min-height: 2.35rem;
+  border-radius: var(--radius);
+  transition-duration: 150ms;
+}
+.buy-shell [data-slot='button'].primary,
+.buy-shell [data-slot='button'].rx-primary {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.buy-shell [data-slot='button'].primary:hover,
+.buy-shell [data-slot='button'].rx-primary:hover {
+  background-color: color-mix(in oklab, var(--primary) 88%, black);
+}
+.buy-shell [data-slot='button'].secondary,
+.buy-shell [data-slot='button'].rx-secondary {
+  border-color: var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+}
+.buy-shell [data-slot='button'].link,
+.buy-shell [data-slot='button'].rx-text-button {
+  background: transparent;
+  color: var(--primary);
+}
+.shadcn-disclosure-trigger {
+  width: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='dialog-overlay'],
+  [data-slot='dialog-content'],
+  [data-slot='alert-dialog-overlay'],
+  [data-slot='alert-dialog-content'],
+  [data-slot='select-content'],
+  [data-slot='popover-content'],
+  [data-slot='collapsible-content'],
+  [data-sonner-toaster] * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

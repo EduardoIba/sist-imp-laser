@@ -1,5 +1,6 @@
 import React from 'react';
-import ReceivingReports from './ReceivingReports.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
+import ReceivingReports from '../screens/shared/reports/ReceivingReports.jsx';
 import { useBuyerReceivingReports } from '../hooks/use-buyer-receiving-reports.js';
 import './receiving.css';
 
@@ -19,7 +20,7 @@ export default function BuyerReceivingReports({ api, company }) {
         busy={false}
         readOnly
       />
-      {error && <p role="alert">{error}</p>}
+      {error && <SonnerAlert message={error} />}
     </section>
   );
 }
