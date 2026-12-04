@@ -15,7 +15,7 @@ export default function ImportHistory({
       batch.rows.some((row) => visible.has(row.id)) || (includeEmpty && !batch.rows.length),
   );
   return (
-    <div className="importHistory">
+    <div className="importHistory flex flex-col gap-4">
       <p className="muted">
         Cada lote corresponde a um salvamento. Abra uma solicitação para consultar ou corrigir
         somente seus produtos.
