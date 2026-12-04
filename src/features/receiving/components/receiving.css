@@ -8,7 +8,7 @@
   --rx-blue-lite: #e7effe;
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   color: var(--rx-ink);
   background: var(--rx-bg);
   font-size: 14px;
@@ -605,7 +605,7 @@
 }
 @media (max-width: 1100px) {
   .rx-app {
-    grid-template-columns: 185px minmax(0, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
   }
   :where(.rx-app) .rx-inspection-grid {
     grid-template-columns: minmax(0, 1fr) minmax(215px, 0.65fr);
@@ -620,7 +620,7 @@
 }
 @media (max-width: 860px) {
   .rx-app {
-    grid-template-columns: 232px minmax(0, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
   }
   :where(.rx-app) .rx-inspection-grid,
   :where(.rx-app) .rx-catalog {
@@ -639,6 +639,9 @@
 @media (max-width: 700px) {
   .rx-app {
     display: block;
+  }
+  :where(.rx-app) .il-sidebar {
+    width: 100%;
   }
 }
 @media (max-width: 640px) {
