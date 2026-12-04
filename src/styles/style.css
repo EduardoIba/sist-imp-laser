@@ -1136,8 +1136,8 @@
   min-width: 0;
 }
 .buy-shell .app > .il-sidebar {
-  width: 232px;
-  flex: 0 0 232px;
+  width: max-content;
+  flex: 0 0 auto;
   padding: 24px 12px;
   background: #11213a;
   color: #fff;
