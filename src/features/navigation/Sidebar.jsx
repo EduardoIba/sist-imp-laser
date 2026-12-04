@@ -9,7 +9,7 @@ export default function Sidebar() {
   const groups = [...new Set(items.map((item) => item.group))];
 
   return (
-    <aside className="sticky top-0 w-full flex h-dvh flex-col bg-[#11213a] px-3 py-6 text-white max-[700px]:relative max-[700px]:top-auto max-[700px]:h-auto max-[700px]:w-full max-[700px]:basis-auto max-[700px]:p-3">
+    <aside className="il-sidebar sticky top-0 w-max flex h-dvh flex-col self-start bg-[#11213a] px-3 py-6 text-white max-[700px]:relative max-[700px]:top-auto max-[700px]:w-full max-[700px]:basis-auto max-[700px]:p-3">
       <div className="flex items-center gap-2.5 px-1.25 pt-1 pb-7 max-[700px]:px-1 max-[700px]:pt-1 max-[700px]:pb-3">
         <div>
           <strong className="block text-lg">IMPORT LASER</strong>
@@ -17,11 +17,11 @@ export default function Sidebar() {
         </div>
       </div>
       <nav
-        className="grid min-h-0 flex-1 gap-5 overflow-y-auto overflow-x-hidden max-[700px]:flex max-[700px]:flex-none max-[700px]:overflow-x-auto max-[700px]:overflow-y-hidden"
+        className="w-full flex flex-col gap-6! overflow-visible max-[700px]:flex max-[700px]:overflow-x-auto max-[700px]:overflow-y-hidden"
         aria-label="Navegação principal"
       >
         {groups.map((group) => (
-          <section key={group} className="grid content-start gap-1 max-[700px]:contents">
+          <section key={group} className="grid w-full content-start gap-1 max-[700px]:contents">
             <h2 className="mb-1 px-3 text-[10px] font-semibold text-[#b4c5de] uppercase max-[700px]:hidden">
               {group}
             </h2>
