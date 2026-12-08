@@ -78,6 +78,8 @@ export function usePurchasesController({
     editing: newRequest.editing,
     form: newRequest.form,
     setForm: newRequest.setForm,
+    selectedSupplier: filters.supplier,
+    setSupplier: filters.setSupplier,
   });
   const changeStatus = (row, status) => newRequest.edit(prepareStatus(row, status));
   const setSelectedIds = requests.setSelectedIds;
