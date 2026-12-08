@@ -27,14 +27,32 @@ export function migrateSellers(db) {
   };
 }
 
+const sellerKey = (value) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('pt-BR');
+
+export function addSeller(db, value) {
+  const name = value.trim().replace(/\s+/g, ' ');
+  if (!name) throw new Error('Informe o nome do vendedor.');
+  if (
+    db.sellers.some(
+      (seller) => sellerKey(seller) === sellerKey(name),
+    )
+  )
+    throw new Error('Já existe um vendedor com esse nome.');
+  return { ...db, sellers: [...db.sellers, name] };
+}
+
 export function renameSeller(db, previous, name) {
-  const next = name.trim();
+  const next = name.trim().replace(/\s+/g, ' ');
   if (!next) throw new Error('Informe o nome do vendedor.');
   if (
     db.sellers.some(
-      (seller) =>
-        seller !== previous &&
-        seller.toLocaleLowerCase('pt-BR') === next.toLocaleLowerCase('pt-BR'),
+      (seller) => seller !== previous && sellerKey(seller) === sellerKey(next),
     )
   ) {
     throw new Error('Já existe um vendedor com esse nome.');
