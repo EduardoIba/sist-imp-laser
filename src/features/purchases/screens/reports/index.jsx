@@ -1,5 +1,4 @@
 import PurchaseReports from '@/features/purchases/components/PurchaseReports.jsx';
-import BuyerReceivingReports from '@/features/receiving/components/BuyerReceivingReports.jsx';
 import PurchaseLayout from '../../layout/PurchaseLayout.jsx';
 import { usePurchases } from '../../workspace/PurchasesProvider.jsx';
 import React from 'react';
@@ -16,14 +15,9 @@ export default function ReportsScreen() {
     setReportDates,
     setPeriod,
     edit,
-    api,
-    company,
   } = usePurchases();
   return (
-    <PurchaseLayout
-      title="Relatórios"
-      beforeFilters={api && company && <BuyerReceivingReports api={api} company={company} />}
-    >
+    <PurchaseLayout title="Relatórios">
       <PurchaseReports
         initialSeller={reportSeller}
         pendingRows={filteredRows.filter(
