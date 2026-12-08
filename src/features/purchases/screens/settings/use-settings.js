@@ -1,89 +1,101 @@
 import { useState } from 'react';
-import { addSupplier } from '@/shared/data/catalogs.js';
-import { renameSeller, removeSeller } from '@/shared/data/sellers.js';
 import { useConfirm } from '@/components/ui/confirm-provider.jsx';
+import { addSupplier, removeSupplier, renameSupplier } from '@/shared/data/catalogs.js';
+import { addSeller, removeSeller, renameSeller } from '@/shared/data/sellers.js';
 
-export function useSettings({ db, updateRecords, notify, editing, form, setForm }) {
+export function useSettings({
+  db,
+  updateRecords,
+  notify,
+  editing,
+  form,
+  setForm,
+  selectedSupplier,
+  setSupplier,
+}) {
   const confirmAction = useConfirm();
-  const [newSeller, setNewSeller] = useState('');
-  const [newSupplier, setNewSupplier] = useState('');
-  const [editingSeller, setEditingSeller] = useState(null);
-  const [sellerName, setSellerName] = useState('');
+  const [catalogDialog, setCatalogDialog] = useState(null);
+  const [catalogName, setCatalogName] = useState('');
 
-  async function addNewSupplier(event) {
-    event.preventDefault();
-    try {
-      const next = addSupplier(db, newSupplier);
-      if (await updateRecords(next)) {
-        setNewSupplier('');
-        notify('Fornecedor adicionado com sucesso.');
-      }
-    } catch (error) {
-      notify(error.message);
-    }
+  function openAdd(type) {
+    setCatalogName('');
+    setCatalogDialog({ type, mode: 'add', previous: null });
   }
 
-  async function addNewSeller(event) {
-    event.preventDefault();
-    if (newSeller.trim() && !db.sellers.includes(newSeller.trim())) {
-      if (await updateRecords({ ...db, sellers: [...db.sellers, newSeller.trim()] }))
-        setNewSeller('');
-    }
+  function openEdit(type, name) {
+    setCatalogName(name);
+    setCatalogDialog({ type, mode: 'edit', previous: name });
   }
 
-  async function saveSeller(event) {
-    event.preventDefault();
-    try {
-      const updated = renameSeller(db, editingSeller, sellerName);
-      if (!(await updateRecords(updated))) return;
-      setForm((previous) => ({
-        ...previous,
-        seller: previous.seller === editingSeller ? sellerName.trim() : previous.seller,
-      }));
-      setEditingSeller(null);
-      setSellerName('');
-      notify('Vendedor atualizado com sucesso.');
-    } catch (error) {
-      notify(error.message);
-    }
+  function closeDialog() {
+    setCatalogDialog(null);
+    setCatalogName('');
   }
 
-  async function deleteSeller(name) {
-    if (
-      !(await confirmAction(
-        'Excluir o vendedor ' +
-          name +
-          ' do cadastro? As solicitações e compras anteriores serão preservadas.',
-      ))
-    )
-      return;
+  async function saveCatalogEntry(event) {
+    event.preventDefault();
+    if (!catalogDialog) return;
+
+    const { type, mode, previous } = catalogDialog;
+    const name = catalogName.trim().replace(/\s+/g, ' ');
     try {
-      const next = removeSeller(db, name);
+      const next =
+        type === 'supplier'
+          ? mode === 'add'
+            ? addSupplier(db, catalogName)
+            : renameSupplier(db, previous, catalogName)
+          : mode === 'add'
+            ? addSeller(db, catalogName)
+            : renameSeller(db, previous, catalogName);
+
       if (!(await updateRecords(next))) return;
-      if (editingSeller === name) {
-        setEditingSeller(null);
-        setSellerName('');
+      if (mode === 'edit' && type === 'supplier') {
+        if (form.supplier === previous)
+          setForm((current) => ({ ...current, supplier: name }));
+        if (selectedSupplier === previous) setSupplier(name);
       }
-      if (!editing && form.seller === name)
-        setForm((previous) => ({ ...previous, seller: next.sellers[0] || '' }));
-      notify('Vendedor excluído do cadastro. Histórico preservado.');
+      if (mode === 'edit' && type === 'seller')
+        setForm((current) => ({ ...current, seller: current.seller === previous ? name : current.seller }));
+
+      closeDialog();
+      notify(
+        `${type === 'supplier' ? 'Fornecedor' : 'Vendedor'} ${mode === 'add' ? 'adicionado' : 'atualizado'} com sucesso.`,
+      );
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
+  async function deleteCatalogEntry(type, name) {
+    const label = type === 'supplier' ? 'fornecedor' : 'vendedor';
+    const confirm = await confirmAction(
+      `Excluir ${label} “${name}” do cadastro? Solicitações e compras anteriores serão preservadas.`,
+    );
+    if (!confirm) return;
+
+    try {
+      const next = type === 'supplier' ? removeSupplier(db, name) : removeSeller(db, name);
+      if (!(await updateRecords(next))) return;
+      if (type === 'supplier') {
+        if (form.supplier === name) setForm((current) => ({ ...current, supplier: '' }));
+        if (selectedSupplier === name) setSupplier('Todos');
+      } else if (!editing && form.seller === name) {
+        setForm((current) => ({ ...current, seller: next.sellers[0] || '' }));
+      }
+      notify(`${label[0].toUpperCase()}${label.slice(1)} excluído do cadastro. Histórico preservado.`);
     } catch (error) {
       notify(error.message);
     }
   }
 
   return {
-    newSeller,
-    setNewSeller,
-    newSupplier,
-    setNewSupplier,
-    editingSeller,
-    setEditingSeller,
-    sellerName,
-    setSellerName,
-    addNewSupplier,
-    addNewSeller,
-    saveSeller,
-    deleteSeller,
+    catalogDialog,
+    catalogName,
+    setCatalogName,
+    openAdd,
+    openEdit,
+    closeDialog,
+    saveCatalogEntry,
+    deleteCatalogEntry,
   };
 }
