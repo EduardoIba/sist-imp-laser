@@ -315,13 +315,6 @@
   gap: 10px;
   margin-top: 23px;
 }
-:where(.buy-shell) .report {
-  padding: 15px 0;
-  border-top: 1px solid #edf1f6;
-}
-:where(.buy-shell) .report h3 {
-  font-size: 15px;
-}
 :where(.buy-shell) .chips {
   display: flex;
   flex-wrap: wrap;
@@ -653,18 +646,6 @@
   font: inherit;
   max-width: 170px;
 }
-:where(.buy-shell) .lastPaidValue {
-  font-size: 16px;
-  color: #15243b;
-}
-:where(.buy-shell) .lastPaidPrices td {
-  vertical-align: top;
-}
-:where(.buy-shell) .lastPaidPrices .quantityBought {
-  white-space: normal;
-  max-width: 300px;
-  line-height: 1.5;
-}
 :where(.buy-shell) .purchaseOperationSummary {
   margin-top: 18px;
 }
@@ -682,9 +663,6 @@
   max-width: 160px;
   display: block;
 }
-:where(.buy-shell) .reportFilters {
-  margin-top: 20px;
-}
 :where(.buy-shell) .reportTotals {
   display: flex;
   gap: 12px;
@@ -697,23 +675,6 @@
 }
 :where(.buy-shell) .reportTotals span {
   font-size: 13px;
-}
-:where(.buy-shell) .purchaseReports .report > label {
-  display: block;
-  max-width: 280px;
-  margin-bottom: 16px;
-}
-:where(.buy-shell) .purchaseReports .report > label select {
-  width: 100%;
-  margin-top: 7px;
-  border: 1px solid #d8e0eb;
-  border-radius: 9px;
-  padding: 10px;
-  background: #fff;
-  color: #1d2c42;
-}
-:where(.buy-shell) .purchaseSummary tfoot th {
-  background: #eef4ff;
 }
 :where(.buy-shell) .orderViews {
   display: flex;
