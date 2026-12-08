@@ -72,6 +72,9 @@
 html {
   scrollbar-gutter: stable;
 }
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
