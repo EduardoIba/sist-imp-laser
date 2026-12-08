@@ -6,6 +6,7 @@ import Sidebar from '@/features/navigation/Sidebar.jsx';
 import { SCREEN } from '@/features/navigation/screens.js';
 import { useSidebarNavigation } from '@/features/navigation/use-sidebar-navigation.js';
 import BuyerReceivingAlerts from '@/features/receiving/components/BuyerReceivingAlerts.jsx';
+import WorkspacePageHeader from '@/components/WorkspacePageHeader.jsx';
 import React from 'react';
 import { usePurchases } from '../workspace/PurchasesProvider.jsx';
 import { Plus } from 'lucide-react';
@@ -22,8 +23,6 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
     boot,
     api,
     company,
-    companyOptions,
-    onCompanyChange,
     setSelectedIds,
     setOrderGroups,
     setEditing,
@@ -60,28 +59,12 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
       <div className="app">
         <Sidebar />
         <main className="buy-main">
-          <header className="buy-header">
-            <div>
-              <span className="eyebrow">IMPORT LASER / COMPRAS</span>
-              <h1 className="font-bold">{title}</h1>
-              <p>Controle de solicitações e compras por fornecedor, vendedor e cliente.</p>
-            </div>
+          <WorkspacePageHeader
+            module="COMPRAS"
+            title={title}
+            description="Controle de solicitações e compras por fornecedor, vendedor e cliente."
+          >
             <div className="buy-header-controls">
-              {companyOptions.length > 1 && (
-                <label className="company-context">
-                  Empresa
-                  <SelectField
-                    value={company?.company_id || ''}
-                    onChange={(event) => onCompanyChange?.(event.target.value)}
-                  >
-                    {companyOptions.map((row) => (
-                      <option key={row.company_id} value={row.company_id}>
-                        {row.legal_name}
-                      </option>
-                    ))}
-                  </SelectField>
-                </label>
-              )}
               <Button
                 className="primary"
                 onClick={() => {
@@ -98,7 +81,7 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
                 </div>
               </Button>
             </div>
-          </header>
+          </WorkspacePageHeader>
           {api && company && (
             <BuyerReceivingAlerts api={api} onOpenReports={() => setTab('Relatórios')} />
           )}
@@ -137,9 +120,6 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
           )}
           {children}
           {occurrences}
-          <footer>
-            Import Laser • Gestão de compras • {saveCloud ? 'Supabase' : 'Dados locais'}
-          </footer>
         </main>
       </div>
     </div>

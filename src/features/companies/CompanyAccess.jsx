@@ -8,6 +8,7 @@ import { useCompanyAccess } from './hooks/use-company-access.js';
 import SefazCertificateSettings from './components/SefazCertificateSettings.jsx';
 import Sidebar from '../navigation/Sidebar.jsx';
 import { ROLE } from '../../shared/auth/roles.js';
+import WorkspacePageHeader from '@/components/WorkspacePageHeader.jsx';
 
 const cardClassName =
   'min-w-0 rounded-[14px] border border-[#e1e8f2] bg-white p-[22px] shadow-[0_8px_24px_#18345b0a] max-[640px]:p-4';
@@ -52,22 +53,14 @@ export default function CompanyAccess({ api, role, company, companies, onChanged
     validCnpj,
   } = useCompanyAccess({ api, role, company, companies, onChanged });
   return (
-    <div className="grid min-h-screen grid-cols-[256px_minmax(0,1fr)] overflow-x-clip bg-[#f3f6fb] max-[640px]:grid-cols-1">
+    <div className="companies-app flex min-h-screen overflow-x-clip bg-[#f3f6fb] max-[700px]:flex-col">
       <Sidebar />
-      <main className="col-start-2 row-start-1 grid min-h-screen min-w-0 grid-cols-12 content-start gap-[18px] bg-[#f3f6fb] p-[clamp(24px,4vw,52px)] text-[#172640] max-[1023px]:grid-cols-1 max-[1023px]:p-6 max-[640px]:col-start-1 max-[640px]:row-start-2 max-[640px]:gap-3 max-[640px]:px-3 max-[640px]:pt-[18px] max-[640px]:pb-7">
-        <header className="col-span-full mx-auto mb-1 flex w-full min-w-0 flex-row items-center max-[640px]:flex-col max-[640px]:items-start max-[640px]:gap-3">
-          <div>
-            <span className="text-[11px] font-bold tracking-[0.09em] text-[#146fe5]">
-              IMPORT LASER / EMPRESAS
-            </span>
-            <h1 className="my-2 mb-1.5 text-[clamp(28px,3vw,36px)] tracking-[-0.035em] text-[#172640]">
-              Empresas e acessos
-            </h1>
-            <p className="max-w-[620px] leading-[1.55] text-[#65758d]">
-              Cadastre CNPJs recebedores e controle quais empresas cada perfil pode acessar.
-            </p>
-          </div>
-        </header>
+      <main className="grid min-h-screen min-w-0 flex-1 grid-cols-12 content-start gap-[18px] bg-[#f3f6fb] p-8 px-9 text-[#172640] max-[1023px]:grid-cols-1 max-[1023px]:p-6 max-[640px]:gap-3 max-[640px]:px-[13px] max-[640px]:pt-5 max-[640px]:pb-7">
+        <WorkspacePageHeader
+          module="EMPRESAS"
+          title="Empresas e acessos"
+          description="Cadastre CNPJs recebedores e controle quais empresas cada perfil pode acessar."
+        />
         {companies.length > 0 && (
           <section
             className={`${cardClassName} col-span-full mx-0 grid w-full grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] items-center gap-[18px] bg-[#f9fbff] max-[640px]:grid-cols-1 max-[640px]:gap-[13px]`}
