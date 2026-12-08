@@ -21,6 +21,7 @@ export function SelectField({
   required,
   disabled,
   className,
+  emptyMessage = 'Nenhuma opção encontrada',
   children,
   ...triggerProps
 }) {
@@ -28,6 +29,7 @@ export function SelectField({
     (child) => React.isValidElement(child) && child.type === 'option',
   );
   const emptyOption = options.find((option) => option.props.value === '');
+  const selectableOptions = options.filter((option) => option.props.value !== '');
 
   return (
     <Select
@@ -44,9 +46,12 @@ export function SelectField({
         <SelectValue placeholder={emptyOption ? optionText(emptyOption.props.children) : undefined} />
       </SelectTrigger>
       <SelectContent>
-        {options
-          .filter((option) => option.props.value !== '')
-          .map((option, index) => (
+        {selectableOptions.length === 0 ? (
+          <SelectItem value="__empty_options__" disabled>
+            {emptyMessage}
+          </SelectItem>
+        ) : (
+          selectableOptions.map((option, index) => (
             <SelectItem
               key={option.key ?? option.props.value ?? index}
               value={String(option.props.value ?? optionText(option.props.children))}
@@ -54,7 +59,8 @@ export function SelectField({
             >
               {option.props.children}
             </SelectItem>
-          ))}
+          ))
+        )}
       </SelectContent>
     </Select>
   );
