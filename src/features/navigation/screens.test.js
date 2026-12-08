@@ -44,6 +44,8 @@ test('cada tela tem caminho estável, único e reversível', () => {
 
 test('acesso às rotas preserva permissões e destinos padrão dos perfis', () => {
   assert.equal(canRoleAccessScreen(ROLE.BUYER, SCREEN.BUYER_REQUESTS), true);
+  assert.equal(canRoleAccessScreen(ROLE.BUYER, SCREEN.BUYER_SETTINGS), false);
+  assert.equal(canRoleAccessScreen(ROLE.ADMINISTRATOR, SCREEN.BUYER_SETTINGS), true);
   assert.equal(canRoleAccessScreen(ROLE.BUYER, SCREEN.RECEIVING_NEW), false);
   assert.equal(canRoleAccessScreen(ROLE.INSPECTOR, SCREEN.RECEIVING_NEW), true);
   assert.equal(canRoleAccessScreen(ROLE.INSPECTOR, SCREEN.ADMIN_COMPANIES), false);

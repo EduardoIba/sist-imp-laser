@@ -85,8 +85,8 @@ export const NAVIGATION_ITEMS = Object.freeze([
     id: SCREEN.BUYER_SETTINGS,
     path: ROUTE_PATH[SCREEN.BUYER_SETTINGS],
     label: 'Configurações',
-    group: 'Compras',
-    roles: [ROLE.BUYER],
+    group: 'Administração',
+    roles: [ROLE.ADMINISTRATOR],
   },
   {
     id: SCREEN.RECEIVING_DASHBOARD,
