@@ -17,7 +17,7 @@ const headingCellClassName = 'bg-[#f6f8fc] px-[11px] py-[13px] text-left text-[#
 const totalHeadingCellClassName = 'bg-[#eef4ff] px-[11px] py-[13px] text-left text-[#64748b]';
 const bodyCellClassName = 'border-b border-[#edf1f6] px-[11px] py-[13px] align-top';
 const emptyCellClassName = 'p-[35px] text-center text-[#8390a3]';
-const productCellClassName = 'min-w-[180px] max-w-[360px] whitespace-normal leading-6';
+const productCellClassName = 'min-w-[180px] max-w-[360px] whitespace-normal leading-[1.5]';
 
 function ReportTable({ children }) {
   return (
@@ -195,7 +195,7 @@ function ProductRanking({ products, units, total }) {
                 <td className={`${bodyCellClassName} ${productCellClassName}`}>{product.name}</td>
                 <td className={bodyCellClassName}>
                   <strong>{product.units.toLocaleString('pt-BR')}</strong>
-                  <small className="mt-1 block text-[11px] text-[#7c899c]">
+                  <small className="mt-[5px] block text-[11px] leading-[1.5] text-[#7c899c]">
                     Soma de {product.items} registro(s) de compra
                   </small>
                 </td>
@@ -291,13 +291,13 @@ export function LastPaidPrices({ rows, supplier, search }) {
                       {row.prices.map(currency).join(' / ')}
                     </strong>
                     {row.ambiguous && (
-                      <small className="mt-1 block max-w-[300px] whitespace-normal text-[11px] leading-6 text-[#7c899c]">
+                      <small className="mt-[5px] block max-w-[300px] whitespace-normal text-[11px] leading-[1.5] text-[#7c899c]">
                         Mais de um preço na mesma data, sem horário suficiente para definir o
                         último.
                       </small>
                     )}
                     {row.hasUndated && (
-                      <small className="mt-1 block max-w-[300px] whitespace-normal text-[11px] leading-6 text-[#7c899c]">
+                      <small className="mt-[5px] block max-w-[300px] whitespace-normal text-[11px] leading-[1.5] text-[#7c899c]">
                         {row.purchaseDate
                           ? 'Há compras sem data. Referência entre as compras datadas.'
                           : 'Compra sem data: não é possível confirmar qual foi a última.'}
