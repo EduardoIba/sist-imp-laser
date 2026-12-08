@@ -1,11 +1,20 @@
 import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
-import React from 'react';
+import React, { useEffect } from 'react';
 import Sidebar from '@/features/navigation/Sidebar.jsx';
+import { toast } from 'sonner';
 import { useReceiving } from '../workspace/ReceivingProvider.jsx';
 import '../components/receiving.css';
 
 export default function ReceivingLayout({ children }) {
   const { error, sessionError, feedback, loading, busy } = useReceiving();
+
+  useEffect(() => {
+    const toastId = 'receiving-data-loading';
+    if (loading) toast.loading('Carregando dados de conferência…', { id: toastId });
+    else toast.dismiss(toastId);
+
+    return () => toast.dismiss(toastId);
+  }, [loading]);
 
   return (
     <div className="rx-app">
@@ -13,11 +22,6 @@ export default function ReceivingLayout({ children }) {
       <main className="rx-main" aria-busy={loading || busy}>
         {(error || sessionError) && <SonnerAlert message={error || sessionError} />}
         {feedback && <SonnerAlert message={feedback} type="success" />}
-        {loading && (
-          <div className="rx-notice" role="status">
-            Carregando dados de conferência…
-          </div>
-        )}
         {children}
       </main>
     </div>

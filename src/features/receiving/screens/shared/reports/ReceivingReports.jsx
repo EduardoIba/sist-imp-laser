@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button.jsx';
+import WorkspacePageHeader from '@/components/WorkspacePageHeader.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
 import React from 'react';
@@ -126,46 +127,39 @@ export default function ReceivingReports({
   } = useReceivingReports({ screen, notes, pending, alerts });
   return (
     <>
-      <header className="rx-header">
-        <div className="w-full">
-          <div className='-translate-y-4'>
-            {companySelector}
-          </div>
-          <div className="w-full flex items-center justify-between">
-            <div>
-              <span className="rx-eyebrow">IMPORT LASER / CONFERÊNCIA</span>
-              <h1>{heading}</h1>
-              <p>Consulte conferências, divergências e solicitações por prioridade.</p>
-            </div>
-            <div className="rx-header-actions">
-              <div className="rx-export">
-                <Button
-                  className="rx-primary"
-                  aria-expanded={exportOpen}
-                  onClick={() => setExportOpen(!exportOpen)}
-                >
-                  <Download size={15} /> Exportar PDF / CSV
+      <WorkspacePageHeader
+        module="CONFERÊNCIA"
+        title={heading}
+        description="Consulte conferências, divergências e solicitações por prioridade."
+      >
+        <div className="workspace-page-header-controls">
+          {companySelector}
+          <div className="rx-export">
+            <Button
+              className="rx-primary"
+              aria-expanded={exportOpen}
+              onClick={() => setExportOpen(!exportOpen)}
+            >
+              <Download size={15} /> Exportar PDF / CSV
+            </Button>
+            {exportOpen && (
+              <div className="rx-export-options">
+                <Button onClick={download}>
+                  <FileSpreadsheet size={15} /> Baixar CSV
                 </Button>
-                {exportOpen && (
-                  <div className="rx-export-options">
-                    <Button onClick={download}>
-                      <FileSpreadsheet size={15} /> Baixar CSV
-                    </Button>
-                    <Button
-                      onClick={() => {
-                        setExportOpen(false);
-                        window.print();
-                      }}
-                    >
-                      Imprimir / salvar PDF
-                    </Button>
-                  </div>
-                )}
+                <Button
+                  onClick={() => {
+                    setExportOpen(false);
+                    window.print();
+                  }}
+                >
+                  Imprimir / salvar PDF
+                </Button>
               </div>
-            </div>
+            )}
           </div>
         </div>
-      </header>
+      </WorkspacePageHeader>
       {screen !== 'history' && (
         <nav className="rx-tabs" aria-label="Tipos de relatório">
           {(screen === 'pending'
