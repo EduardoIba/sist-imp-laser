@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button.jsx';
-import { LastPaidPrices } from '@/features/purchases/components/PurchaseReports.jsx';
+import LastPaidPrices from '@/features/purchases/components/purchase-reports/LastPaidPrices.jsx';
 import PurchaseLayout from '../../layout/PurchaseLayout.jsx';
 import { usePurchases } from '../../workspace/PurchasesProvider.jsx';
 import { currency } from '../../utils/format.js';
