@@ -24,27 +24,35 @@ export default function BackupPanel({ db, cloud = false }) {
     }
   }
   return (
-    <Disclosure className="backupPanel">
-      <summary>Backup de segurança</summary>
-      <p className="muted">
-        {cloud
-          ? 'Baixe uma cópia dos dados de Compras disponíveis nesta sessão.'
-          : 'A limpeza solicitada preserva uma cópia anterior neste navegador. Baixe o backup para guardá-lo também em arquivo. Os cadastros e as configurações continuam na base atual.'}
-      </p>
-      <div className="requestActions">
-        {!cloud && (
-          <Button className="secondary" onClick={previousBackup}>
-            Baixar backup anterior à limpeza
+    <Disclosure className="panel manualEntry backupPanel">
+      <summary>
+        <span className="disclosureTitle">
+          <strong>Backup de segurança</strong>
+          <span>Baixe uma cópia dos dados disponíveis para guardar com segurança.</span>
+        </span>
+        <span className="disclosureChevron" aria-hidden="true" />
+      </summary>
+      <div className="formPanel flex flex-col gap-5">
+        <p className="muted">
+          {cloud
+            ? 'Baixe uma cópia dos dados de Compras disponíveis nesta sessão.'
+            : 'A limpeza solicitada preserva uma cópia anterior neste navegador. Baixe o backup para guardá-lo também em arquivo. Os cadastros e as configurações continuam na base atual.'}
+        </p>
+        <div className="requestActions">
+          {!cloud && (
+            <Button className="secondary" onClick={previousBackup}>
+              Baixar backup anterior à limpeza
+            </Button>
+          )}
+          <Button
+            className="secondary"
+            onClick={() => downloadJson('import-laser-backup-atual.json', db)}
+          >
+            Baixar backup atual
           </Button>
-        )}
-        <Button
-          className="secondary"
-          onClick={() => downloadJson('import-laser-backup-atual.json', db)}
-        >
-          Baixar backup atual
-        </Button>
+        </div>
+        {feedback && <SonnerAlert message={feedback} type="info" />}
       </div>
-      {feedback && <SonnerAlert message={feedback} type="info" />}
     </Disclosure>
   );
 }

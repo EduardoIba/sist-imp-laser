@@ -20,11 +20,12 @@ export default function RequestTable({
   purchaseHistory = false,
   rowOffset = 0,
   returnOrder,
+  fillHeight = false,
 }) {
   const allSelected = !!rows.length && rows.every((row) => selected.includes(row.id));
   return (
-    <div className="tableWrap">
-      <table>
+    <div className={`tableWrap ${fillHeight ? 'min-h-0 flex flex-1 flex-col' : ''}`}>
+      <table className={fillHeight ? 'min-h-0 flex-1' : ''}>
         <thead>
           <tr>
             {onSelection && (
