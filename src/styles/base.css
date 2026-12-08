@@ -51,6 +51,9 @@
 }
 
 :root {
+  --scrollbar-thumb: #101f38;
+  --scrollbar-thumb-hover: #243b5b;
+  --scrollbar-track: #e8edf4;
   font-family:
     Inter,
     ui-sans-serif,
@@ -63,9 +66,26 @@
 }
 * {
   box-sizing: border-box;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
 }
 html {
   scrollbar-gutter: stable;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+*::-webkit-scrollbar-thumb {
+  border: 2px solid var(--scrollbar-track);
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
 }
 body {
   margin: 0;
