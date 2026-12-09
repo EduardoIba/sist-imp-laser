@@ -3,11 +3,24 @@ import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
 import { Disclosure } from '@/components/ui/disclosure.jsx';
 import React from 'react';
-import { ChevronDown, Download, Plus } from 'lucide-react';
-import { Badge, Stat, noteLabel } from '../../shared/reports/ReceivingReports.jsx';
+import { ChevronDown, Download } from 'lucide-react';
+import Badge from '../../shared/reports/components/Badge.jsx';
+import Stat from '../../shared/reports/components/Stat.jsx';
+import { noteLabel } from '../../../domain/receivingReports.js';
 import { checkedQuantity, number, previewDistribution } from '../../../domain/receivingWorkflow.js';
 import Distribution from './Distribution.jsx';
 import ReceivingPageHeader from '../../../layout/ReceivingPageHeader.jsx';
+
+const cardClassName =
+  'min-w-0 rounded-[14px] bg-white p-[22px] px-6 max-[1100px]:p-[18px] max-[640px]:p-[14px]';
+const primaryButtonClassName =
+  'inline-flex min-h-[42px] items-center justify-center gap-[7px] rounded-[9px] border border-[#146fe5] bg-[#146fe5] px-4 py-3 text-[13px] font-semibold leading-[1.2] text-white hover:bg-[#095ecb]';
+const secondaryButtonClassName =
+  'inline-flex min-h-[42px] items-center justify-center gap-[7px] rounded-[9px] border border-transparent bg-white px-4 py-3 text-[13px] font-semibold leading-[1.2] text-[#172640] hover:bg-[#eef3fb]';
+const textButtonClassName =
+  'inline-flex items-center justify-center gap-[7px] border-0 bg-transparent px-0 py-[5px] text-[13px] font-semibold leading-[1.2] text-[#075fcf] hover:underline';
+const controlClassName =
+  'min-h-[42px] min-w-0 max-w-full rounded-[7px] border border-transparent bg-[#eef3fb] px-[11px] py-[10px] text-[13px] text-[#172640] placeholder:text-[#657c9a]';
 
 export default function Inspection({
   note,
@@ -20,9 +33,7 @@ export default function Inspection({
   change,
   save,
   download,
-  fresh,
   userId,
-  companySelector,
 }) {
   const completed = note.status === 'received' || note.inspection?.status === 'completed';
   const locked =
@@ -55,38 +66,41 @@ export default function Inspection({
       <ReceivingPageHeader
         title="Conferência de NF-e"
         description="Conferência física, cruzamento com solicitações e distribuição por prioridade."
-        companySelector={companySelector}
+      />
+      <section
+        className={`${cardClassName} grid grid-cols-[1fr_0.85fr_1.65fr_auto] items-center gap-[15px] max-[860px]:grid-cols-2 max-[640px]:grid-cols-1`}
       >
-        <Button className="rx-primary" onClick={fresh} disabled={busy}>
-          <Plus size={16} /> Nova conferência
-        </Button>
-      </ReceivingPageHeader>
-      <section className="rx-card rx-note-summary">
-        <div>
-          <span>Fornecedor</span>
-          <strong>{note.supplierName}</strong>
+        <div className="min-w-0">
+          <span className="mb-1.5 block text-[10px] font-bold uppercase text-[#586e8d]">
+            Fornecedor
+          </span>
+          <strong className="block text-base">{note.supplierName}</strong>
         </div>
-        <div>
-          <span>Nota fiscal</span>
-          <strong>{noteLabel(note)}</strong>
+        <div className="min-w-0">
+          <span className="mb-1.5 block text-[10px] font-bold uppercase text-[#586e8d]">
+            Nota fiscal
+          </span>
+          <strong className="block text-base">{noteLabel(note)}</strong>
         </div>
-        <div>
-          <span>Chave de acesso</span>
-          <code>{note.access_key}</code>
+        <div className="min-w-0">
+          <span className="mb-1.5 block text-[10px] font-bold uppercase text-[#586e8d]">
+            Chave de acesso
+          </span>
+          <code className="block break-all font-mono text-xs leading-[1.4]">{note.access_key}</code>
         </div>
-        <div className="rx-summary-status">
+        <div className="grid justify-items-start gap-1">
           <Badge tone="success">{completed ? 'Finalizada' : 'XML carregado'}</Badge>
-          <Button className="rx-text-button" onClick={download} disabled={busy}>
+          <Button className={textButtonClassName} onClick={download} disabled={busy}>
             <Download size={14} /> Baixar XML
           </Button>
         </div>
       </section>
       {locked && (
-        <div className="rx-notice">
+        <div className="mt-[18px] rounded-lg bg-[#e7effe] px-4 py-[13px] text-[13px] text-[#234f90]">
           Esta conferência está atribuída a outro usuário. A visualização está disponível.
         </div>
       )}
-      <div className="rx-stats">
+      <div className="my-4 grid grid-cols-4 gap-4 max-[640px]:grid-cols-2 max-[640px]:gap-2">
         <Stat label="Itens na NF-e" value={items.length} />
         <Stat
           label="Unidades recebidas"
@@ -107,10 +121,10 @@ export default function Inspection({
         }}
         noValidate
       >
-        <div className="rx-inspection-grid">
-          <section className="rx-card rx-products">
-            <h2>Produtos da NF-e</h2>
-            <div className="rx-product-head">
+        <div className="grid grid-cols-[minmax(0,1.75fr)_minmax(250px,1fr)] items-start gap-4 max-[1100px]:grid-cols-[minmax(0,1fr)_minmax(215px,0.65fr)] max-[860px]:grid-cols-1">
+          <section className={`${cardClassName} min-w-0`}>
+            <h2 className="mb-[14px] text-[17px] tracking-[-0.015em]">Produtos da NF-e</h2>
+            <div className="grid grid-cols-[minmax(0,1fr)_55px_84px_75px] items-center gap-2 rounded-md bg-[#eef3fb] p-[9px] text-[10px] font-bold uppercase text-[#586e8d] max-[1100px]:grid-cols-[minmax(0,1fr)_36px_65px_63px] max-[640px]:grid-cols-[minmax(0,1fr)_34px_61px_58px] max-[640px]:gap-1">
               <span>Produto</span>
               <span>NF-e</span>
               <span>Conferido</span>
@@ -123,16 +137,20 @@ export default function Inspection({
                   10000
                 : 0;
               return (
-                <article className="rx-product-row" key={item.id}>
-                  <div className="rx-product-data">
-                    <div>
-                      <strong>{item.description}</strong>
-                      <small>
+                <article
+                  className="border-b border-[#edf2f9] px-[9px] py-2.5 last:border-0"
+                  key={item.id}
+                >
+                  <div className="grid grid-cols-[minmax(0,1fr)_55px_84px_75px] items-center gap-2 max-[1100px]:grid-cols-[minmax(0,1fr)_36px_65px_63px] max-[640px]:grid-cols-[minmax(0,1fr)_34px_61px_58px] max-[640px]:gap-1">
+                    <div className="min-w-0">
+                      <strong className="text-[13px]">{item.description}</strong>
+                      <small className="mt-[3px] block text-[11px] text-[#586e8d]">
                         Código fiscal: {item.supplier_product_code} · {item.unit}
                       </small>
                     </div>
-                    <strong className="rx-invoiced">{number.format(item.invoiced_quantity)}</strong>
+                    <strong className="text-[13px]">{number.format(item.invoiced_quantity)}</strong>
                     <Input
+                      className="m-0 h-9 w-full min-w-0 rounded-[7px] border border-transparent bg-[#eef3fb] p-2 text-center text-[13px] text-[#172640]"
                       aria-label={label(item, 'Quantidade conferida')}
                       type="number"
                       min="0"
@@ -165,13 +183,14 @@ export default function Inspection({
                     </Badge>
                   </div>
                   <Disclosure>
-                    <summary>
+                    <summary className="mt-[7px] inline-flex cursor-pointer items-center gap-0.5 text-[11px] text-[#586e8d]">
                       <ChevronDown size={13} /> Produto e observações
                     </summary>
-                    <div className="rx-product-details">
-                      <label>
+                    <div className="grid grid-cols-2 gap-2.5 pt-2 max-[640px]:grid-cols-1">
+                      <label className="grid min-w-0 gap-1.5 text-sm font-semibold text-[#34445b]">
                         Produto vinculado
                         <SelectField
+                          className={controlClassName}
                           value={item.productId}
                           disabled={readOnly || busy}
                           onChange={(event) => change(item.id, 'productId', event.target.value)}
@@ -188,9 +207,10 @@ export default function Inspection({
                         </SelectField>
                       </label>
                       {item.productId && item.productId !== item.product_id && (
-                        <label>
+                        <label className="grid min-w-0 gap-1.5 text-sm font-semibold text-[#34445b]">
                           Decisão da substituição
                           <SelectField
+                            className={controlClassName}
                             required
                             value={item.substitutionDecision || ''}
                             disabled={readOnly || busy}
@@ -204,11 +224,12 @@ export default function Inspection({
                           </SelectField>
                         </label>
                       )}
-                      <label>
+                      <label className="grid min-w-0 gap-1.5 text-sm font-semibold text-[#34445b]">
                         {item.productId && item.productId !== item.product_id
                           ? 'Justificativa da substituição'
                           : 'Observações'}
                         <Input
+                          className={controlClassName}
                           value={item.notes}
                           readOnly={readOnly}
                           disabled={busy}
@@ -220,15 +241,22 @@ export default function Inspection({
                 </article>
               );
             })}
-            {!items.length && <p className="rx-empty">Esta nota não contém itens para conferir.</p>}
+            {!items.length && (
+              <p className="p-4 text-center text-[13px] text-[#586e8d]">
+                Esta nota não contém itens para conferir.
+              </p>
+            )}
           </section>
           <Distribution rows={suggested} completed={completed} />
         </div>
         {(completed ? invoiceAlerts.length > 0 : issues.length > 0) && (
-          <section className="rx-card rx-inspection-alerts" aria-label="Divergências">
+          <section className={`${cardClassName} mt-4 grid gap-2`} aria-label="Divergências">
             {completed
               ? invoiceAlerts.map((row) => (
-                  <div key={row.id}>
+                  <div
+                    className="flex items-center gap-2.5 text-xs max-[640px]:items-start"
+                    key={row.id}
+                  >
                     <Badge tone={row.status === 'resolved' ? 'success' : 'danger'}>
                       {row.status === 'resolved' ? 'Resolvida' : 'Divergência'}
                     </Badge>
@@ -239,7 +267,10 @@ export default function Inspection({
                   </div>
                 ))
               : issues.map((item) => (
-                  <div key={item.id}>
+                  <div
+                    className="flex items-center gap-2.5 text-xs max-[640px]:items-start"
+                    key={item.id}
+                  >
                     <Badge tone="warning">Revisar item</Badge>
                     <span>
                       {item.description} · NF-e: {number.format(item.invoiced_quantity)}
@@ -253,12 +284,17 @@ export default function Inspection({
           </section>
         )}
         {!readOnly && (
-          <div className="rx-actions rx-inspection-actions">
-            <Button className="rx-secondary" value="draft" type="submit" disabled={busy}>
+          <div className="mt-[17px] flex flex-wrap justify-end gap-2.5">
+            <Button
+              className={secondaryButtonClassName}
+              value="draft"
+              type="submit"
+              disabled={busy}
+            >
               Salvar rascunho
             </Button>
             <Button
-              className="rx-primary"
+              className={primaryButtonClassName}
               value="finalize"
               type="submit"
               disabled={busy || !items.length}

@@ -3,7 +3,9 @@ import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React, { useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { date, noteLabel } from '../domain/receivingReports.js';
-import './receiving.css';
+
+const textButtonClassName =
+  'inline-flex shrink-0 items-center justify-center gap-[7px] border-0 bg-transparent px-0 py-[5px] text-[13px] font-semibold text-[#075fcf] hover:underline';
 
 export default function BuyerReceivingAlerts({ api, onOpenReports }) {
   const [alerts, setAlerts] = useState([]);
@@ -44,17 +46,24 @@ export default function BuyerReceivingAlerts({ api, onOpenReports }) {
 
   if (!alerts.length && !error) return null;
   return (
-    <section className="panel rx-buyer-alerts" aria-label="Alertas ativos de conferência">
-      <div className="rx-buyer-alerts-title">
+    <section
+      className="min-w-0 rounded-[14px] border border-slate-200 bg-white p-5 shadow-sm"
+      aria-label="Alertas ativos de conferência"
+    >
+      <div className="flex items-center gap-3 max-[640px]:flex-wrap max-[640px]:items-start">
         <CircleAlert size={18} />
-        <div>
-          <h2>
+        <div className="min-w-0 flex-1">
+          <h2 className="m-0 text-base font-semibold">
             {error ? 'Não foi possível carregar os alertas' : 'Alertas de conferência ativos'}
           </h2>
-          {!error && <p>{alerts.length} ocorrência(s) aguardando análise de Compras.</p>}
+          {!error && (
+            <p className="m-0 text-sm text-slate-500">
+              {alerts.length} ocorrência(s) aguardando análise de Compras.
+            </p>
+          )}
         </div>
         {!error && (
-          <Button className="rx-text-button" onClick={onOpenReports}>
+          <Button className={textButtonClassName} onClick={onOpenReports}>
             Ver relatórios
           </Button>
         )}
@@ -62,13 +71,16 @@ export default function BuyerReceivingAlerts({ api, onOpenReports }) {
       {error ? (
         <SonnerAlert message={error} />
       ) : (
-        <ul>
+        <ul className="mt-3.5 grid list-none gap-2 p-0">
           {alerts.map((alert) => {
             const note = notes.get(alert.invoice_id);
             return (
-              <li key={alert.id}>
+              <li
+                className="flex justify-between gap-4 border-t border-slate-200 pt-2 max-[640px]:flex-col max-[640px]:gap-1"
+                key={alert.id}
+              >
                 <span>{alert.description}</span>
-                <small>
+                <small className="whitespace-nowrap text-slate-500">
                   {note ? noteLabel(note) : 'NF-e'} · {date(alert.created_at)}
                 </small>
               </li>

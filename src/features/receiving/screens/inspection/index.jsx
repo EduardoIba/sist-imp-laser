@@ -1,6 +1,5 @@
 import React from 'react';
 import { useReceiving } from '../../workspace/ReceivingProvider.jsx';
-import ReceivingCompanySelector from '../../layout/ReceivingCompanySelector.jsx';
 import Inspection from './components/Inspection.jsx';
 
 export default function InspectionScreen() {
@@ -15,7 +14,6 @@ export default function InspectionScreen() {
     setDirty,
     save,
     download,
-    navigate,
   } = useReceiving();
 
   if (!selected) return null;
@@ -30,8 +28,6 @@ export default function InspectionScreen() {
       alerts={data.alerts}
       busy={busy}
       userId={userId}
-      companySelector={<ReceivingCompanySelector />}
-      fresh={() => navigate('new')}
       save={save}
       download={download}
       change={(id, field, value) => {

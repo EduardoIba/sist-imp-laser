@@ -2,7 +2,6 @@ import React from 'react';
 import { ROLE } from '@/shared/auth/roles.js';
 import { useReceiving } from '../../workspace/ReceivingProvider.jsx';
 import ReceivingPageHeader from '../../layout/ReceivingPageHeader.jsx';
-import ReceivingCompanySelector from '../../layout/ReceivingCompanySelector.jsx';
 import Catalog from './components/Catalog.jsx';
 
 export default function CatalogScreen() {
@@ -14,11 +13,10 @@ export default function CatalogScreen() {
       <ReceivingPageHeader
         title="Cadastro fiscal"
         description="Vincule fornecedores, produtos e equivalências usados na conferência."
-        companySelector={<ReceivingCompanySelector />}
       />
       <Catalog
         api={api}
-        suppliers={data.suppliers.filter((row) => row.is_active)}
+        suppliers={data.suppliers}
         products={data.products}
         run={(action) =>
           run(async () => {

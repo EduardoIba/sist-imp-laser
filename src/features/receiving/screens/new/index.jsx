@@ -1,6 +1,5 @@
 import React from 'react';
 import { useReceiving } from '../../workspace/ReceivingProvider.jsx';
-import ReceivingCompanySelector from '../../layout/ReceivingCompanySelector.jsx';
 import Identify from './components/Identify.jsx';
 
 export default function NewReceivingScreen() {
@@ -32,7 +31,6 @@ export default function NewReceivingScreen() {
       missing={missing}
       lookupJob={lookupJob}
       onHistory={() => navigate('history')}
-      companySelector={<ReceivingCompanySelector />}
     />
   );
 }

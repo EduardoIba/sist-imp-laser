@@ -1,12 +1,11 @@
-import { Button } from '@/components/ui/button.jsx';
 import React from 'react';
 import { useReceiving } from '../../workspace/ReceivingProvider.jsx';
 import ReceivingPageHeader from '../../layout/ReceivingPageHeader.jsx';
-import ReceivingCompanySelector from '../../layout/ReceivingCompanySelector.jsx';
-import { NoteTable, Stat } from '../shared/reports/ReceivingReports.jsx';
+import NotesTable from '../shared/reports/components/NotesTable.jsx';
+import Stat from '../shared/reports/components/Stat.jsx';
 
 export default function DashboardScreen() {
-  const { data, openNote, navigate, busy } = useReceiving();
+  const { data, openNote, busy } = useReceiving();
   const { notes, alerts } = data;
 
   return (
@@ -14,13 +13,8 @@ export default function DashboardScreen() {
       <ReceivingPageHeader
         title="Painel de conferência"
         description="Acompanhe notas, recebimentos e pendências do módulo."
-        companySelector={<ReceivingCompanySelector />}
-      >
-        <Button className="rx-primary" onClick={navigate} disabled={busy}>
-          <Plus size={16} /> Nova conferência
-        </Button>
-      </ReceivingPageHeader>
-      <div className="rx-stats rx-stats-three">
+      />
+      <div className="my-4 grid grid-cols-3 gap-4 max-sm:grid-cols-2 max-sm:gap-2">
         <Stat
           label="Notas aguardando conferência"
           value={notes.filter((note) => note.status !== 'received').length}
@@ -34,9 +28,9 @@ export default function DashboardScreen() {
           value={alerts.filter((row) => row.status === 'open').length}
         />
       </div>
-      <section className="rx-card">
-        <h2>Notas recentes</h2>
-        <NoteTable notes={notes.slice(0, 10)} open={openNote} busy={busy} />
+      <section className="min-w-0 rounded-[14px] bg-white p-5.5 px-6 max-[1100px]:p-4.5 max-sm:p-3.5 print:break-inside-avoid">
+        <h2 className="mb-3.5 text-[17px] tracking-[-0.015em] font-semibold">Notas recentes</h2>
+        <NotesTable notes={notes.slice(0, 10)} open={openNote} busy={busy} />
       </section>
     </>
   );

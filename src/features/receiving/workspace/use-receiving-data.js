@@ -52,12 +52,14 @@ export function useReceivingData({ api, company }) {
         current.rpc(
           'receiving_pending_requests',
           { target_company: company.company_id },
-          { ...page, order: 'batch_sequence,created_at,id' },
+          { ...page, order: 'batch_sequence,created_at,request_id' },
         ),
       ),
       selectAll(current, 'invoice_items', { select: 'invoice_id,invoiced_quantity' }),
       selectAll(current, 'inspection_items', { select: 'invoice_id,received_quantity' }),
-      selectAll(current, 'allocations', { select: 'invoice_id,allocated_quantity' }),
+      selectAll(current, 'allocations', {
+        select: 'allocated_quantity,inspection_items!inner(invoice_id)',
+      }),
     ]);
     const bySupplier = new Map(suppliers.map((row) => [row.id, row.trade_name || row.legal_name]));
     const byInspection = new Map(inspections.map((row) => [row.invoice_id, row]));
@@ -71,7 +73,10 @@ export function useReceivingData({ api, company }) {
       summaries.get(row.invoice_id).physical += Number(row.received_quantity || 0);
     });
     allocations.forEach((row) => {
-      summaries.get(row.invoice_id).allocated += Number(row.allocated_quantity || 0);
+      const invoiceId = row.inspection_items?.invoice_id;
+      if (summaries.has(invoiceId)) {
+        summaries.get(invoiceId).allocated += Number(row.allocated_quantity || 0);
+      }
     });
     const next = {
       products,
