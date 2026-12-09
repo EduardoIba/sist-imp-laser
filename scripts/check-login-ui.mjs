@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ROLE } from '../src/shared/auth/roles.js';
 
 const appUrl = process.argv[2] || 'http://127.0.0.1:5173/';
 const debugUrl = process.argv[3] || 'http://127.0.0.1:9229';
@@ -61,7 +62,7 @@ try {
         if (authCalls.length === 2) return new Response(null, {status: 400});
         return json({access_token: 'fake-session-token', refresh_token: 'fake-refresh', expires_at: Date.now() / 1000 + 3600});
       }
-      if (url.pathname === '/rest/v1/rpc/current_profile_role') return json('administrador');
+      if (url.pathname === '/rest/v1/rpc/current_profile_role') return json(ROLE.ADMINISTRATOR);
       if (url.pathname === '/rest/v1/rpc/load_buyer_workspace') {
         moduleTokens.push(options.headers.Authorization);
         return json({revision: 0, data: {requests: [], imports: []}});

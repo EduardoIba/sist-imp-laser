@@ -38,7 +38,9 @@ export function useBuyerReceivingReports(api, companyId) {
       }),
       selectAll(api, 'invoice_items', { select: 'invoice_id,invoiced_quantity' }),
       selectAll(api, 'inspection_items', { select: 'invoice_id,received_quantity' }),
-      selectAll(api, 'allocations', { select: 'invoice_id,allocated_quantity' }),
+      selectAll(api, 'allocations', {
+        select: 'allocated_quantity,inspection_items!inner(invoice_id)',
+      }),
     ]);
     const names = new Map(suppliers.map((row) => [row.id, row.trade_name || row.legal_name]));
     const inspectionsByInvoice = new Map(inspections.map((row) => [row.invoice_id, row]));
@@ -52,7 +54,10 @@ export function useBuyerReceivingReports(api, companyId) {
       summaries.get(row.invoice_id).physical += Number(row.received_quantity || 0);
     });
     allocations.forEach((row) => {
-      summaries.get(row.invoice_id).allocated += Number(row.allocated_quantity || 0);
+      const invoiceId = row.inspection_items?.invoice_id;
+      if (summaries.has(invoiceId)) {
+        summaries.get(invoiceId).allocated += Number(row.allocated_quantity || 0);
+      }
     });
     setData({
       pending,

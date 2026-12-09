@@ -1,20 +1,34 @@
 import { useState } from 'react';
-import { exportCsv, number } from '../domain/receivingWorkflow.js';
-import { batchLabel, date, noteLabel, statusOf } from '../domain/receivingReports.js';
+import { exportCsv, number } from '../../../domain/receivingWorkflow.js';
+import { batchLabel, date, noteLabel, statusOf } from '../../../domain/receivingReports.js';
 
 export function useReceivingReports({ screen, notes, pending, alerts }) {
   const [tab, setTab] = useState(
     screen === 'pending' ? 'pending' : screen === 'history' ? 'all' : 'completed',
   );
-  const [period, setPeriod] = useState('');
+  const [period, setPeriod] = useState('mes');
   const [supplier, setSupplier] = useState('');
   const [term, setTerm] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
   const notesById = new Map(notes.map((note) => [note.id, note]));
   const query = term.trim().toLocaleLowerCase('pt-BR');
   const matches = (...fields) => fields.join(' ').toLocaleLowerCase('pt-BR').includes(query);
-  const after = period ? Date.now() - Number(period) * 86400000 : 0;
-  const dateMatches = (value) => !after || (value && new Date(value).getTime() >= after);
+  const today = new Date();
+  const dateMatches = (value) => {
+    if (!period || period === 'todos') return true;
+    if (!value) return false;
+    const dateOnly = String(value).match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+    const candidate = dateOnly ? new Date(`${dateOnly}T00:00:00`) : new Date(value);
+    if (Number.isNaN(candidate.getTime())) return false;
+    if (period === 'hoje') return candidate.toDateString() === today.toDateString();
+    if (period === 'mes') {
+      return (
+        candidate.getFullYear() === today.getFullYear() &&
+        candidate.getMonth() === today.getMonth()
+      );
+    }
+    return true;
+  };
   const vendorMatches = (id) => !supplier || id === supplier;
   const filteredNotes = notes.filter(
     (note) =>

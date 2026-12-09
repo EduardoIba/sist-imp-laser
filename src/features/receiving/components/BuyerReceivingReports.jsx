@@ -1,13 +1,13 @@
 import React from 'react';
-import ReceivingReports from './ReceivingReports.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
+import ReceivingReports from '../screens/shared/reports/ReceivingReports.jsx';
 import { useBuyerReceivingReports } from '../hooks/use-buyer-receiving-reports.js';
-import './receiving.css';
 
 export default function BuyerReceivingReports({ api, company }) {
   const { data, error, resolve } = useBuyerReceivingReports(api, company.company_id);
   return (
-    <section className="panel buyer-receiving-reports">
-      <h2>Relatórios de Conferência</h2>
+    <section className="min-w-0 rounded-[14px] border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 className="mb-4 text-lg font-semibold">Relatórios de Conferência</h2>
       <ReceivingReports
         screen="history"
         notes={data.notes}
@@ -19,7 +19,7 @@ export default function BuyerReceivingReports({ api, company }) {
         busy={false}
         readOnly
       />
-      {error && <p role="alert">{error}</p>}
+      {error && <SonnerAlert message={error} />}
     </section>
   );
 }

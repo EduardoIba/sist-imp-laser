@@ -8,7 +8,7 @@
   --rx-blue-lite: #e7effe;
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   color: var(--rx-ink);
   background: var(--rx-bg);
   font-size: 14px;
@@ -20,7 +20,7 @@
   width: 100%;
   max-width: 1600px;
   margin: 0 auto;
-  padding: 32px clamp(20px, 3vw, 52px) 32px;
+  padding: 32px 36px;
 }
 .rx-app .rx-header {
   display: flex;
@@ -29,6 +29,18 @@
   gap: 18px;
   justify-content: space-between;
   margin: 0 0 28px;
+}
+.rx-app .rx-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.rx-app .rx-company-context {
+  flex: 0 1 auto;
+}
+.rx-app .rx-company-context [data-slot='select-trigger'] {
+  max-width: min(36vw, 320px);
 }
 :where(.rx-app) .rx-header h1 {
   font-size: clamp(26px, 3vw, 34px);
@@ -593,7 +605,7 @@
 }
 @media (max-width: 1100px) {
   .rx-app {
-    grid-template-columns: 185px minmax(0, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
   }
   :where(.rx-app) .rx-inspection-grid {
     grid-template-columns: minmax(0, 1fr) minmax(215px, 0.65fr);
@@ -608,7 +620,7 @@
 }
 @media (max-width: 860px) {
   .rx-app {
-    grid-template-columns: 232px minmax(0, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
   }
   :where(.rx-app) .rx-inspection-grid,
   :where(.rx-app) .rx-catalog {
@@ -620,20 +632,39 @@
   :where(.rx-app) .rx-guide ol {
     gap: 13px;
   }
+  .rx-app .rx-header {
+    flex-wrap: wrap;
+  }
 }
 @media (max-width: 700px) {
   .rx-app {
     display: block;
   }
+  :where(.rx-app) .il-sidebar {
+    width: 100%;
+  }
 }
 @media (max-width: 640px) {
   .rx-app .rx-main {
-    padding: 19px 12px;
+    padding: 20px 13px;
   }
   .rx-app .rx-header {
+    flex-direction: column;
     align-items: start;
     gap: 10px;
     margin-bottom: 17px;
+  }
+  .rx-app .rx-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .rx-app .rx-company-context {
+    width: 100%;
+  }
+  .rx-app .rx-company-context [data-slot='select-trigger'] {
+    width: min(100%, 320px);
+    max-width: 100%;
   }
   :where(.rx-app) .rx-header h1 {
     font-size: 23px;

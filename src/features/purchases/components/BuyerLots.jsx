@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/button.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React from 'react';
 import { useBuyerLots } from '../hooks/use-buyer-lots.js';
 
@@ -17,7 +20,7 @@ export default function BuyerLots({ api, company }) {
     <section className="panel buyer-lots">
       <div className="panelHead">
         <div>
-          <h2>Solicitações de vendedores por lote</h2>
+          <h2 className="text-lg font-semibold">Solicitações de vendedores por lote</h2>
           <p className="muted">Prioridade segue lote mais antigo e cadastro original.</p>
         </div>
       </div>
@@ -33,13 +36,13 @@ export default function BuyerLots({ api, company }) {
               <>
                 <span className="muted">{group.status === 'open' ? 'Aberto' : 'Fechado'}</span>
                 {group.status === 'open' && (
-                  <button
+                  <Button
                     className="secondary"
                     disabled={busy}
                     onClick={() => close(group.batchId)}
                   >
                     Fechar lote
-                  </button>
+                  </Button>
                 )}
               </>
             )}
@@ -53,7 +56,7 @@ export default function BuyerLots({ api, company }) {
                 </span>
                 {!row.batch_id && row.status === 'open' && (
                   <span className="buyer-classify">
-                    <select
+                    <SelectField
                       aria-label="Fornecedor para classificação"
                       value={classifications[row.id] || ''}
                       onChange={(event) =>
@@ -69,14 +72,14 @@ export default function BuyerLots({ api, company }) {
                           {item.trade_name || item.legal_name}
                         </option>
                       ))}
-                    </select>
-                    <button
+                    </SelectField>
+                    <Button
                       className="secondary"
                       disabled={busy || !classifications[row.id]}
                       onClick={() => classify(row)}
                     >
                       Classificar
-                    </button>
+                    </Button>
                   </span>
                 )}
               </li>
@@ -87,7 +90,7 @@ export default function BuyerLots({ api, company }) {
       {requests.length === 0 && (
         <p className="muted">Nenhuma solicitação de vendedor para esta empresa.</p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <SonnerAlert message={error} />}
     </section>
   );
 }

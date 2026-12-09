@@ -1,3 +1,8 @@
+import { Disclosure } from '@/components/ui/disclosure.jsx';
+import { Button } from '@/components/ui/button.jsx';
+import { CheckboxField } from '@/components/ui/checkbox.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
+import { PopoverDisclosure } from '@/components/ui/popover-disclosure.jsx';
 import React from 'react';
 import { purchasedValue, purchaseDateLabel } from '../domain/purchases.js';
 import { orderStage } from '../domain/orderWorkflow.js';
@@ -15,24 +20,25 @@ export default function RequestTable({
   purchaseHistory = false,
   rowOffset = 0,
   returnOrder,
+  fillHeight = false,
 }) {
   const allSelected = !!rows.length && rows.every((row) => selected.includes(row.id));
   return (
-    <div className="tableWrap">
-      <table>
+    <div className={`tableWrap ${fillHeight ? 'min-h-0 flex flex-1 flex-col' : ''}`}>
+      <table className={fillHeight ? 'min-h-0 flex-1' : ''}>
         <thead>
           <tr>
             {onSelection && (
               <th>
-                <input
-                  type="checkbox"
+                <CheckboxField
                   aria-label="Selecionar todas as solicitações visíveis"
-                  checked={allSelected}
-                  ref={(node) => {
-                    if (node)
-                      node.indeterminate =
-                        !allSelected && rows.some((row) => selected.includes(row.id));
-                  }}
+                  checked={
+                    allSelected
+                      ? true
+                      : rows.some((row) => selected.includes(row.id))
+                        ? 'indeterminate'
+                        : false
+                  }
                   onChange={(e) =>
                     onSelection(
                       e.target.checked
@@ -66,8 +72,7 @@ export default function RequestTable({
               <tr key={row.id}>
                 {onSelection && (
                   <td>
-                    <input
-                      type="checkbox"
+                    <CheckboxField
                       aria-label={`Selecionar solicitação ${rowOffset + index + 1}: ${row.sku}`}
                       checked={selected.includes(row.id)}
                       onChange={(e) =>
@@ -113,7 +118,7 @@ export default function RequestTable({
                 {purchaseHistory && <td>{currency(purchasedValue(row))}</td>}
                 <td>
                   {changeStatus ? (
-                    <select
+                    <SelectField
                       className={'status statusSelect ' + row.status.toLowerCase()}
                       aria-label={`Status de ${row.sku}`}
                       value={row.status}
@@ -127,36 +132,36 @@ export default function RequestTable({
                         </option>
                       )}
                       <option value="Cancelado">Cancelado</option>
-                    </select>
+                    </SelectField>
                   ) : (
                     <span className={'status ' + row.status.toLowerCase()}>{row.status}</span>
                   )}
                 </td>
                 <td>
-                  <button className="link" onClick={() => edit(row)}>
+                  <Button className="link" onClick={() => edit(row)}>
                     Editar
-                  </button>
+                  </Button>
                   {(cancel || remove || returnOrder) && (
-                    <details className="rowActions">
+                    <PopoverDisclosure className="rowActions">
                       <summary>Mais</summary>
                       <div>
                         {returnOrder && orderStage(row) === 'generated' && (
-                          <button className="link" onClick={() => returnOrder(row)}>
+                          <Button className="link" onClick={() => returnOrder(row)}>
                             Marcar pedido para refazer
-                          </button>
+                          </Button>
                         )}
                         {cancel && row.status !== 'Cancelado' && (
-                          <button className="link danger" onClick={() => cancel(row)}>
+                          <Button className="link danger" onClick={() => cancel(row)}>
                             Cancelar
-                          </button>
+                          </Button>
                         )}
                         {remove && (
-                          <button className="link danger" onClick={() => remove(row)}>
+                          <Button className="link danger" onClick={() => remove(row)}>
                             Excluir
-                          </button>
+                          </Button>
                         )}
                       </div>
-                    </details>
+                    </PopoverDisclosure>
                   )}
                 </td>
               </tr>

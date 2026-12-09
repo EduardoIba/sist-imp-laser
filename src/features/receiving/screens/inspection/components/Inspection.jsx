@@ -1,0 +1,309 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
+import { Disclosure } from '@/components/ui/disclosure.jsx';
+import React from 'react';
+import { ChevronDown, Download } from 'lucide-react';
+import Badge from '../../shared/reports/components/Badge.jsx';
+import Stat from '../../shared/reports/components/Stat.jsx';
+import { noteLabel } from '../../../domain/receivingReports.js';
+import { checkedQuantity, number, previewDistribution } from '../../../domain/receivingWorkflow.js';
+import Distribution from './Distribution.jsx';
+import ReceivingPageHeader from '../../../layout/ReceivingPageHeader.jsx';
+
+const cardClassName =
+  'min-w-0 rounded-[14px] bg-white p-[22px] px-6 max-[1100px]:p-[18px] max-[640px]:p-[14px]';
+const primaryButtonClassName =
+  'inline-flex min-h-[42px] items-center justify-center gap-[7px] rounded-[9px] border border-[#146fe5] bg-[#146fe5] px-4 py-3 text-[13px] font-semibold leading-[1.2] text-white hover:bg-[#095ecb]';
+const secondaryButtonClassName =
+  'inline-flex min-h-[42px] items-center justify-center gap-[7px] rounded-[9px] border border-transparent bg-white px-4 py-3 text-[13px] font-semibold leading-[1.2] text-[#172640] hover:bg-[#eef3fb]';
+const textButtonClassName =
+  'inline-flex items-center justify-center gap-[7px] border-0 bg-transparent px-0 py-[5px] text-[13px] font-semibold leading-[1.2] text-[#075fcf] hover:underline';
+const controlClassName =
+  'min-h-[42px] min-w-0 max-w-full rounded-[7px] border border-transparent bg-[#eef3fb] px-[11px] py-[10px] text-[13px] text-[#172640] placeholder:text-[#657c9a]';
+
+export default function Inspection({
+  note,
+  items,
+  products,
+  pending,
+  rows,
+  alerts,
+  busy,
+  change,
+  save,
+  download,
+  userId,
+}) {
+  const completed = note.status === 'received' || note.inspection?.status === 'completed';
+  const locked =
+    !completed &&
+    note.inspection?.inspector_id &&
+    userId &&
+    note.inspection.inspector_id !== userId &&
+    !note.canOverride;
+  const readOnly = completed || locked;
+  const suggested = completed
+    ? rows
+    : previewDistribution(items, pending, products, note.supplier_id);
+  const definitions = new Map(products.map((product) => [product.id, product]));
+  const mismatch = (item) => {
+    const product = definitions.get(item.productId);
+    return (
+      !item.productId ||
+      item.productId !== item.product_id ||
+      (product &&
+        (Number(product.package_quantity ?? 1) !== 1 ||
+          product.unit.trim().toUpperCase() !== item.unit.trim().toUpperCase())) ||
+      (checkedQuantity(item.received) && Number(item.received) !== Number(item.invoiced_quantity))
+    );
+  };
+  const issues = items.filter(mismatch);
+  const invoiceAlerts = alerts.filter((row) => row.invoice_id === note.id);
+  const label = (item, prefix) => prefix + ' — ' + item.description;
+  return (
+    <>
+      <ReceivingPageHeader
+        title="Conferência de NF-e"
+        description="Conferência física, cruzamento com solicitações e distribuição por prioridade."
+      />
+      <section
+        className={`${cardClassName} grid grid-cols-[1fr_0.85fr_1.65fr_auto] items-center gap-[15px] max-[860px]:grid-cols-2 max-[640px]:grid-cols-1`}
+      >
+        <div className="min-w-0">
+          <span className="mb-1.5 block text-[10px] font-bold uppercase text-[#586e8d]">
+            Fornecedor
+          </span>
+          <strong className="block text-base">{note.supplierName}</strong>
+        </div>
+        <div className="min-w-0">
+          <span className="mb-1.5 block text-[10px] font-bold uppercase text-[#586e8d]">
+            Nota fiscal
+          </span>
+          <strong className="block text-base">{noteLabel(note)}</strong>
+        </div>
+        <div className="min-w-0">
+          <span className="mb-1.5 block text-[10px] font-bold uppercase text-[#586e8d]">
+            Chave de acesso
+          </span>
+          <code className="block break-all font-mono text-xs leading-[1.4]">{note.access_key}</code>
+        </div>
+        <div className="grid justify-items-start gap-1">
+          <Badge tone="success">{completed ? 'Finalizada' : 'XML carregado'}</Badge>
+          <Button className={textButtonClassName} onClick={download} disabled={busy}>
+            <Download size={14} /> Baixar XML
+          </Button>
+        </div>
+      </section>
+      {locked && (
+        <div className="mt-[18px] rounded-lg bg-[#e7effe] px-4 py-[13px] text-[13px] text-[#234f90]">
+          Esta conferência está atribuída a outro usuário. A visualização está disponível.
+        </div>
+      )}
+      <div className="my-4 grid grid-cols-4 gap-4 max-[640px]:grid-cols-2 max-[640px]:gap-2">
+        <Stat label="Itens na NF-e" value={items.length} />
+        <Stat
+          label="Unidades recebidas"
+          value={number.format(
+            items.reduce((total, item) => total + (Number(item.received) || 0), 0),
+          )}
+        />
+        <Stat label="Divergências" value={completed ? invoiceAlerts.length : issues.length} />
+        <Stat
+          label={completed ? 'Solicitações atendidas' : 'Pendências na prévia'}
+          value={new Set(suggested.map((row) => row.purchase_request_id)).size}
+        />
+      </div>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          save(event.nativeEvent.submitter?.value === 'finalize');
+        }}
+        noValidate
+      >
+        <div className="grid grid-cols-[minmax(0,1.75fr)_minmax(250px,1fr)] items-start gap-4 max-[1100px]:grid-cols-[minmax(0,1fr)_minmax(215px,0.65fr)] max-[860px]:grid-cols-1">
+          <section className={`${cardClassName} min-w-0`}>
+            <h2 className="mb-[14px] text-[17px] tracking-[-0.015em]">Produtos da NF-e</h2>
+            <div className="grid grid-cols-[minmax(0,1fr)_55px_84px_75px] items-center gap-2 rounded-md bg-[#eef3fb] p-[9px] text-[10px] font-bold uppercase text-[#586e8d] max-[1100px]:grid-cols-[minmax(0,1fr)_36px_65px_63px] max-[640px]:grid-cols-[minmax(0,1fr)_34px_61px_58px] max-[640px]:gap-1">
+              <span>Produto</span>
+              <span>NF-e</span>
+              <span>Conferido</span>
+              <span>Status</span>
+            </div>
+            {items.map((item) => {
+              const known = checkedQuantity(item.received);
+              const difference = known
+                ? Math.round((Number(item.received) - Number(item.invoiced_quantity)) * 10000) /
+                  10000
+                : 0;
+              return (
+                <article
+                  className="border-b border-[#edf2f9] px-[9px] py-2.5 last:border-0"
+                  key={item.id}
+                >
+                  <div className="grid grid-cols-[minmax(0,1fr)_55px_84px_75px] items-center gap-2 max-[1100px]:grid-cols-[minmax(0,1fr)_36px_65px_63px] max-[640px]:grid-cols-[minmax(0,1fr)_34px_61px_58px] max-[640px]:gap-1">
+                    <div className="min-w-0">
+                      <strong className="text-[13px]">{item.description}</strong>
+                      <small className="mt-[3px] block text-[11px] text-[#586e8d]">
+                        Código fiscal: {item.supplier_product_code} · {item.unit}
+                      </small>
+                    </div>
+                    <strong className="text-[13px]">{number.format(item.invoiced_quantity)}</strong>
+                    <Input
+                      className="m-0 h-9 w-full min-w-0 rounded-[7px] border border-transparent bg-[#eef3fb] p-2 text-center text-[13px] text-[#172640]"
+                      aria-label={label(item, 'Quantidade conferida')}
+                      type="number"
+                      min="0"
+                      step="0.0001"
+                      inputMode="decimal"
+                      value={item.received}
+                      placeholder="—"
+                      disabled={busy}
+                      readOnly={readOnly}
+                      onChange={(event) => change(item.id, 'received', event.target.value)}
+                    />
+                    <Badge
+                      tone={
+                        !known
+                          ? 'neutral'
+                          : difference
+                            ? 'danger'
+                            : mismatch(item)
+                              ? 'warning'
+                              : 'success'
+                      }
+                    >
+                      {!known
+                        ? 'Pendente'
+                        : difference
+                          ? (difference > 0 ? '+' : '') + number.format(difference)
+                          : mismatch(item)
+                            ? 'Revisar'
+                            : 'OK'}
+                    </Badge>
+                  </div>
+                  <Disclosure>
+                    <summary className="mt-[7px] inline-flex cursor-pointer items-center gap-0.5 text-[11px] text-[#586e8d]">
+                      <ChevronDown size={13} /> Produto e observações
+                    </summary>
+                    <div className="grid grid-cols-2 gap-2.5 pt-2 max-[640px]:grid-cols-1">
+                      <label className="grid min-w-0 gap-1.5 text-sm font-semibold text-[#34445b]">
+                        Produto vinculado
+                        <SelectField
+                          className={controlClassName}
+                          value={item.productId}
+                          disabled={readOnly || busy}
+                          onChange={(event) => change(item.id, 'productId', event.target.value)}
+                        >
+                          <option value="">Não identificado</option>
+                          {item.productId && !definitions.has(item.productId) && (
+                            <option value={item.productId}>Produto inativo</option>
+                          )}
+                          {products.map((product) => (
+                            <option key={product.id} value={product.id}>
+                              {product.name} · {product.unit}
+                            </option>
+                          ))}
+                        </SelectField>
+                      </label>
+                      {item.productId && item.productId !== item.product_id && (
+                        <label className="grid min-w-0 gap-1.5 text-sm font-semibold text-[#34445b]">
+                          Decisão da substituição
+                          <SelectField
+                            className={controlClassName}
+                            required
+                            value={item.substitutionDecision || ''}
+                            disabled={readOnly || busy}
+                            onChange={(event) =>
+                              change(item.id, 'substitutionDecision', event.target.value)
+                            }
+                          >
+                            <option value="">Selecione uma decisão</option>
+                            <option value="accepted">Aceitar e incluir na distribuição</option>
+                            <option value="pending">Deixar pendente, sem distribuição</option>
+                          </SelectField>
+                        </label>
+                      )}
+                      <label className="grid min-w-0 gap-1.5 text-sm font-semibold text-[#34445b]">
+                        {item.productId && item.productId !== item.product_id
+                          ? 'Justificativa da substituição'
+                          : 'Observações'}
+                        <Input
+                          className={controlClassName}
+                          value={item.notes}
+                          readOnly={readOnly}
+                          disabled={busy}
+                          onChange={(event) => change(item.id, 'notes', event.target.value)}
+                        />
+                      </label>
+                    </div>
+                  </Disclosure>
+                </article>
+              );
+            })}
+            {!items.length && (
+              <p className="p-4 text-center text-[13px] text-[#586e8d]">
+                Esta nota não contém itens para conferir.
+              </p>
+            )}
+          </section>
+          <Distribution rows={suggested} completed={completed} />
+        </div>
+        {(completed ? invoiceAlerts.length > 0 : issues.length > 0) && (
+          <section className={`${cardClassName} mt-4 grid gap-2`} aria-label="Divergências">
+            {completed
+              ? invoiceAlerts.map((row) => (
+                  <div
+                    className="flex items-center gap-2.5 text-xs max-[640px]:items-start"
+                    key={row.id}
+                  >
+                    <Badge tone={row.status === 'resolved' ? 'success' : 'danger'}>
+                      {row.status === 'resolved' ? 'Resolvida' : 'Divergência'}
+                    </Badge>
+                    <span>
+                      {row.description}
+                      {row.resolution_notes && ' · ' + row.resolution_notes}
+                    </span>
+                  </div>
+                ))
+              : issues.map((item) => (
+                  <div
+                    className="flex items-center gap-2.5 text-xs max-[640px]:items-start"
+                    key={item.id}
+                  >
+                    <Badge tone="warning">Revisar item</Badge>
+                    <span>
+                      {item.description} · NF-e: {number.format(item.invoiced_quantity)}
+                      {checkedQuantity(item.received)
+                        ? ' · Conferido: ' + number.format(item.received)
+                        : ''}
+                      {!item.productId ? ' · Produto sem vínculo' : ''}
+                    </span>
+                  </div>
+                ))}
+          </section>
+        )}
+        {!readOnly && (
+          <div className="mt-[17px] flex flex-wrap justify-end gap-2.5">
+            <Button
+              className={secondaryButtonClassName}
+              value="draft"
+              type="submit"
+              disabled={busy}
+            >
+              Salvar rascunho
+            </Button>
+            <Button
+              className={primaryButtonClassName}
+              value="finalize"
+              type="submit"
+              disabled={busy || !items.length}
+            >
+              Finalizar conferência
+            </Button>
+          </div>
+        )}
+      </form>
+    </>
+  );
+}

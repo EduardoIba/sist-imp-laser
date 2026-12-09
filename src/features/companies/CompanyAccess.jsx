@@ -1,279 +1,81 @@
+import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React from 'react';
-import { useCompanyAccess } from './hooks/use-company-access.js';
-import SefazCertificateSettings from './components/SefazCertificateSettings.jsx';
+import { ROLE } from '../../shared/auth/roles.js';
 import Sidebar from '../navigation/Sidebar.jsx';
-import './company-access.css';
+import WorkspacePageHeader from '@/components/WorkspacePageHeader.jsx';
+import { useCompanyAccess } from './hooks/use-company-access.js';
+import CompanyPicker from './components/CompanyPicker.jsx';
+import CompanyDetailsForm from './components/CompanyDetailsForm.jsx';
+import CompanyMembershipForm from './components/CompanyMembershipForm.jsx';
+import CompanyMembershipList from './components/CompanyMembershipList.jsx';
+import SellerAccountForm from './components/SellerAccountForm.jsx';
+import SefazCertificateSettings from './components/SefazCertificateSettings.jsx';
 
-export default function CompanyAccess({
-  api,
-  role,
-  company,
-  companies,
-  onChanged,
-  onSelect,
-  onBuyer,
-  onSignOut,
-}) {
-  const {
-    name,
-    setName,
-    cnpj,
-    setCnpj,
-    profiles,
-    profilesLoading,
-    sellerAccounts,
-    salespeople,
-    sellerUser,
-    setSellerUser,
-    salespersonId,
-    setSalespersonId,
-    selectedUser,
-    setSelectedUser,
-    selectedCompany,
-    setSelectedCompany,
-    makeDefault,
-    setMakeDefault,
-    creating,
-    error,
-    busy,
-    uniqueProfiles,
-    saveCompany,
-    saveMembership,
-    removeMembership,
-    linkSeller,
-    startNewCompany,
-    validCnpj,
-  } = useCompanyAccess({ api, role, company, companies, onChanged });
+export default function CompanyAccess({ api, role, company, companies, onChanged, onSelect }) {
+  const access = useCompanyAccess({ api, role, company, companies, onChanged });
+
   return (
-    <div className="rx-app rx-company-access-layout">
-      <Sidebar
-        items={[{ id: 'companies', label: 'Empresas e acessos' }]}
-        active="companies"
-        onNavigate={() => {}}
-        moduleLabel="Administração"
-        roleLabel="Administrador"
-        accessLabel="Acesso Master"
-        switchLabel="Compras"
-        onSwitch={onBuyer}
-        onSignOut={onSignOut}
-      />
-      <main className="rx-app rx-company-access">
-        <header className="rx-header">
-          <div>
-            <span className="rx-eyebrow">IMPORT LASER / EMPRESAS</span>
-            <h1>Empresas e acessos</h1>
-            <p>Cadastre CNPJs recebedores e controle quais empresas cada perfil pode acessar.</p>
-          </div>
-        </header>
-        {companies.length > 0 && (
-          <section className="rx-card company-access-context">
-            <h2>Empresa ativa</h2>
-            <label>
-              <span>Selecionar empresa</span>
-              <select
-                value={company?.company_id || ''}
-                onChange={(event) => onSelect(event.target.value)}
-              >
-                {companies.map((row) => (
-                  <option key={row.company_id} value={row.company_id}>
-                    {row.legal_name} · {row.cnpj}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </section>
-        )}
-        {role === 'administrador' && (
-          <>
-            {company && <SefazCertificateSettings api={api} company={company} />}
-            <form className="rx-card company-access-company-form" onSubmit={saveCompany}>
-              <div className="company-access-section-heading">
-                <span className="company-access-step">01</span>
-                <div>
-                  <h2>{creating ? 'Cadastrar empresa recebedora' : 'Dados da empresa'}</h2>
-                  <p>Identificação fiscal usada na Conferência de NF-e.</p>
-                </div>
-              </div>
-              {!creating && (
-                <button
-                  type="button"
-                  className="rx-secondary"
-                  onClick={() => {
-                    startNewCompany();
-                  }}
-                >
-                  Nova empresa
-                </button>
-              )}
-              <label>
-                <span>Razão social</span>
-                <input required value={name} onChange={(event) => setName(event.target.value)} />
-              </label>
-              <label>
-                <span>CNPJ</span>
-                <input
-                  required
-                  inputMode="numeric"
-                  maxLength={18}
-                  value={cnpj}
-                  onChange={(event) => setCnpj(event.target.value)}
+    <div className="flex min-h-screen overflow-x-clip bg-[#f3f6fb] max-[700px]:flex-col">
+      <Sidebar />
+      <main className="flex min-h-screen min-w-0 flex-1 flex-col bg-[#f3f6fb] p-8 px-9 text-[#172640] max-[1023px]:p-6 max-[640px]:gap-3 max-[640px]:px-[13px] max-[640px]:pt-5 max-[640px]:pb-7">
+        <WorkspacePageHeader
+          module="EMPRESAS"
+          title="Empresas e acessos"
+          description="Cadastre CNPJs recebedores e controle quais empresas cada perfil pode acessar."
+        />
+        <div className="flex w-full flex-col gap-4">
+          <CompanyPicker companies={companies} company={company} onSelect={onSelect} />
+          {role === ROLE.ADMINISTRATOR && (
+            <>
+              {company && <SefazCertificateSettings api={api} company={company} />}
+              <div className="grid w-full grid-cols-12 gap-4.5 max-[1023px]:grid-cols-1">
+                <CompanyDetailsForm
+                  name={access.name}
+                  setName={access.setName}
+                  cnpj={access.cnpj}
+                  setCnpj={access.setCnpj}
+                  creating={access.creating}
+                  busy={access.busy}
+                  validCnpj={access.validCnpj}
+                  saveCompany={access.saveCompany}
+                  startNewCompany={access.startNewCompany}
                 />
-              </label>
-              <button className="rx-primary" disabled={busy || !validCnpj}>
-                {creating ? 'Cadastrar empresa' : 'Salvar empresa'}
-              </button>
-            </form>
-            <form className="rx-card company-access-membership-form" onSubmit={saveMembership}>
-              <div className="company-access-section-heading">
-                <span className="company-access-step">02</span>
-                <div>
-                  <h2>Conceder acesso</h2>
-                  <p>Escolha o perfil e a empresa que ele poderá acessar.</p>
-                </div>
-              </div>
-              <label>
-                <span>Perfil</span>
-                <select
-                  required
-                  value={selectedUser}
-                  onChange={(event) => setSelectedUser(event.target.value)}
-                >
-                  <option value="">Selecione</option>
-                  {uniqueProfiles.map((row) => (
-                    <option key={row.user_id} value={row.user_id}>
-                      {row.full_name} · {row.role}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Empresa</span>
-                <select
-                  required
-                  value={selectedCompany}
-                  onChange={(event) => setSelectedCompany(event.target.value)}
-                >
-                  <option value="">Selecione</option>
-                  {companies.map((row) => (
-                    <option key={row.company_id} value={row.company_id}>
-                      {row.legal_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="company-access-default-field">
-                <input
-                  type="checkbox"
-                  checked={makeDefault}
-                  onChange={(event) => setMakeDefault(event.target.checked)}
-                />{' '}
-                Empresa padrão
-              </label>
-              <button
-                className="rx-primary"
-                disabled={busy || !selectedUser || !selectedCompany || !profiles.length}
-              >
-                Conceder acesso
-              </button>
-            </form>
-            <section className="rx-card company-access-membership-list">
-              <div className="company-access-section-heading">
-                <span className="company-access-step">03</span>
-                <div>
-                  <h2>Acessos concedidos</h2>
-                  <p>Perfis autorizados e empresa vinculada.</p>
-                </div>
-                {!profilesLoading && (
-                  <span className="company-access-count">
-                    {profiles.filter((row) => row.company_id).length}
-                  </span>
+                <CompanyMembershipForm
+                  companies={companies}
+                  profiles={access.uniqueProfiles}
+                  selectedUser={access.selectedUser}
+                  setSelectedUser={access.setSelectedUser}
+                  selectedCompany={access.selectedCompany}
+                  setSelectedCompany={access.setSelectedCompany}
+                  makeDefault={access.makeDefault}
+                  setMakeDefault={access.setMakeDefault}
+                  busy={access.busy}
+                  saveMembership={access.saveMembership}
+                />
+                <CompanyMembershipList
+                  profiles={access.profiles}
+                  companies={companies}
+                  profilesLoading={access.profilesLoading}
+                  busy={access.busy}
+                  removeMembership={access.removeMembership}
+                />
+                {access.sellerAccounts.length > 0 && (
+                  <SellerAccountForm
+                    sellerAccounts={access.sellerAccounts}
+                    salespeople={access.salespeople}
+                    sellerUser={access.sellerUser}
+                    setSellerUser={access.setSellerUser}
+                    salespersonId={access.salespersonId}
+                    setSalespersonId={access.setSalespersonId}
+                    busy={access.busy}
+                    linkSeller={access.linkSeller}
+                  />
                 )}
               </div>
-              {profilesLoading ? (
-                <p className="company-access-empty">Carregando acessos…</p>
-              ) : profiles.some((row) => row.company_id) ? (
-                <ul>
-                  {profiles
-                    .filter((row) => row.company_id)
-                    .map((row) => (
-                      <li key={`${row.user_id}:${row.company_id}`}>
-                        <div className="company-access-member">
-                          <strong>{row.full_name}</strong>
-                          <span className="company-access-role">{row.role}</span>
-                          <span className="company-access-member-company">
-                            {companies.find((item) => item.company_id === row.company_id)
-                              ?.legal_name || row.company_id}
-                          </span>
-                          {row.is_default && (
-                            <span className="company-access-default">Empresa padrão</span>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          className="rx-secondary"
-                          disabled={busy}
-                          onClick={() => removeMembership(row)}
-                        >
-                          Revogar
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              ) : (
-                <p className="company-access-empty">Nenhum acesso concedido ainda.</p>
-              )}
-            </section>
-            {sellerAccounts.length > 0 && (
-              <form className="rx-card company-access-seller-form" onSubmit={linkSeller}>
-                <div className="company-access-section-heading">
-                  <span className="company-access-step">04</span>
-                  <div>
-                    <h2>Vincular conta de vendedor</h2>
-                    <p>Associe o login ao cadastro usado nas solicitações.</p>
-                  </div>
-                </div>
-                <label>
-                  <span>Conta</span>
-                  <select
-                    required
-                    value={sellerUser}
-                    onChange={(event) => setSellerUser(event.target.value)}
-                  >
-                    <option value="">Selecione</option>
-                    {sellerAccounts.map((row) => (
-                      <option key={row.user_id} value={row.user_id}>
-                        {row.full_name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span>Cadastro</span>
-                  <select
-                    required
-                    value={salespersonId}
-                    onChange={(event) => setSalespersonId(event.target.value)}
-                  >
-                    <option value="">Selecione</option>
-                    {salespeople.map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button className="rx-primary" disabled={busy || !sellerUser || !salespersonId}>
-                  Vincular
-                </button>
-              </form>
-            )}
-          </>
-        )}
-        {error && (
-          <p className="rx-error" role="alert">
-            {error}
-          </p>
-        )}
+            </>
+          )}
+          {access.error && <SonnerAlert message={access.error} />}
+        </div>
       </main>
     </div>
   );
