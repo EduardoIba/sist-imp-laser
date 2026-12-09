@@ -1,330 +1,81 @@
-import { Button } from '@/components/ui/button.jsx';
-import { Input } from '@/components/ui/input.jsx';
-import { CheckboxField } from '@/components/ui/checkbox.jsx';
-import { SelectField } from '@/components/ui/select-field.jsx';
 import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React from 'react';
-import { useCompanyAccess } from './hooks/use-company-access.js';
-import SefazCertificateSettings from './components/SefazCertificateSettings.jsx';
-import Sidebar from '../navigation/Sidebar.jsx';
 import { ROLE } from '../../shared/auth/roles.js';
+import Sidebar from '../navigation/Sidebar.jsx';
 import WorkspacePageHeader from '@/components/WorkspacePageHeader.jsx';
-
-const cardClassName =
-  'min-w-0 rounded-[14px] border border-[#e1e8f2] bg-white p-[22px] shadow-[0_8px_24px_#18345b0a] max-[640px]:p-4';
-const fieldClassName = 'grid min-w-0 gap-[7px] text-xs font-semibold text-[#435b7c]';
-const sectionHeadingClassName = 'col-span-full flex min-w-0 items-start gap-3';
-const sectionStepClassName =
-  'grid size-[30px] shrink-0 place-items-center rounded-[9px] bg-[#eaf2ff] text-[11px] font-bold text-[#146fe5]';
-const primaryButtonClassName =
-  'min-h-[42px] justify-self-start rounded-lg border border-[#146fe5] bg-[#146fe5] px-4 py-[11px] font-semibold text-white hover:bg-[#0e5fc9]';
-const secondaryButtonClassName =
-  'min-h-[42px] justify-self-start rounded-lg border border-[#d6deeb] bg-white px-[14px] py-2.5 font-semibold text-[#34445b] hover:bg-[#f5f8fc]';
+import { useCompanyAccess } from './hooks/use-company-access.js';
+import CompanyPicker from './components/CompanyPicker.jsx';
+import CompanyDetailsForm from './components/CompanyDetailsForm.jsx';
+import CompanyMembershipForm from './components/CompanyMembershipForm.jsx';
+import CompanyMembershipList from './components/CompanyMembershipList.jsx';
+import SellerAccountForm from './components/SellerAccountForm.jsx';
+import SefazCertificateSettings from './components/SefazCertificateSettings.jsx';
 
 export default function CompanyAccess({ api, role, company, companies, onChanged, onSelect }) {
-  const {
-    name,
-    setName,
-    cnpj,
-    setCnpj,
-    profiles,
-    profilesLoading,
-    sellerAccounts,
-    salespeople,
-    sellerUser,
-    setSellerUser,
-    salespersonId,
-    setSalespersonId,
-    selectedUser,
-    setSelectedUser,
-    selectedCompany,
-    setSelectedCompany,
-    makeDefault,
-    setMakeDefault,
-    creating,
-    error,
-    busy,
-    uniqueProfiles,
-    saveCompany,
-    saveMembership,
-    removeMembership,
-    linkSeller,
-    startNewCompany,
-    validCnpj,
-  } = useCompanyAccess({ api, role, company, companies, onChanged });
+  const access = useCompanyAccess({ api, role, company, companies, onChanged });
+
   return (
-    <div className="companies-app flex min-h-screen overflow-x-clip bg-[#f3f6fb] max-[700px]:flex-col">
+    <div className="flex min-h-screen overflow-x-clip bg-[#f3f6fb] max-[700px]:flex-col">
       <Sidebar />
-      <main className="grid min-h-screen min-w-0 flex-1 grid-cols-12 content-start gap-[18px] bg-[#f3f6fb] p-8 px-9 text-[#172640] max-[1023px]:grid-cols-1 max-[1023px]:p-6 max-[640px]:gap-3 max-[640px]:px-[13px] max-[640px]:pt-5 max-[640px]:pb-7">
+      <main className="flex min-h-screen min-w-0 flex-1 flex-col bg-[#f3f6fb] p-8 px-9 text-[#172640] max-[1023px]:p-6 max-[640px]:gap-3 max-[640px]:px-[13px] max-[640px]:pt-5 max-[640px]:pb-7">
         <WorkspacePageHeader
           module="EMPRESAS"
           title="Empresas e acessos"
           description="Cadastre CNPJs recebedores e controle quais empresas cada perfil pode acessar."
         />
-        {companies.length > 0 && (
-          <section
-            className={`${cardClassName} col-span-full mx-0 grid w-full grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] items-center gap-[18px] bg-[#f9fbff] max-[640px]:grid-cols-1 max-[640px]:gap-[13px]`}
-          >
-            <label className={fieldClassName}>
-              <span>Selecionar empresa ativa</span>
-              <SelectField
-                className="min-h-11 w-full min-w-0 rounded-lg border-[#dce4ef] bg-white text-[#172640]"
-                value={company?.company_id || ''}
-                onChange={(event) => onSelect(event.target.value)}
-              >
-                {companies.map((row) => (
-                  <option key={row.company_id} value={row.company_id}>
-                    {row.legal_name} · {row.cnpj}
-                  </option>
-                ))}
-              </SelectField>
-            </label>
-          </section>
-        )}
-        {role === ROLE.ADMINISTRATOR && (
-          <>
-            {company && <SefazCertificateSettings api={api} company={company} />}
-            <div className="col-span-full grid w-full grid-cols-12 gap-[18px] max-[1023px]:grid-cols-1">
-              <form
-                className={`${cardClassName} col-span-6 grid w-full content-start grid-cols-2 gap-4 max-[1023px]:col-span-1 max-[1023px]:gap-3`}
-                onSubmit={saveCompany}
-              >
-                <div className={sectionHeadingClassName}>
-                  <span className={sectionStepClassName}>01</span>
-                  <div>
-                    <h2 className="mb-1.5 text-base tracking-[-0.015em] text-[#172640]">
-                      {creating ? 'Cadastrar empresa recebedora' : 'Dados da empresa'}
-                    </h2>
-                    <p className="text-xs leading-6 text-[#65758d]">
-                      Identificação fiscal usada na Conferência de NF-e.
-                    </p>
-                  </div>
-                </div>
-                {!creating && (
-                  <Button
-                    type="button"
-                    className={`${secondaryButtonClassName} col-span-full`}
-                    onClick={() => {
-                      startNewCompany();
-                    }}
-                  >
-                    Nova empresa
-                  </Button>
-                )}
-                <label className={fieldClassName}>
-                  <span>Razão social</span>
-                  <Input
-                    className="min-h-11 rounded-lg border-[#dce4ef] bg-white text-[#172640]"
-                    required
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
+        <div className="flex w-full flex-col gap-4">
+          <CompanyPicker companies={companies} company={company} onSelect={onSelect} />
+          {role === ROLE.ADMINISTRATOR && (
+            <>
+              {company && <SefazCertificateSettings api={api} company={company} />}
+              <div className="grid w-full grid-cols-12 gap-4.5 max-[1023px]:grid-cols-1">
+                <CompanyDetailsForm
+                  name={access.name}
+                  setName={access.setName}
+                  cnpj={access.cnpj}
+                  setCnpj={access.setCnpj}
+                  creating={access.creating}
+                  busy={access.busy}
+                  validCnpj={access.validCnpj}
+                  saveCompany={access.saveCompany}
+                  startNewCompany={access.startNewCompany}
+                />
+                <CompanyMembershipForm
+                  companies={companies}
+                  profiles={access.uniqueProfiles}
+                  selectedUser={access.selectedUser}
+                  setSelectedUser={access.setSelectedUser}
+                  selectedCompany={access.selectedCompany}
+                  setSelectedCompany={access.setSelectedCompany}
+                  makeDefault={access.makeDefault}
+                  setMakeDefault={access.setMakeDefault}
+                  busy={access.busy}
+                  saveMembership={access.saveMembership}
+                />
+                <CompanyMembershipList
+                  profiles={access.profiles}
+                  companies={companies}
+                  profilesLoading={access.profilesLoading}
+                  busy={access.busy}
+                  removeMembership={access.removeMembership}
+                />
+                {access.sellerAccounts.length > 0 && (
+                  <SellerAccountForm
+                    sellerAccounts={access.sellerAccounts}
+                    salespeople={access.salespeople}
+                    sellerUser={access.sellerUser}
+                    setSellerUser={access.setSellerUser}
+                    salespersonId={access.salespersonId}
+                    setSalespersonId={access.setSalespersonId}
+                    busy={access.busy}
+                    linkSeller={access.linkSeller}
                   />
-                </label>
-                <label className={fieldClassName}>
-                  <span>CNPJ</span>
-                  <Input
-                    className="min-h-11 rounded-lg border-[#dce4ef] bg-white text-[#172640]"
-                    required
-                    inputMode="numeric"
-                    maxLength={18}
-                    value={cnpj}
-                    onChange={(event) => setCnpj(event.target.value)}
-                  />
-                </label>
-                <Button
-                  className={`${primaryButtonClassName} col-span-full`}
-                  disabled={busy || !validCnpj}
-                >
-                  {creating ? 'Cadastrar empresa' : 'Salvar empresa'}
-                </Button>
-              </form>
-              <form
-                className={`${cardClassName} col-span-6 grid w-full content-start grid-cols-2 gap-4 max-[1023px]:col-span-1 max-[1023px]:gap-3`}
-                onSubmit={saveMembership}
-              >
-                <div className={sectionHeadingClassName}>
-                  <span className={sectionStepClassName}>02</span>
-                  <div>
-                    <h2 className="mb-1.5 text-base tracking-[-0.015em] text-[#172640]">
-                      Conceder acesso
-                    </h2>
-                    <p className="text-xs leading-6 text-[#65758d]">
-                      Escolha o perfil e a empresa que ele poderá acessar.
-                    </p>
-                  </div>
-                </div>
-                <label className={fieldClassName}>
-                  <span>Perfil</span>
-                  <SelectField
-                    className="min-h-11 w-full min-w-0 rounded-lg border-[#dce4ef] bg-white text-[#172640]"
-                    required
-                    value={selectedUser}
-                    onChange={(event) => setSelectedUser(event.target.value)}
-                  >
-                    <option value="">Selecione</option>
-                    {uniqueProfiles.map((row) => (
-                      <option key={row.user_id} value={row.user_id}>
-                        {row.full_name} · {row.role}
-                      </option>
-                    ))}
-                  </SelectField>
-                </label>
-                <label className={fieldClassName}>
-                  <span>Empresa</span>
-                  <SelectField
-                    className="min-h-11 w-full min-w-0 rounded-lg border-[#dce4ef] bg-white text-[#172640]"
-                    required
-                    value={selectedCompany}
-                    onChange={(event) => setSelectedCompany(event.target.value)}
-                  >
-                    <option value="">Selecione</option>
-                    {companies.map((row) => (
-                      <option key={row.company_id} value={row.company_id}>
-                        {row.legal_name}
-                      </option>
-                    ))}
-                  </SelectField>
-                </label>
-                <label className="col-span-1 flex min-h-11 items-center gap-2 self-end text-xs font-semibold text-[#435b7c] max-[640px]:col-span-full">
-                  <CheckboxField
-                    type="checkbox"
-                    className="m-0 size-[17px] shrink-0"
-                    checked={makeDefault}
-                    onChange={(event) => setMakeDefault(event.target.checked)}
-                  />{' '}
-                  Empresa padrão
-                </label>
-                <Button
-                  className={`${primaryButtonClassName} col-span-full`}
-                  disabled={busy || !selectedUser || !selectedCompany || !profiles.length}
-                >
-                  Conceder acesso
-                </Button>
-              </form>
-              <section
-                className={`${cardClassName} col-span-7 w-full self-start max-[1023px]:col-span-1`}
-              >
-                <div className="mb-2.5 flex min-w-0 items-center gap-3">
-                  <span className={sectionStepClassName}>03</span>
-                  <div>
-                    <h2 className="mb-1.5 text-base tracking-[-0.015em] text-[#172640]">
-                      Acessos concedidos
-                    </h2>
-                    <p className="text-xs leading-6 text-[#65758d]">
-                      Perfis autorizados e empresa vinculada.
-                    </p>
-                  </div>
-                  {!profilesLoading && (
-                    <span className="ml-auto grid h-[30px] min-w-[30px] place-items-center rounded-full bg-[#f1f5fa] px-2 text-xs font-bold text-[#435b7c]">
-                      {profiles.filter((row) => row.company_id).length}
-                    </span>
-                  )}
-                </div>
-                {profilesLoading ? (
-                  <p className="m-0 rounded-[9px] border border-dashed border-[#cbd6e4] bg-[#f9fbfe] p-[14px] text-[13px] text-[#65758d]">
-                    Carregando acessos…
-                  </p>
-                ) : profiles.some((row) => row.company_id) ? (
-                  <ul className="m-0 grid list-none gap-2 p-0">
-                    {profiles
-                      .filter((row) => row.company_id)
-                      .map((row) => (
-                        <li
-                          key={`${row.user_id}:${row.company_id}`}
-                          className="flex min-w-0 items-center justify-between gap-4 rounded-[9px] border border-[#edf1f6] bg-[#fbfcfe] p-3 max-[640px]:items-start max-[640px]:flex-col max-[640px]:gap-2.5"
-                        >
-                          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-[7px] break-words">
-                            <strong className="text-[13px] text-[#172640]">{row.full_name}</strong>
-                            <span className="rounded-full bg-[#edf2f8] px-2 py-1 text-[10px] font-bold text-[#52647e]">
-                              {row.role}
-                            </span>
-                            <span className="basis-full text-xs text-[#65758d]">
-                              {companies.find((item) => item.company_id === row.company_id)
-                                ?.legal_name || row.company_id}
-                            </span>
-                            {row.is_default && (
-                              <span className="rounded-full bg-[#eaf2ff] px-2 py-1 text-[10px] font-bold text-[#125bb4]">
-                                Empresa padrão
-                              </span>
-                            )}
-                          </div>
-                          <Button
-                            type="button"
-                            className={`${secondaryButtonClassName} max-[640px]:self-start`}
-                            disabled={busy}
-                            onClick={() => removeMembership(row)}
-                          >
-                            Revogar
-                          </Button>
-                        </li>
-                      ))}
-                  </ul>
-                ) : (
-                  <p className="m-0 rounded-[9px] border border-dashed border-[#cbd6e4] bg-[#f9fbfe] p-[14px] text-[13px] text-[#65758d]">
-                    Nenhum acesso concedido ainda.
-                  </p>
                 )}
-              </section>
-              {sellerAccounts.length > 0 && (
-                <form
-                  className={`${cardClassName} col-span-5 grid w-full content-start grid-cols-2 gap-4 max-[1023px]:col-span-1 max-[1023px]:gap-3`}
-                  onSubmit={linkSeller}
-                >
-                  <div className={sectionHeadingClassName}>
-                    <span className={sectionStepClassName}>04</span>
-                    <div>
-                      <h2 className="mb-1.5 text-base tracking-[-0.015em] text-[#172640]">
-                        Vincular conta de vendedor
-                      </h2>
-                      <p className="text-xs leading-6 text-[#65758d]">
-                        Associe o login ao cadastro usado nas solicitações.
-                      </p>
-                    </div>
-                  </div>
-                  <label className={fieldClassName}>
-                    <span>Conta</span>
-                    <SelectField
-                      className="min-h-11 w-full min-w-0 rounded-lg border-[#dce4ef] bg-white text-[#172640]"
-                      required
-                      value={sellerUser}
-                      onChange={(event) => setSellerUser(event.target.value)}
-                    >
-                      <option value="">Selecione</option>
-                      {sellerAccounts.map((row) => (
-                        <option key={row.user_id} value={row.user_id}>
-                          {row.full_name}
-                        </option>
-                      ))}
-                    </SelectField>
-                  </label>
-                  <label className={fieldClassName}>
-                    <span>Cadastro</span>
-                    <SelectField
-                      className="min-h-11 w-full min-w-0 rounded-lg border-[#dce4ef] bg-white text-[#172640]"
-                      required
-                      value={salespersonId}
-                      onChange={(event) => setSalespersonId(event.target.value)}
-                    >
-                      <option value="">Selecione</option>
-                      {salespeople.map((row) => (
-                        <option key={row.id} value={row.id}>
-                          {row.name}
-                        </option>
-                      ))}
-                    </SelectField>
-                  </label>
-                  <Button
-                    className={`${primaryButtonClassName} col-span-full`}
-                    disabled={busy || !sellerUser || !salespersonId}
-                  >
-                    Vincular
-                  </Button>
-                </form>
-              )}
-            </div>
-          </>
-        )}
-        {error && <SonnerAlert message={error} />}
+              </div>
+            </>
+          )}
+          {access.error && <SonnerAlert message={access.error} />}
+        </div>
       </main>
     </div>
   );

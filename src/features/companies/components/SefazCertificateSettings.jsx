@@ -32,6 +32,7 @@ export default function SefazCertificateSettings({ api, company }) {
   const { status, busy, error, feedback, upload, testConnection, saveAutomation } =
     useSefazCertificate({ api, companyId: company?.company_id });
   const [password, setPassword] = useState('');
+  const [certificateFileName, setCertificateFileName] = useState('');
   const [accessKey, setAccessKey] = useState('');
   const [environment, setEnvironment] = useState('homologation');
   const [settings, setSettings] = useState(blankAuthorization);
@@ -98,6 +99,7 @@ export default function SefazCertificateSettings({ api, company }) {
     try {
       await upload(form.elements.certificate.files[0], password);
       setPassword('');
+      setCertificateFileName('');
       form.reset();
       await loadHistory().catch(() => {});
     } catch {
@@ -226,14 +228,29 @@ export default function SefazCertificateSettings({ api, company }) {
         </h3>
         <label className={labelClassName}>
           Arquivo .pfx ou .p12
-          <Input
-            className={fieldClassName}
-            name="certificate"
-            type="file"
-            accept=".pfx,.p12,application/x-pkcs12"
-            required
-            disabled={busy}
-          />
+          <span className="relative mt-1 flex min-h-11 min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-[9px] border border-[#d8e0eb] bg-white p-[5px]">
+            <input
+              className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+              name="certificate"
+              type="file"
+              accept=".pfx,.p12,application/x-pkcs12"
+              aria-label="Arquivo do certificado A1"
+              required
+              disabled={busy}
+              onChange={(event) =>
+                setCertificateFileName(event.target.files?.[0]?.name || '')
+              }
+            />
+            <span className="shrink-0 rounded-md bg-[#edf3fa] px-3 py-[9px] text-[13px] font-semibold text-[#34445b] peer-focus-visible:ring-2 peer-focus-visible:ring-[#176fe0]">
+              Selecionar arquivo
+            </span>
+            <span
+              className={`min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] ${certificateFileName ? 'text-[#34445b]' : 'text-[#7a889c]'}`}
+              aria-live="polite"
+            >
+              {certificateFileName || 'Nenhum arquivo selecionado'}
+            </span>
+          </span>
         </label>
         <label className={labelClassName}>
           Senha do certificado
