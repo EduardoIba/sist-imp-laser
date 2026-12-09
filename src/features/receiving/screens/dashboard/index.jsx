@@ -16,8 +16,8 @@ export default function DashboardScreen() {
         description="Acompanhe notas, recebimentos e pendências do módulo."
         companySelector={<ReceivingCompanySelector />}
       >
-        <Button className="rx-primary" onClick={() => navigate('new')}>
-          Nova conferência
+        <Button className="rx-primary" onClick={navigate} disabled={busy}>
+          <Plus size={16} /> Nova conferência
         </Button>
       </ReceivingPageHeader>
       <div className="rx-stats rx-stats-three">

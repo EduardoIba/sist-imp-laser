@@ -37,7 +37,6 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
     suppliers,
     filter,
     setFilter,
-    saveCloud,
     setTab,
   } = usePurchases();
 
@@ -58,13 +57,14 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
     <div className="buy-shell">
       <div className="app">
         <Sidebar />
-        <main className="buy-main">
+        <main className="buy-main 2xl:mx-0! w-full!">
           <WorkspacePageHeader
             module="COMPRAS"
             title={title}
             description="Controle de solicitações e compras por fornecedor, vendedor e cliente."
           >
-            <div className="buy-header-controls">
+            {screen !== SCREEN.BUYER_NEW_REQUEST && (
+              <div className="buy-header-controls">
               <Button
                 className="primary"
                 onClick={() => {
@@ -80,7 +80,8 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
                   Nova solicitação
                 </div>
               </Button>
-            </div>
+              </div>
+            )}
           </WorkspacePageHeader>
           {api && company && (
             <BuyerReceivingAlerts api={api} onOpenReports={() => setTab('Relatórios')} />

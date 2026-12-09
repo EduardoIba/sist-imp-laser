@@ -19,7 +19,7 @@ export default function ReceivingLayout({ children }) {
   return (
     <div className="rx-app">
       <Sidebar />
-      <main className="rx-main" aria-busy={loading || busy}>
+      <main className="rx-main max-w-none! w-full! mx-0!" aria-busy={loading || busy}>
         {(error || sessionError) && <SonnerAlert message={error || sessionError} />}
         {feedback && <SonnerAlert message={feedback} type="success" />}
         {children}
