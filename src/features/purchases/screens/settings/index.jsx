@@ -74,7 +74,7 @@ export function CatalogCard({
               />
             </span>
           </label>
-          <Button type="button" size="sm" className="px-4! font-semibold!" onClick={() => openAdd(type)}>
+          <Button type="button" size="sm" className="px-4! font-semibold! text-xs!" onClick={() => openAdd(type)}>
             <Plus aria-hidden="true" />
             Adicionar
           </Button>

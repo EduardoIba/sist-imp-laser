@@ -4,6 +4,7 @@ import { SelectField } from '@/components/ui/select-field.jsx';
 import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React from 'react';
 import { useSellerRequests } from '../hooks/use-seller-requests.js';
+import '../../receiving/components/receiving.css';
 
 export default function SellerRequests({ api, company, onSignOut }) {
   const {

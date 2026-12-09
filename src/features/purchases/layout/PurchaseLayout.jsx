@@ -75,7 +75,7 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
                   setActiveScreen(SCREEN.BUYER_NEW_REQUEST);
                 }}
               >
-                <div className="flex gap-2 items-center">
+                <div className="flex gap-2 items-center text-sm font-semibold">
                   <Plus />
                   Nova solicitação
                 </div>
