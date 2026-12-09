@@ -1,15 +1,21 @@
 import { Button } from '@/components/ui/button.jsx';
+import { cn } from 'cn';
 import React from 'react';
 import { LogOut } from 'lucide-react';
 import { useSidebarNavigation } from './use-sidebar-navigation.js';
 
-export default function Sidebar() {
+export default function Sidebar({ className }) {
   const { items, screen, onNavigate, roleLabel, accessLabel, signOut, navigationDisabled } =
     useSidebarNavigation();
   const groups = [...new Set(items.map((item) => item.group))];
 
   return (
-    <aside className="il-sidebar sticky top-0 w-max flex h-dvh flex-col self-start bg-[#11213a] px-3 py-6 text-white max-[700px]:relative max-[700px]:top-auto max-[700px]:w-full max-[700px]:basis-auto max-[700px]:p-3">
+    <aside
+      className={cn(
+        'il-sidebar sticky top-0 w-max flex h-dvh flex-col self-start bg-[#11213a] px-3 py-6 text-white max-[700px]:relative max-[700px]:top-auto max-[700px]:w-full max-[700px]:basis-auto max-[700px]:p-3',
+        className,
+      )}
+    >
       <div className="flex items-center gap-2.5 px-1.25 pt-1 pb-7 max-[700px]:px-1 max-[700px]:pt-1 max-[700px]:pb-3">
         <div>
           <strong className="block text-lg">IMPORT LASER</strong>

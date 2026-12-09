@@ -1,8 +1,9 @@
+import { cn } from 'cn';
 import React from 'react';
 
-export default function WorkspacePageHeader({ module, title, description, children }) {
+export default function WorkspacePageHeader({ module, title, description, children, className }) {
   return (
-    <header className="workspace-page-header col-span-full">
+    <header className={cn("workspace-page-header col-span-full", className)}>
       <div className="min-w-0">
         <span className="workspace-page-header-eyebrow">IMPORT LASER / {module}</span>
         <h1>{title}</h1>
