@@ -26,16 +26,7 @@ export default function NewRequestScreen() {
   return (
     <PurchaseLayout title="Nova solicitação">
       <>
-        {!editing && (
-          <WhatsAppImport
-            suppliers={suppliers}
-            sellers={db.sellers}
-            savedRules={db.whatsappRules}
-            onRulesChange={persistRules}
-            onSave={persistImport}
-          />
-        )}
-        <Disclosure className="panel manualEntry" key={editing || 'manual'} open={!!editing}>
+        <Disclosure className="panel manualEntry" key={editing || 'manual'} open>
           <summary>
             <span className="disclosureTitle">
               <strong>{editing ? 'Editar solicitação' : 'Cadastrar manualmente'}</strong>
@@ -49,8 +40,8 @@ export default function NewRequestScreen() {
           </summary>
           <div className="formPanel">
             <p className="muted">
-              Registre a necessidade recebida pelo WhatsApp. Quando a compra acontecer, informe
-              quantidade, fornecedor e custo.
+              Registre a solicitação. Quando a compra acontecer, informe quantidade, fornecedor e
+              custo.
             </p>
             <form onSubmit={save}>
               {individualPurchaseLocked && (
@@ -231,6 +222,18 @@ export default function NewRequestScreen() {
             </form>
           </div>
         </Disclosure>
+        {!editing && (
+          <Disclosure className="panel">
+            <summary>Importação legada por WhatsApp</summary>
+            <WhatsAppImport
+              suppliers={suppliers}
+              sellers={db.sellers}
+              savedRules={db.whatsappRules}
+              onRulesChange={persistRules}
+              onSave={persistImport}
+            />
+          </Disclosure>
+        )}
       </>
     </PurchaseLayout>
   );

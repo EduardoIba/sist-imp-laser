@@ -1,18 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import {
+  compareBudget,
+  compareExtractedBudgetLines,
+  confirmedBudgetDescriptions,
+  reconcileBudgetCandidates,
+} from '../domain/budgetComparison.js';
 
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
-
-const emptyLine = () => ({
-  code: '',
-  description: '',
-  quantity: '',
-  unitPrice: '',
-  total: '',
-  requestId: '',
-  sourceText: '',
-  extractionConfidence: '',
-  candidateId: '',
-});
 
 export function useBuyerBudgets(api, companyId) {
   const [suppliers, setSuppliers] = useState([]);
@@ -26,24 +20,26 @@ export function useBuyerBudgets(api, companyId) {
   const [extractMessage, setExtractMessage] = useState('');
   const [extracting, setExtracting] = useState(false);
   const [activeBudget, setActiveBudget] = useState('');
-  const [line, setLine] = useState(emptyLine);
-  const [reasons, setReasons] = useState({});
-  const [corrections, setCorrections] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function preparePdf(nextFile) {
-    setFile(nextFile);
+  async function previewPdf(getFile, budgetId = '') {
     setExtractedLines([]);
-    setExtractionBudgetId('');
+    setExtractionBudgetId(budgetId);
     setExtractMessage('');
     setError('');
-    if (!nextFile) return;
+    if (!getFile) return;
     setExtracting(true);
     try {
       const { extractBudgetPdf } = await import('../domain/extractBudgetPdf.js');
-      const lines = await extractBudgetPdf(nextFile);
-      setExtractedLines(lines.map((row, index) => ({ ...row, candidateId: String(index) })));
+      const source = await getFile();
+      const lines = await extractBudgetPdf(source);
+      setExtractedLines(
+        lines.map((row, index) => ({
+          ...row,
+          sourceKey: `${row.pageNumber ?? 1}:${index}:${row.rawText}`,
+        })),
+      );
       if (!lines.length)
         setExtractMessage(
           'Nenhuma linha tabular identificada. PDF digitalizado ou formato diferente exige transcrição manual.',
@@ -56,20 +52,39 @@ export function useBuyerBudgets(api, companyId) {
     }
   }
 
-  async function load() {
+  function preparePdf(nextFile) {
+    setFile(nextFile);
+    return previewPdf(nextFile ? () => nextFile : null);
+  }
+
+  function reprocessPdf(budget) {
+    setFile(null);
+    return previewPdf(async () => {
+      const url = await api.signedObjectUrl('supplier-budgets', budget.storage_path);
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Não foi possível baixar o PDF original.');
+      return response.blob();
+    }, budget.id);
+  }
+
+  async function load(preferredBudget = activeBudget) {
     const [vendors, rows, documents] = await Promise.all([
       api.select('suppliers', {
         select: 'id,legal_name,trade_name',
         is_active: 'eq.true',
         order: 'legal_name',
       }),
-      api.rpc('seller_request_list', { target_company: companyId }),
+      api.rpc('seller_request_details', { target_company: companyId }),
       api.rpc('list_supplier_budgets', { target_company: companyId }),
     ]);
     setSuppliers(vendors);
     setRequests(rows);
     setBudgets(documents);
-    if (!activeBudget && documents.length) setActiveBudget(documents[0].id);
+    setActiveBudget(
+      documents.some((row) => row.id === preferredBudget)
+        ? preferredBudget
+        : documents[0]?.id || '',
+    );
   }
 
   useEffect(() => {
@@ -81,35 +96,32 @@ export function useBuyerBudgets(api, companyId) {
     setExtractedLines([]);
     setExtractionBudgetId('');
     setExtractMessage('');
-    setLine(emptyLine());
   }, [companyId]);
 
   const selected = budgets.find((row) => row.id === activeBudget);
   const supplierRequests = requests.filter((row) => row.supplier_id === supplierId && row.batch_id);
   const supplierLots = [...new Map(supplierRequests.map((row) => [row.batch_id, row])).values()];
-  const matchedRequests = requests.filter(
-    (row) => row.supplier_id === selected?.supplier_id && row.batch_id,
-  );
-  const compared = useMemo(() => {
-    if (!selected) return [];
-    const demand = requests.filter(
-      (row) => row.supplier_id === selected.supplier_id && row.batch_id,
+  const {
+    demand: matchedRequests,
+    lines: compared,
+    missing,
+  } = useMemo(() => compareBudget(selected, requests), [selected, requests]);
+  const comparedCandidates = useMemo(() => {
+    const candidates = compareExtractedBudgetLines(
+      extractedLines,
+      matchedRequests,
+      confirmedBudgetDescriptions(budgets, requests, selected?.supplier_id),
     );
-    return (selected.items || []).map((item) => {
-      const request = demand.find((row) => row.id === item.matched_request_id);
-      return {
-        ...item,
-        request,
-        commercialDifference: Boolean(
-          request && Number(item.quantity) !== Number(request.quantity),
-        ),
-      };
-    });
-  }, [selected, requests]);
+    return reconcileBudgetCandidates(candidates, selected?.items || []);
+  }, [extractedLines, matchedRequests, budgets, requests, selected]);
 
   async function upload(event) {
     event.preventDefault();
     if (extracting) return;
+    if (!supplierLots.some((row) => row.batch_id === batchId)) {
+      setError('Selecione o lote correspondente ao orçamento.');
+      return;
+    }
     if (!file || file.type !== 'application/pdf' || file.size > 10 * 1024 * 1024) {
       setError('Selecione um PDF de atÃ© 10 MiB.');
       return;
@@ -119,22 +131,25 @@ export function useBuyerBudgets(api, companyId) {
     const objectPath = `${companyId}/${uid()}.pdf`;
     try {
       await api.uploadObject('supplier-budgets', objectPath, file);
+      let id;
       try {
-        const id = await api.rpc('register_supplier_budget', {
+        id = await api.rpc('register_supplier_budget', {
           target_company: companyId,
           target_supplier: supplierId,
-          target_batch: batchId || null,
+          target_batch: batchId,
           object_path: objectPath,
           filename: file.name,
         });
-        await load();
-        setActiveBudget(id);
-        setExtractionBudgetId(id);
-        setFile(null);
       } catch (failure) {
-        await api.removeObject('supplier-budgets', objectPath).catch(() => {});
+        // A conexão pode cair depois de o banco registrar o orçamento.
+        if (failure.status >= 400 && failure.status < 500 && failure.status !== 408)
+          await api.removeObject('supplier-budgets', objectPath).catch(() => {});
         throw failure;
       }
+      setActiveBudget(id);
+      setExtractionBudgetId(id);
+      setFile(null);
+      await load(id);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -142,51 +157,27 @@ export function useBuyerBudgets(api, companyId) {
     }
   }
 
-  async function addLine(event) {
-    event.preventDefault();
-    if (!selected) return;
+  async function confirmLine(candidate, requestId, fields) {
+    if (!selected || !requestId || !fields.description.trim() || busy) return;
     setBusy(true);
     setError('');
     try {
-      await api.rpc('add_supplier_budget_item', {
+      await api.rpc('confirm_supplier_budget_link', {
         target_budget: selected.id,
+        target_request: requestId,
+        target_item: candidate.id || null,
         line_data: {
-          lineNumber:
-            (selected.items || []).reduce((max, row) => Math.max(max, row.line_number), 0) + 1,
-          supplierCode: line.code,
-          description: line.description,
-          quantity: line.quantity || null,
-          unitPrice: line.unitPrice || null,
-          lineTotal: line.total || null,
-          matchedRequestId: line.requestId || null,
-          sourceText: line.sourceText || null,
-          extractionConfidence: line.extractionConfidence || null,
+          ...fields,
+          sourceKey: candidate.sourceKey || null,
+          sourceText: candidate.rawText || null,
+          extractionConfidence: candidate.confidence || null,
         },
       });
-      if (line.candidateId)
+      if (candidate.sourceKey)
         setExtractedLines((current) =>
-          current.filter((row) => row.candidateId !== line.candidateId),
+          current.filter((row) => row.sourceKey !== candidate.sourceKey),
         );
-      setLine(emptyLine());
-      await load();
-    } catch (failure) {
-      setError(failure.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function decide(item, decision) {
-    setBusy(true);
-    setError('');
-    try {
-      await api.rpc('decide_supplier_budget_item', {
-        target: item.id,
-        decision_value: decision,
-        justification: reasons[item.id] || '',
-        corrected_data: corrections[item.id] || {},
-      });
-      await load();
+      await load(selected.id);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -216,27 +207,27 @@ export function useBuyerBudgets(api, companyId) {
     setBatchId,
     file,
     preparePdf,
-    extractedLines,
+    extractedLines: comparedCandidates,
     extractionBudgetId,
     extractMessage,
     extracting,
     activeBudget,
     setActiveBudget,
-    line,
-    setLine,
-    reasons,
-    setReasons,
-    corrections,
-    setCorrections,
     error,
     busy,
     selected,
     supplierLots,
     matchedRequests,
-    compared,
+    compared:
+      selected?.id === extractionBudgetId
+        ? compared.filter(
+            (item) => !comparedCandidates.some((candidate) => candidate.id === item.id),
+          )
+        : compared,
+    missing,
     upload,
-    addLine,
-    decide,
+    confirmLine,
     openPdf,
+    reprocessPdf,
   };
 }

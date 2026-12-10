@@ -19,6 +19,7 @@ import {
 } from '../features/navigation/screens.js';
 import { useSidebarNavigation } from '../features/navigation/use-sidebar-navigation.js';
 import { ROLE } from '../shared/auth/roles.js';
+import { isHomologationProject } from '../shared/auth/homologationAccounts.js';
 import { usePurchaseCloudData } from './hooks/use-purchase-cloud-data.js';
 import { useCloudSession } from './hooks/use-cloud-session.js';
 import { useCompanyContext } from './hooks/use-company-context.js';
@@ -36,7 +37,14 @@ export default function CloudApp({ url, publishableKey }) {
     return <Navigate to={ROUTE_PATH.LOGIN} replace state={{ from: location.pathname }} />;
   if (!session)
     return (
-      <LoginScreen key="login" onSubmit={signIn} busy={busy} retryAt={retryAt} error={error} />
+      <LoginScreen
+        key="login"
+        onSubmit={signIn}
+        busy={busy}
+        retryAt={retryAt}
+        error={error}
+        showHomologationAccounts={isHomologationProject(url)}
+      />
     );
   if (!role || companyContext.loading)
     return <LoginScreen key="profile" checkingProfile onSignOut={signOut} error={error} />;
@@ -85,7 +93,7 @@ function AuthenticatedCloudApp({ api, session, error, setError, companyContext }
     ready: workspaceReady,
     saveBuyer,
     resolve,
-  } = usePurchaseCloudData(api, session, role, workspaceArea, setError);
+  } = usePurchaseCloudData(api, session, role, workspaceArea, setError, screen);
 
   useEffect(() => {
     if (!activeCompany && role === ROLE.ADMINISTRATOR && screen !== SCREEN.ADMIN_COMPANIES) {
@@ -120,7 +128,14 @@ function AuthenticatedCloudApp({ api, session, error, setError, companyContext }
       />
     );
   if (role === ROLE.SELLER)
-    return <SellerRequests api={api} company={activeCompany} onSignOut={signOut} />;
+    return (
+      <SellerRequests
+        key={`${session.user?.id}:${activeCompany.company_id}`}
+        api={api}
+        company={activeCompany}
+        userId={session.user?.id}
+      />
+    );
   if (isReceivingScreen)
     return (
       <ReceivingProvider

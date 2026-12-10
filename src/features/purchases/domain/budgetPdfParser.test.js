@@ -1,30 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractBudgetLines } from './budgetPdfParser.js';
+import { extractPositionedBudgetLines } from './budgetPdfParser.js';
 
-test('extrai linhas com tabela identificada e exige revisao humana', () => {
-  const lines = extractBudgetLines([
-    'Fornecedor Exemplo - CNPJ 12.345.678/0001-90',
-    'Código Descrição Quantidade Valor unitário Valor total',
-    'A-10 Papel sulfite A4 5 12,50 62,50',
-    'B-20 Caneta azul 3 2,00 8,00',
-    'Subtotal 70,50',
-  ]);
+const cells = (values) => values.map(([x, text]) => ({ x, end: x + text.length * 5, text }));
 
-  assert.equal(lines.length, 2);
-  assert.deepEqual(lines[0], {
-    supplierCode: 'A-10',
-    description: 'Papel sulfite A4',
-    quantity: '5',
-    unitPrice: '12.5',
-    lineTotal: '62.5',
-    rawText: 'A-10 Papel sulfite A4 5 12,50 62,50',
-    confidence: 'high',
-    requiresReview: true,
-  });
-  assert.equal(lines[1].confidence, 'low');
+test('não inventa colunas sem cabeçalho e não toma número de rodapé por item', () => {
+  assert.deepEqual(
+    extractPositionedBudgetLines([
+      [cells([[20, 'Fornecedor Exemplo']]), cells([[20, 'Total R$ 100,00']])],
+    ]),
+    [],
+  );
 });
 
-test('nao inventa linhas quando nao encontra cabecalho de itens', () => {
-  assert.deepEqual(extractBudgetLines(['Fornecedor 12.345.678/0001-90', 'Total R$ 100,00']), []);
+test('um valor ausente não é substituído por número de coluna extra desconhecida', () => {
+  const header = cells([
+    [20, 'Código'],
+    [85, 'Descrição'],
+    [250, 'Qtd.'],
+    [325, 'Unit.'],
+    [400, 'Total'],
+    [500, 'RODADA'],
+  ]);
+  const row = cells([
+    [20, 'A-1'],
+    [85, 'Rolo X-7'],
+    [250, '5'],
+    [325, '2,00'],
+    [500, '123456'],
+  ]);
+  const [item] = extractPositionedBudgetLines([[header, row]]);
+  assert.equal(item.quantity, '5');
+  assert.equal(item.lineTotal, '');
+  assert.match(item.warnings[0], /Total ausente/);
 });

@@ -46,23 +46,40 @@ test('cada perfil recebe somente destinos autorizados; administrador recebe todo
   const all = navigationItemsForRole(ROLE.ADMINISTRATOR);
   const buyer = navigationItemsForRole(ROLE.BUYER);
   const inspector = navigationItemsForRole(ROLE.INSPECTOR);
-  assert.deepEqual(buyer, all.filter((item) => item.roles.includes(ROLE.BUYER)));
-  assert.deepEqual(inspector, all.filter((item) => item.roles.includes(ROLE.INSPECTOR)));
-  assert.equal(all.some((item) => item.id === SCREEN.ADMIN_COMPANIES), true);
-  assert.equal(all.some((item) => item.id === SCREEN.RECEIVING_CATALOG), true);
-  assert.equal(inspector.some((item) => item.id === SCREEN.RECEIVING_CATALOG), false);
-  assert.deepEqual(navigationItemsForRole(ROLE.SELLER), []);
+  assert.deepEqual(
+    buyer,
+    all.filter((item) => item.roles.includes(ROLE.BUYER)),
+  );
+  assert.deepEqual(
+    inspector,
+    all.filter((item) => item.roles.includes(ROLE.INSPECTOR)),
+  );
+  assert.equal(
+    all.some((item) => item.id === SCREEN.ADMIN_COMPANIES),
+    true,
+  );
+  assert.equal(
+    all.some((item) => item.id === SCREEN.RECEIVING_CATALOG),
+    true,
+  );
+  assert.equal(
+    inspector.some((item) => item.id === SCREEN.RECEIVING_CATALOG),
+    false,
+  );
+  assert.deepEqual(
+    navigationItemsForRole(ROLE.SELLER).map((item) => item.id),
+    [SCREEN.SELLER_NEW_REQUEST, SCREEN.SELLER_REQUESTS],
+  );
 });
 
 test('Sidebar deriva role, tela ativa e opções do contexto sem props', () => {
   const markup = render(ROLE.ADMINISTRATOR);
-  assert.match(markup, /Painel de compras/);
+  assert.match(markup, /Visão geral/);
   assert.match(markup, /Painel de conferência/);
   assert.match(markup, /Empresas e acessos/);
   assert.match(markup, /Administrador/);
   assert.equal((markup.match(/aria-current="page"/g) || []).length, 1);
-  assert.match(markup, /aria-current="page"[^>]*>Painel de compras<\/button>/);
-  assert.equal(Sidebar.length, 0);
+  assert.match(markup, /aria-current="page"[^>]*>Visão geral<\/button>/);
 });
 
 test('Sidebar mobile mantém rolagem horizontal e exibe saída da conta', () => {

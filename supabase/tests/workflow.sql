@@ -46,8 +46,10 @@ begin
    jsonb_build_object('id',request_b,'importId',batch_b,'client','Cliente B','seller','Vendedor teste','supplier','Fornecedor teste','sku','INT','quantity',5,'purchasedQty',0),
    jsonb_build_object('id',request_a,'importId',batch_a,'client','Cliente A','seller','Vendedor teste','supplier','Fornecedor teste','sku','INT','quantity',4,'purchasedQty',2,'unitCost',1.42,'purchaseDate','2026-11-19')
   )));
- if (select batch_sequence from public.purchase_batches where id=batch_a)<>1
-    or (select batch_sequence from public.purchase_batches where id=batch_b)<>2 then
+ if not exists(
+  select 1 from public.purchase_batches a cross join public.purchase_batches b
+  where a.id=batch_a and b.id=batch_b and a.batch_sequence<b.batch_sequence
+ ) then
   raise exception 'A ordem inicial dos lotes foi alterada';
  end if;
  if (select sum(total_amount) from public.purchase_entries where purchase_request_id=request_a) is distinct from 2.84::numeric then

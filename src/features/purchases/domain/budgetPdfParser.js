@@ -1,59 +1,238 @@
-const tableHeader =
-  /(?:descri|produto|item).*(?:qtd|quant|qtde|quantidade)|(?:qtd|quant|qtde|quantidade).*(?:descri|produto|item)/i;
 const endOfItems =
-  /^(?:subtotal|total\s+(?:geral|do\s+pedido)|valor\s+total|frete|observa[cç][oõ]es)\b/i;
+  /^(?:sub[- ]?total|totais|total(?:\s+(?:geral|do\s+pedido|dos\s+produtos))?|valor\s+total|quantidade\s+de\s+itens|frete|observa[cç][oõ]es|condi[cç][oõ]es\s+de\s+pagamento)\b/i;
+const pageMetadata =
+  /^(?:pedido\b|or[cç]amento\b|p[aá]gina\b|cliente\b|vendedor\b|cnpj\b|emiss[aã]o\b|validade\b|tributos\b|base\s+(?:de\s+)?icms\b)/i;
+const codeValue = /^[\p{L}\d][\p{L}\d./_-]*$/u;
 
-function numericValue(token) {
-  const value = String(token)
-    .replace(/^R\$\s*/i, '')
-    .replace(/R\$/gi, '');
-  if (!/^[-+]?\d[\d.,]*$/.test(value)) return null;
-  const normalized = value.includes(',')
-    ? value.replaceAll('.', '').replace(',', '.')
-    : /^\d{1,3}(?:\.\d{3})+$/.test(value)
-      ? value.replaceAll('.', '')
-      : value;
-  const number = Number(normalized);
-  return Number.isFinite(number) ? number : null;
+const headerNames = [
+  [
+    'unitPrice',
+    /^(?:(?:(?:VALOR|VLR|VL|PRECO)\s*)?(?:UNITARIO|UNIT)|(?:VALOR|VLR|VL|PRECO)\s*UN)(?:\s*R\$)?$/,
+  ],
+  ['subtotal', /^SUB[- ]?TOTAL$/],
+  ['lineTotal', /^(?:(?:VALOR|VLR|VL|PRECO)\s*)?TOTAL(?:\s*(?:BRUTO|LIQUIDO|FINAL|R\$))?$/],
+  ['quantity', /^(?:QTD|QTDE|QUANT|QUANTIDADE)(?:\s*(?:PED|PEDIDA|SOLICITADA))?$/],
+  ['description', /^(?:DESCRICAO(?:\s+(?:(?:DO|DE)\s+)?(?:PRODUTO|ITEM))?|PRODUTO|MERCADORIA)$/],
+  ['supplierCode', /^(?:(?:CODIGO|COD|SKU|REF|REFERENCIA)(?:\s+(?:(?:DO|DE)\s+)?PRODUTO)?)$/],
+  [
+    'ignored',
+    /^%?(?:ITEM|NCM|CFOP|UN|UNID(?:ADE)?|UND|PEDIDO|DESCONTO|DESC|DSC|ICMS?|ICM\s+ST|IPI|ST|PIS|COFINS|ALIQ(?:UOTA)?|TRIBUTOS|FRETE|CST|CEST|EAN|GTIN|EMBALAGEM)$/,
+  ],
+];
+
+const normalizeHeader = (value) =>
+  value
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/\./g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+
+function decimal(value, scale) {
+  const text = String(value ?? '')
+    .trim()
+    .replace(/^R\$\s*/i, '');
+  const brazilian = /^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(text);
+  const canon = text.includes(',') || brazilian ? text.replaceAll('.', '').replace(',', '.') : text;
+  if (
+    !/^\d+(?:\.\d+)?$/.test(canon) ||
+    (text.includes(',') && !/^(?:\d+|\d{1,3}(?:\.\d{3})+),\d+$/.test(text))
+  )
+    return '';
+  const [whole, fraction = ''] = canon.split('.');
+  if (whole.length > 16 || fraction.length > scale) return '';
+  return (
+    String(BigInt(whole)) + (fraction.replace(/0+$/, '') ? '.' + fraction.replace(/0+$/, '') : '')
+  );
 }
 
-export function extractBudgetLines(textLines) {
-  const lines = textLines.map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const headerIndex = lines.findIndex((line) => tableHeader.test(line));
-  if (headerIndex < 0) return [];
+function scaled(value, scale) {
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt(whole + fraction.padEnd(scale, '0'));
+}
 
-  const extracted = [];
-  for (const rawText of lines.slice(headerIndex + 1)) {
-    if (endOfItems.test(rawText)) break;
-    const tokens = rawText.split(' ');
-    const numbers = tokens
-      .map((token, index) => ({ index, value: numericValue(token) }))
-      .filter((entry) => entry.value !== null);
-    if (numbers.length < 3) continue;
-
-    const fields = numbers.slice(-3);
-    const [quantity, unitPrice, lineTotal] = fields.map((entry) => entry.value);
-    const descriptionTokens = tokens.slice(0, fields[0].index);
-    if (!descriptionTokens.some((token) => /[a-zÀ-ÿ]/i.test(token)) || quantity <= 0) continue;
-
-    let supplierCode = '';
-    if (descriptionTokens.length > 1 && /^[\w./-]+$/.test(descriptionTokens[0])) {
-      supplierCode = descriptionTokens.shift();
+function checkedLine(fields, rawText, pageNumber) {
+  const quantity = decimal(fields.quantity, 4);
+  const unitPrice = decimal(fields.unitPrice, 6);
+  const lineTotal = decimal(fields.lineTotal, 2);
+  const warnings = [];
+  if (!quantity || quantity === '0') warnings.push('Quantidade ausente ou inválida na coluna.');
+  if (!unitPrice) warnings.push('Valor unitário ausente ou inválido na coluna.');
+  if (!lineTotal) warnings.push('Total ausente ou inválido na coluna.');
+  if (!warnings.length) {
+    const expected = (scaled(quantity, 4) * scaled(unitPrice, 6) + 50000000n) / 100000000n;
+    const difference = expected - scaled(lineTotal, 2);
+    if (difference > 1n || difference < -1n) {
+      const amount = expected.toString().padStart(3, '0');
+      warnings.push(
+        `Quantidade × unitário resulta em ${amount.slice(0, -2)},${amount.slice(-2)}. Confira o total do PDF.`,
+      );
+    } else if (difference !== 0n) {
+      warnings.push('Diferença de um centavo. Confira o arredondamento do fornecedor.');
     }
-    const description = descriptionTokens.join(' ').trim();
-    if (!description) continue;
-    const difference = Math.abs(quantity * unitPrice - lineTotal);
-    const confidence = difference <= Math.max(0.02, lineTotal * 0.005) ? 'high' : 'low';
-    extracted.push({
-      supplierCode,
-      description,
-      quantity: String(quantity),
-      unitPrice: String(unitPrice),
-      lineTotal: String(lineTotal),
-      rawText,
-      confidence,
-      requiresReview: true,
-    });
   }
-  return extracted;
+  return {
+    supplierCode: fields.supplierCode || '',
+    description: fields.description,
+    quantity: quantity === '0' ? '' : quantity,
+    unitPrice,
+    lineTotal,
+    rawText,
+    confidence: warnings.length ? 'low' : 'high',
+    requiresReview: true,
+    ...(pageNumber ? { pageNumber } : {}),
+    ...(warnings.length ? { warnings } : {}),
+  };
+}
+
+// Positioning survives PDF extraction. Header anchors identify fields even when
+// a price is followed by unrelated numeric columns.
+function columnsFor(row) {
+  const columns = [];
+  const usedBlocks = new Set();
+  for (let index = 0; index < row.length;) {
+    let match;
+    for (let length = Math.min(4, row.length - index); length > 0; length--) {
+      const text = row
+        .slice(index, index + length)
+        .map((cell) => cell.text)
+        .join(' ');
+      const normalized = normalizeHeader(text);
+      const name =
+        normalized === 'PRODUTO' &&
+        row.slice(index + length).some((word) => normalizeHeader(word.text) === 'DESCRICAO')
+          ? 'supplierCode'
+          : headerNames.find(([, pattern]) => pattern.test(normalized))?.[0];
+      if (name) {
+        match = { name, length, x: row[index].x, end: row[index + length - 1].end };
+        break;
+      }
+    }
+    if (match) {
+      columns.push(match);
+      for (const word of row.slice(index, index + match.length)) usedBlocks.add(word.block);
+      index += match.length;
+    } else index++;
+  }
+  if (columns.some(({ name }) => name === 'subtotal')) {
+    for (const column of columns) {
+      if (column.name === 'lineTotal') column.name = 'ignored';
+      else if (column.name === 'subtotal') {
+        column.name = 'lineTotal';
+        column.isSubtotal = true;
+      }
+    }
+  }
+  const complete = ['description', 'quantity', 'unitPrice', 'lineTotal'].every(
+    (name) => columns.filter((column) => column.name === name).length === 1,
+  );
+  if (!complete) return null;
+  // An independently positioned heading can delimit an extra column even
+  // when its supplier-specific label is unknown.
+  for (const word of row) {
+    if (usedBlocks.has(word.block)) continue;
+    usedBlocks.add(word.block);
+    columns.push({ name: 'ignored', x: word.x });
+  }
+  return columns.sort((first, second) => first.x - second.x);
+}
+
+function wordsInHeader(cells) {
+  return cells.flatMap((cell, block) => {
+    const glyph = (cell.end - cell.x) / cell.text.length;
+    return [...cell.text.matchAll(/\S+/g)].map((word) => ({
+      text: word[0],
+      block,
+      x: cell.x + word.index * glyph,
+      end: cell.x + (word.index + word[0].length) * glyph,
+    }));
+  });
+}
+
+function rowFields(cells, columns) {
+  const groups = new Map();
+  for (const cell of cells) {
+    // A value may be left- or right-aligned against the heading. The start
+    // of the next heading bounds the cell; its preceding gutter is shared.
+    const x = /^(?:R\$\s*)?\d[\d.,]*$/i.test(cell.text) ? (cell.x + cell.end) / 2 : cell.x;
+    const column = columns.find(
+      (_, index) =>
+        index === columns.length - 1 ||
+        x < columns[index + 1].x - Math.min(12, (columns[index + 1].x - columns[index].x) / 4),
+    );
+    if (column.name === 'ignored') continue;
+    const values = groups.get(column.name) ?? [];
+    values.push(cell.text);
+    groups.set(column.name, values);
+  }
+  return Object.fromEntries(
+    [...groups].map(([name, chunks]) => [
+      name,
+      name === 'supplierCode' && chunks.length === 2 && /^[A-Z]{1,3}$/.test(chunks[1])
+        ? chunks[0]
+        : chunks.join(' ').trim(),
+    ]),
+  );
+}
+
+export function extractPositionedBudgetLines(pages) {
+  const output = [];
+  let columns = null;
+  for (const [pageIndex, rows] of pages.entries()) {
+    // A new page must establish its own geometry, including repeated headers.
+    columns = null;
+    let pending = null;
+    for (const cells of rows) {
+      const rawText = cells.map((cell) => cell.text).join(' ');
+      const header = columnsFor(wordsInHeader(cells));
+      if (header) {
+        columns = header;
+        pending = null;
+        continue;
+      }
+      if (!columns) continue;
+      if (endOfItems.test(rawText)) {
+        columns = null;
+        pending = null;
+        continue;
+      }
+      if (pageMetadata.test(rawText)) {
+        pending = null;
+        continue;
+      }
+      const fields = rowFields(cells, columns);
+      const hasAmounts = Boolean(fields.quantity || fields.unitPrice || fields.lineTotal);
+      if (
+        !hasAmounts &&
+        codeValue.test(fields.supplierCode || '') &&
+        /\p{L}/u.test(fields.description || '')
+      ) {
+        pending = { fields, rawText };
+        continue;
+      }
+      if (hasAmounts && pending && !fields.supplierCode) {
+        fields.supplierCode = pending.fields.supplierCode;
+        fields.description = [pending.fields.description, fields.description]
+          .filter(Boolean)
+          .join(' ');
+      }
+      const text =
+        pending && fields.supplierCode === pending.fields.supplierCode
+          ? pending.rawText + '\n' + rawText
+          : rawText;
+      pending = null;
+      if (!hasAmounts || !/\p{L}/u.test(fields.description || '')) continue;
+      if (
+        columns.some((column) => column.name === 'supplierCode') &&
+        !codeValue.test(fields.supplierCode || '')
+      )
+        continue;
+      const item = checkedLine(fields, text, pageIndex + 1);
+      output.push(
+        columns.some((column) => column.isSubtotal) ? { ...item, totalKind: 'subtotal' } : item,
+      );
+    }
+  }
+  return output;
 }

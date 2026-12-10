@@ -16,6 +16,9 @@ test('cada tela tem caminho estável, único e reversível', () => {
     [SCREEN.BUYER_DASHBOARD]: '/painel-compras',
     [SCREEN.BUYER_NEW_REQUEST]: '/nova-solicitacao',
     [SCREEN.BUYER_REQUESTS]: '/solicitacoes',
+    [SCREEN.BUYER_INBOX]: '/solicitacoes-recebidas',
+    [SCREEN.BUYER_LOTS]: '/lotes-de-compra',
+    [SCREEN.BUYER_SUPPLIERS]: '/fornecedores',
     [SCREEN.BUYER_QUOTES]: '/orcamentos',
     [SCREEN.BUYER_REPORTS]: '/relatorios-compras',
     [SCREEN.BUYER_SETTINGS]: '/configuracoes',
@@ -27,6 +30,7 @@ test('cada tela tem caminho estável, único e reversível', () => {
     [SCREEN.RECEIVING_CATALOG]: '/cadastro-fiscal',
     [SCREEN.ADMIN_COMPANIES]: '/empresas-e-acessos',
     [SCREEN.SELLER_REQUESTS]: '/minhas-solicitacoes',
+    [SCREEN.SELLER_NEW_REQUEST]: '/vendas/nova-solicitacao',
   };
 
   assert.deepEqual(
@@ -59,5 +63,5 @@ test('acesso às rotas preserva permissões e destinos padrão dos perfis', () =
   assert.equal(defaultScreenForRole(ROLE.BUYER), SCREEN.BUYER_DASHBOARD);
   assert.equal(defaultScreenForRole(ROLE.ADMINISTRATOR), SCREEN.BUYER_DASHBOARD);
   assert.equal(defaultScreenForRole(ROLE.INSPECTOR), SCREEN.RECEIVING_NEW);
-  assert.equal(defaultScreenForRole(ROLE.SELLER), SCREEN.SELLER_REQUESTS);
+  assert.equal(defaultScreenForRole(ROLE.SELLER), SCREEN.SELLER_NEW_REQUEST);
 });

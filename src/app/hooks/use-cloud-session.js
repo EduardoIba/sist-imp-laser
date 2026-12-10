@@ -67,7 +67,9 @@ export function useCloudSession(url, publishableKey) {
     setError('');
     setBusy(true);
     try {
-      saveSession(await api.signIn(input.get('username'), input.get('password')));
+      saveSession(
+        await api.signIn(input.get('username'), input.get('password'), input.get('sector')),
+      );
     } catch (failure) {
       if (failure.waitSeconds) setRetryAt(Date.now() + failure.waitSeconds * 1000);
       setError(failure.message);

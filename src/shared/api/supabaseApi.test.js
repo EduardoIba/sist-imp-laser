@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSupabaseApi, loginAlias } from './supabaseApi.js';
+import { HOMOLOGATION_URL } from '../auth/homologationAccounts.js';
 
 const url = 'https://database.example.invalid';
 
@@ -50,6 +51,25 @@ test('Erros de credencial têm a mesma mensagem e 429 ativa a espera', async (co
   await assert.rejects(api.signIn('Eduardo', 'valor-para-teste'), { waitSeconds: 42 });
 });
 
+test('Eduardo tem uma identidade por setor, com alias Master preservado', async (context) => {
+  const fetch = context.mock.method(globalThis, 'fetch', async () => Response.json({}));
+  const api = createSupabaseApi(HOMOLOGATION_URL, 'public-key');
+  const sectors = ['vendas', 'compras', 'conferencia', 'master'];
+  for (const sector of sectors) await api.signIn(' Eduardo ', 'senha-ficticia', sector);
+  assert.deepEqual(
+    fetch.mock.calls.map(({ arguments: [, request] }) => JSON.parse(request.body).email),
+    ['eduardo.vendas', 'eduardo.compras', 'eduardo.conferencia', 'eduardo'].map(loginAlias),
+  );
+  await assert.rejects(api.signIn('Eduardo', 'senha-ficticia', 'invalido'));
+  await api.signIn('operador', 'senha-ficticia');
+  const otherProject = createSupabaseApi(url, 'public-key');
+  await otherProject.signIn('Eduardo', 'senha-ficticia', 'vendas');
+  assert.deepEqual(
+    fetch.mock.calls.slice(-2).map(({ arguments: [, request] }) => JSON.parse(request.body).email),
+    ['operador', 'eduardo'].map(loginAlias),
+  );
+});
+
 test('A gravação usa o JWT do usuário, a chave pública e os IDs explícitos', async (context) => {
   const fetch = context.mock.method(
     globalThis,
@@ -75,6 +95,17 @@ test('Uma gravação recusada permanece como erro para a interface', async (cont
   );
   const api = createSupabaseApi(url, 'public-key', 'profile-jwt');
   await assert.rejects(api.rpc('save_buyer_workspace'), /Recarregue antes de salvar/);
+});
+
+test('O erro da consulta fiscal é exibido com a orientação do backend', async (context) => {
+  context.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ error: 'MeuDanfe ainda não configurado.' }, { status: 503 }),
+  );
+  const api = createSupabaseApi(url, 'public-key', 'profile-jwt');
+  await assert.rejects(api.invokeFunction('meudanfe-lookup'), {
+    message: 'MeuDanfe ainda não configurado.',
+    status: 503,
+  });
 });
 
 test('A consulta de perfil usa o endpoint autenticado do Supabase', async (context) => {

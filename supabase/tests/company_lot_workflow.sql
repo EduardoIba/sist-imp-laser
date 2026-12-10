@@ -69,9 +69,13 @@ begin
 
  perform set_config('request.jwt.claim.sub',seller_user::text,true);
  request_a:=public.create_or_update_seller_request(company_a,jsonb_build_object(
-  'supplierId',supplier_key,'customerName','Seller customer A','description','First request','quantity',2));
+  'customerName','Seller customer A','description','First request','quantity',2));
  request_b:=public.create_or_update_seller_request(company_a,jsonb_build_object(
-  'supplierId',supplier_key,'customerName','Seller customer B','description','Second request','quantity',3));
+  'customerName','Seller customer B','description','Second request','quantity',3));
+ perform set_config('request.jwt.claim.sub',buyer_user::text,true);
+ perform public.classify_seller_request(request_a,supplier_key);
+ perform public.classify_seller_request(request_b,supplier_key);
+ perform set_config('request.jwt.claim.sub',seller_user::text,true);
  if (select batch_id from public.purchase_requests where id=request_a) is distinct from
     (select batch_id from public.purchase_requests where id=request_b) then
   raise exception 'Seller requests did not reuse one open lot';
@@ -108,7 +112,10 @@ begin
  end if;
  perform set_config('request.jwt.claim.sub',seller_user::text,true);
  request_next:=public.create_or_update_seller_request(company_a,jsonb_build_object(
-  'supplierId',supplier_key,'customerName','Next customer','description','Next lot request','quantity',1));
+  'customerName','Next customer','description','Next lot request','quantity',1));
+ perform set_config('request.jwt.claim.sub',buyer_user::text,true);
+ perform public.classify_seller_request(request_next,supplier_key);
+ perform set_config('request.jwt.claim.sub',seller_user::text,true);
  select batch_id into batch_next from public.purchase_requests where id=request_next;
  if batch_next=batch_a or (select status from public.purchase_batches where id=batch_next)<>'open' then
   raise exception 'Next request did not enter a new open lot';

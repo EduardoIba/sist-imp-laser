@@ -1,13 +1,14 @@
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
-import { extractBudgetLines } from './budgetPdfParser.js';
-
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+import { extractPositionedBudgetLines } from './budgetPdfParser.js';
 
 export async function extractBudgetPdf(file) {
+  if (typeof window !== 'undefined') {
+    const { default: workerUrl } = await import('pdfjs-dist/legacy/build/pdf.worker.mjs?url');
+    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  }
   const document = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
     .promise;
-  const lines = [];
+  const pages = [];
   try {
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
       const page = await document.getPage(pageNumber);
@@ -22,22 +23,13 @@ export async function extractBudgetPdf(file) {
           row = { y, items: [] };
           rows.push(row);
         }
-        row.items.push({ x, text: item.str });
+        row.items.push({ x, end: x + item.width, text: item.str.trim() });
       }
-      lines.push(
-        ...rows
-          .sort((a, b) => b.y - a.y)
-          .map((row) =>
-            row.items
-              .sort((a, b) => a.x - b.x)
-              .map((item) => item.text)
-              .join(' '),
-          ),
-      );
+      pages.push(rows.sort((a, b) => b.y - a.y).map((row) => row.items.sort((a, b) => a.x - b.x)));
       page.cleanup();
     }
   } finally {
     await document.destroy();
   }
-  return extractBudgetLines(lines);
+  return extractPositionedBudgetLines(pages);
 }
