@@ -4,6 +4,7 @@ import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import React, { useState } from 'react';
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, UserRound } from 'lucide-react';
 import './auth.css';
+import { Link } from 'react-router';
 import { useLoginScreen } from './hooks/use-login-screen.js';
 import {
   HOMOLOGATION_ACCOUNTS,
@@ -18,6 +19,7 @@ export default function LoginScreen({
   checkingProfile,
   onSignOut,
   showHomologationAccounts,
+  showRecovery,
 }) {
   const [username, setUsername] = useState('');
   const { visible, togglePasswordVisibility, seconds, locked, submitText } = useLoginScreen({
@@ -128,6 +130,7 @@ export default function LoginScreen({
                   {submitText}
                   {!busy && !locked && <ArrowRight size={18} aria-hidden="true" />}
                 </Button>
+                {showRecovery && <Link to="/senha">Esqueci minha senha</Link>}
               </form>
             )}
             {busy && (

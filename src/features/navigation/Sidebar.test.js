@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { ROLE, ROLE_LABELS } from '../../shared/auth/roles.js';
-import { navigationItemsForRole, SCREEN } from './screens.js';
+import { defaultScreenForRole, navigationItemsForRole, screenForPath, SCREEN } from './screens.js';
 
 const vite = await createServer({
   appType: 'custom',
@@ -14,7 +14,7 @@ const [{ default: Sidebar }, { SidebarNavigationContext }] = await Promise.all([
   vite.ssrLoadModule('/src/features/navigation/Sidebar.jsx'),
   vite.ssrLoadModule('/src/features/navigation/sidebar-navigation-context.jsx'),
 ]);
-const render = (role) =>
+const render = (role, screen = defaultScreenForRole(role)) =>
   renderToStaticMarkup(
     React.createElement(
       SidebarNavigationContext.Provider,
@@ -23,7 +23,7 @@ const render = (role) =>
           role,
           roleLabel: ROLE_LABELS[role],
           accessLabel: 'Acesso operacional',
-          screen: SCREEN.BUYER_DASHBOARD,
+          screen,
           items: navigationItemsForRole(role),
           onNavigate: () => {},
           canSignOut: async () => true,
@@ -75,11 +75,37 @@ test('cada perfil recebe somente destinos autorizados; administrador recebe todo
 test('Sidebar deriva role, tela ativa e opções do contexto sem props', () => {
   const markup = render(ROLE.ADMINISTRATOR);
   assert.match(markup, /Visão geral/);
-  assert.match(markup, /Painel de conferência/);
-  assert.match(markup, /Empresas e acessos/);
+  assert.doesNotMatch(markup, /Painel de conferência|Empresas e acessos/);
   assert.match(markup, /Administrador/);
   assert.equal((markup.match(/aria-current="page"/g) || []).length, 1);
   assert.match(markup, /aria-current="page"[^>]*>Visão geral<\/button>/);
+});
+
+test('A rota direta abre somente seu setor e relaciona o painel ao botão', () => {
+  for (const [url, group, label] of [
+    ['/empresas-e-acessos', 'Administração', 'Empresas e acessos'],
+    ['/lotes-de-compra', 'Compras', 'Lotes de compra'],
+    ['/historico', 'Conferência', 'Histórico'],
+  ]) {
+    const markup = render(ROLE.ADMINISTRATOR, screenForPath(url));
+    assert.equal((markup.match(/aria-expanded="true"/g) || []).length, 1);
+    assert.equal((markup.match(/aria-expanded="false"/g) || []).length, 2);
+    const trigger = markup.match(/<button[^>]*aria-expanded="true"[^>]*>/)?.[0];
+    const id = trigger?.match(/aria-controls="([^"]+)"/)?.[1];
+    assert.ok(id);
+    assert.ok(markup.includes(`id="${id}" role="region" aria-labelledby="${id}-trigger"`));
+    assert.ok(markup.includes(`data-current-sector="true">${group}`));
+    assert.match(markup, new RegExp(`aria-current="page"[^>]*>${label}</button>`));
+    assert.doesNotMatch(markup, /Vendas|overflow-x-auto/);
+  }
+});
+
+test('Perfis operacionais mantêm suas opções sem controles Master', () => {
+  for (const role of [ROLE.SELLER, ROLE.BUYER, ROLE.INSPECTOR]) {
+    const markup = render(role);
+    for (const item of navigationItemsForRole(role)) assert.ok(markup.includes(item.label));
+    assert.doesNotMatch(markup, /aria-expanded|Empresas e acessos|Configurações|Cadastro fiscal/);
+  }
 });
 
 test('Sidebar mobile mantém rolagem horizontal e exibe saída da conta', () => {

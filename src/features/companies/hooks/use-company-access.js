@@ -7,7 +7,13 @@ import { useSellerAccountForm } from './use-seller-account-form.js';
 export function useCompanyAccess({ api, role, company, companies, onChanged }) {
   const operations = useCompanyAccessOperations();
   const directory = useCompanyAccessDirectory({ api, role, setError: operations.setError });
-  const details = useCompanyDetailsForm({ api, company, companies, onChanged, run: operations.run });
+  const details = useCompanyDetailsForm({
+    api,
+    company,
+    companies,
+    onChanged,
+    run: operations.run,
+  });
   const memberships = useCompanyMembershipsForm({
     api,
     profiles: directory.profiles,
@@ -26,6 +32,8 @@ export function useCompanyAccess({ api, role, company, companies, onChanged }) {
     profilesLoading: directory.profilesLoading,
     sellerAccounts: directory.sellerAccounts,
     salespeople: directory.salespeople,
+    reloadDirectory: () =>
+      Promise.all([directory.reloadProfiles(), directory.reloadSellerAccounts()]),
     ...memberships,
     ...sellerAccount,
     error: operations.error,

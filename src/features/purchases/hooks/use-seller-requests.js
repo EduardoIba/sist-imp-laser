@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { editableSellerItem, parseSellerItems } from '../domain/sellerSubmissions.js';
+import {
+  assignSuggestedSupplier,
+  editableSellerItem,
+  parseLegacySellerDraft,
+  parseSellerItems,
+} from '../domain/sellerSubmissions.js';
 
 const draft = (item = {}) => ({
   key: item.id || globalThis.crypto?.randomUUID?.() || String(Math.random()),
@@ -11,6 +16,20 @@ const draft = (item = {}) => ({
   supplierName: item.suggested_supplier_name,
 });
 
+async function loadRequests(api, companyId) {
+  const rows = [];
+  const limit = 200;
+  for (let offset = 0; ; offset += limit) {
+    const page = await api.rpc(
+      'seller_request_details',
+      { target_company: companyId },
+      { limit, offset },
+    );
+    rows.push(...page);
+    if (page.length < limit) return rows;
+  }
+}
+
 export function useSellerRequests(api, companyId, userId) {
   const [sellerName, setSellerName] = useState('');
   const [suppliers, setSuppliers] = useState([]);
@@ -21,6 +40,9 @@ export function useSellerRequests(api, companyId, userId) {
   const [editing, setEditing] = useState(null);
   const [paste, setPaste] = useState('');
   const [pasteError, setPasteError] = useState('');
+  const [legacyPaste, setLegacyPaste] = useState('');
+  const [legacyError, setLegacyError] = useState('');
+  const [selected, setSelected] = useState(() => new Set());
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [loading, setLoading] = useState(true);
@@ -28,7 +50,7 @@ export function useSellerRequests(api, companyId, userId) {
   const [busy, setBusy] = useState(false);
 
   async function refresh() {
-    setRequests(await api.rpc('seller_request_details', { target_company: companyId }));
+    setRequests(await loadRequests(api, companyId));
   }
 
   useEffect(() => {
@@ -36,7 +58,7 @@ export function useSellerRequests(api, companyId, userId) {
     setLoading(true);
     Promise.all([
       api.rpc('list_seller_suppliers', { target_company: companyId }),
-      api.rpc('seller_request_details', { target_company: companyId }),
+      loadRequests(api, companyId),
       userId
         ? api.select('user_profiles', { id: 'eq.' + userId, select: 'full_name', limit: 1 })
         : [],
@@ -66,6 +88,29 @@ export function useSellerRequests(api, companyId, userId) {
     setEditing(null);
     setPaste('');
     setPasteError('');
+    setLegacyPaste('');
+    setLegacyError('');
+    setSelected(new Set());
+  }
+
+  function appendItem() {
+    const item = draft();
+    setItems((current) => [...current, item]);
+    return item.key;
+  }
+
+  function appendParsed(parsed) {
+    setItems((current) => [
+      ...current.filter(
+        (row) =>
+          row.id ||
+          row.description ||
+          row.unitPrice ||
+          row.suggestedSupplierId ||
+          String(row.quantity) !== '1',
+      ),
+      ...parsed.map(draft),
+    ]);
   }
 
   function addItems() {
@@ -74,19 +119,40 @@ export function useSellerRequests(api, companyId, userId) {
       setPasteError('Cole pelo menos uma linha de produto.');
       return;
     }
-    if (parsed.items.length)
-      setItems((current) => [
-        ...current.filter(
-          (row) => row.id || row.description || row.unitPrice || row.suggestedSupplierId,
-        ),
-        ...parsed.items.map(draft),
-      ]);
+    if (parsed.items.length) appendParsed(parsed.items);
     setPaste(parsed.rejected.join('\n'));
     setPasteError(
       parsed.rejected.length
         ? `${parsed.rejected.length} linha(s) para corrigir. Exemplo: 5 toner 435 R$25,30.`
         : '',
     );
+  }
+
+  function importLegacy() {
+    try {
+      const parsed = parseLegacySellerDraft(legacyPaste, suppliers, sellerName, customerName);
+      setCustomerName(parsed.customer);
+      appendParsed(parsed.items);
+      setLegacyPaste('');
+      setLegacyError('');
+      setFeedback('Produtos importados. Confira os dados antes de cadastrar.');
+    } catch (failure) {
+      setLegacyError(failure.message);
+    }
+  }
+
+  function toggleSelection(key) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function applySupplier(id, all) {
+    if (!suppliers.some((supplier) => supplier.id === id)) return;
+    setItems((current) => assignSuggestedSupplier(current, id, all ? null : selected));
   }
 
   function removeItem(item) {
@@ -103,6 +169,9 @@ export function useSellerRequests(api, companyId, userId) {
     setRemoved([]);
     setPaste('');
     setPasteError('');
+    setLegacyPaste('');
+    setLegacyError('');
+    setSelected(new Set());
     setFeedback('');
     setError('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -129,6 +198,10 @@ export function useSellerRequests(api, companyId, userId) {
     event.preventDefault();
     if (paste.trim()) {
       setPasteError('Revise ou limpe as linhas da entrada rápida antes de salvar.');
+      return;
+    }
+    if (legacyPaste.trim()) {
+      setLegacyError('Importe ou limpe a mensagem legada antes de salvar.');
       return;
     }
     if (!items.length || items.length > 100) {
@@ -186,7 +259,10 @@ export function useSellerRequests(api, companyId, userId) {
     customerName,
     setCustomerName,
     items,
-    appendItem: () => setItems((current) => [...current, draft()]),
+    appendItem,
+    selected,
+    toggleSelection,
+    applySupplier,
     updateItem: (key, changes) =>
       setItems((current) => current.map((row) => (row.key === key ? { ...row, ...changes } : row))),
     removeItem,
@@ -194,6 +270,10 @@ export function useSellerRequests(api, companyId, userId) {
     paste,
     setPaste,
     pasteError,
+    legacyPaste,
+    setLegacyPaste,
+    legacyError,
+    importLegacy,
     editing,
     legacy,
     resetForm,

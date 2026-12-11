@@ -9,7 +9,17 @@ import { normalizeProductText, productRecognitionLabel } from '@/shared/domain/p
 const field = 'grid min-w-0 gap-1.5 text-sm font-medium text-[#435b7c]';
 const control = 'h-11 w-full min-w-0 rounded-lg border-[#d6deeb] bg-white';
 
-export default function SellerItemFields({ item, index, suppliers, onChange, onRemove, legacy }) {
+export default function SellerItemFields({
+  item,
+  index,
+  suppliers,
+  onChange,
+  onRemove,
+  legacy,
+  selected,
+  onSelect,
+  descriptionRef,
+}) {
   const [query, setQuery] = useState('');
   const label = (supplier) => supplier.trade_name || supplier.legal_name;
   const filtered = suppliers.filter((supplier) =>
@@ -17,15 +27,24 @@ export default function SellerItemFields({ item, index, suppliers, onChange, onR
       (name) => name && normalizeProductText(name).includes(normalizeProductText(query)),
     ),
   );
-  const selected = suppliers.find((supplier) => supplier.id === item.suggestedSupplierId);
-  const options = selected && !filtered.includes(selected) ? [selected, ...filtered] : filtered;
+  const currentSupplier = suppliers.find((supplier) => supplier.id === item.suggestedSupplierId);
+  const options =
+    currentSupplier && !filtered.includes(currentSupplier)
+      ? [currentSupplier, ...filtered]
+      : filtered;
   const price = Number(String(item.unitPrice).replace(',', '.'));
   const recognition = productRecognitionLabel(item.description);
   return (
-    <fieldset className="min-w-0 space-y-3 rounded-lg border border-[#dce5f2] p-4">
+    <fieldset className="min-w-0 space-y-3 rounded-lg border border-[#dce5f2] p-3">
       <legend className="px-2 font-semibold">Produto {index + 1}</legend>
+      {onSelect && (
+        <label className="inline-flex items-center gap-2 text-sm text-[#435b7c]">
+          <input type="checkbox" checked={selected} onChange={onSelect} />
+          Selecionar produto {index + 1}
+        </label>
+      )}
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(8rem,0.28fr)_minmax(8rem,0.35fr)]">
-        <label className={field}>
+        <label className={field} ref={descriptionRef}>
           Produto / descrição
           <Input
             className={control}
@@ -87,7 +106,7 @@ export default function SellerItemFields({ item, index, suppliers, onChange, onR
               }
             >
               <option value="unassigned">Sem fornecedor definido</option>
-              {item.suggestedSupplierId && !selected && (
+              {item.suggestedSupplierId && !currentSupplier && (
                 <option value={item.suggestedSupplierId}>
                   {item.supplierName || 'Fornecedor indisponível'}
                 </option>

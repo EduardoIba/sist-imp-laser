@@ -37,6 +37,7 @@ begin
  end;
  insert into auth.users(id,email) values(actor,'importlaser-test-'||actor||'@example.invalid');
  insert into public.user_profiles(id,full_name,role) values(actor,'Teste transacional','administrador');
+ insert into public.suppliers(legal_name) values('Fornecedor teste');
  perform set_config('request.jwt.claim.sub',actor::text,true);
  snapshot := public.load_buyer_workspace();
  snapshot := public.save_buyer_workspace((snapshot->>'revision')::bigint,jsonb_build_object(

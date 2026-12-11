@@ -1122,6 +1122,40 @@
   background: #293e5d;
   color: #fff;
 }
+.il-sidebar.il-sidebar--master {
+  width: 15rem;
+}
+.il-sidebar .il-sidebar-accordion {
+  display: grid;
+  gap: 6px;
+  padding: 3px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.il-sidebar--master nav .il-sidebar-sector {
+  justify-content: space-between;
+  min-height: 40px;
+  font-weight: 600;
+}
+.il-sidebar--master .il-sidebar-sector[data-current-sector='true'] {
+  background: #293e5d;
+}
+.il-sidebar-sector[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.il-sidebar-sector-items {
+  display: grid;
+  gap: 2px;
+  padding: 2px 0 4px 9px;
+}
+.il-sidebar--master nav button {
+  height: auto;
+  white-space: normal;
+}
+.il-sidebar--master nav button:focus-visible {
+  outline: 2px solid #7db2ff;
+  outline-offset: -2px;
+}
 .il-sidebar .il-sidebar-label {
   margin: 34px 12px 16px;
   color: #b4c5de;
@@ -1209,6 +1243,14 @@
     flex: none;
     white-space: nowrap;
     padding: 10px;
+  }
+  .il-sidebar.il-sidebar--master {
+    width: 100%;
+    height: auto;
+  }
+  .il-sidebar--master nav button {
+    width: 100%;
+    white-space: normal;
   }
   .il-sidebar .il-sidebar-label {
     display: none;

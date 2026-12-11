@@ -41,6 +41,59 @@ export function groupSellerRequests(requests) {
   return [...groups.values()];
 }
 
+export function recentSellerRequests(requests) {
+  return groupSellerRequests(requests)
+    .map((group) => ({
+      ...group,
+      createdAt: group.rows.reduce(
+        (oldest, row) => Math.min(oldest, Date.parse(row.created_at) || 0),
+        Infinity,
+      ),
+    }))
+    .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+}
+
+export function assignSuggestedSupplier(items, supplierId, selected = null) {
+  return items.map((item) =>
+    selected === null || selected.has(item.key)
+      ? { ...item, suggestedSupplierId: supplierId }
+      : item,
+  );
+}
+
+export function parseLegacySellerDraft(message, suppliers, sellerName, customerName) {
+  const byName = new Map(
+    suppliers.flatMap((supplier) =>
+      [supplier.legal_name, supplier.trade_name].filter(Boolean).map((name) => [name, supplier.id]),
+    ),
+  );
+  const result = parseMessage(message, {
+    sellers: sellerName ? [sellerName] : [],
+    suppliers: [...byName.keys()],
+  });
+  if (!result.items.length || result.review.length) {
+    throw new Error(
+      'Revise as linhas não reconhecidas na mensagem. Nenhum produto foi adicionado.',
+    );
+  }
+  const customers = new Set(result.items.map((item) => item.client.trim()).filter(Boolean));
+  if (
+    customers.size > 1 ||
+    (customerName.trim() && customers.size && !customers.has(customerName.trim()))
+  ) {
+    throw new Error('Importe somente os produtos do cliente desta solicitação.');
+  }
+  return {
+    customer: customerName.trim() || [...customers][0] || '',
+    items: result.items.map((item) => ({
+      description: item.sku,
+      quantity: item.quantity,
+      unitPrice: item.price,
+      suggestedSupplierId: byName.get(item.supplier) || '',
+    })),
+  };
+}
+
 export const formatSellerMoney = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
@@ -51,3 +104,4 @@ export function editableSellerItem(row) {
     row.status === 'open' && (row.submission_id ? !row.batch_id : row.batch_status !== 'confirmed')
   );
 }
+import { parseMessage } from './whatsapp.js';

@@ -24,6 +24,7 @@ export const SCREEN = Object.freeze({
 export const ROUTE_PATH = Object.freeze({
   HOME: '/',
   LOGIN: '/login',
+  PASSWORD: '/senha',
   [SCREEN.BUYER_DASHBOARD]: '/painel-compras',
   [SCREEN.BUYER_NEW_REQUEST]: '/nova-solicitacao',
   [SCREEN.BUYER_REQUESTS]: '/solicitacoes',

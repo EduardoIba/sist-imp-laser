@@ -4,6 +4,7 @@ import { Occurrences } from '../features/receiving/components/ReceivingShared.js
 import ReceivingScreen from '../features/receiving/screens/index.jsx';
 import { ReceivingProvider } from '../features/receiving/workspace/ReceivingProvider.jsx';
 import LoginScreen from '../features/auth/LoginScreen.jsx';
+import AccountPasswordScreen from '../features/auth/AccountPasswordScreen.jsx';
 import CompanyAccess from '../features/companies/CompanyAccess.jsx';
 import SellerRequests from '../features/purchases/components/SellerRequests.jsx';
 import { PurchasesProvider } from '../features/purchases/workspace/PurchasesProvider.jsx';
@@ -33,6 +34,7 @@ export default function CloudApp({ url, publishableKey }) {
   const companyContext = useCompanyContext(api, session, setError);
   const { role } = companyContext;
 
+  if (location.pathname === '/senha') return <AccountPasswordScreen api={api} />;
   if (!session && location.pathname !== ROUTE_PATH.LOGIN)
     return <Navigate to={ROUTE_PATH.LOGIN} replace state={{ from: location.pathname }} />;
   if (!session)
@@ -43,6 +45,7 @@ export default function CloudApp({ url, publishableKey }) {
         busy={busy}
         retryAt={retryAt}
         error={error}
+        showRecovery
         showHomologationAccounts={isHomologationProject(url)}
       />
     );
@@ -133,6 +136,8 @@ function AuthenticatedCloudApp({ api, session, error, setError, companyContext }
         key={`${session.user?.id}:${activeCompany.company_id}`}
         api={api}
         company={activeCompany}
+        companies={companies}
+        onCompanyChange={selectCompany}
         userId={session.user?.id}
       />
     );

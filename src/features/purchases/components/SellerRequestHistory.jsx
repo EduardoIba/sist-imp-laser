@@ -6,11 +6,12 @@ import React, { useState } from 'react';
 import {
   editableSellerItem,
   formatSellerMoney,
-  groupSellerRequests,
+  recentSellerRequests,
 } from '../domain/sellerSubmissions.js';
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const quantityFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 4 });
+const pageSize = 8;
 
 function requestStatus(row) {
   if (row.status === 'cancelled') return 'Cancelada';
@@ -89,8 +90,9 @@ export default function SellerRequestHistory({
 }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
   const query = normalizeProductText(search);
-  const groups = groupSellerRequests(requests).filter((group) =>
+  const groups = recentSellerRequests(requests).filter((group) =>
     group.rows.some(
       (row) =>
         (!status || requestStatus(row) === status) &&
@@ -101,6 +103,8 @@ export default function SellerRequestHistory({
         ).includes(query),
     ),
   );
+  const pages = Math.max(1, Math.ceil(groups.length / pageSize));
+  const current = Math.min(page, pages);
   return (
     <section
       className="min-w-0 rounded-[14px] border border-[#e1e8f2] bg-white p-6 max-[640px]:p-4"
@@ -119,7 +123,10 @@ export default function SellerRequestHistory({
             Pesquisar
             <Input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
               placeholder="Cliente, produto ou fornecedor"
             />
           </label>
@@ -128,7 +135,10 @@ export default function SellerRequestHistory({
             <select
               className="h-9 min-w-0 rounded-md border px-3"
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setPage(1);
+              }}
             >
               <option value="">Todas</option>
               {[
@@ -157,7 +167,7 @@ export default function SellerRequestHistory({
         <p>Nenhuma solicitação encontrada com estes filtros.</p>
       ) : (
         <div className="grid gap-3">
-          {groups.map((group) => (
+          {groups.slice((current - 1) * pageSize, current * pageSize).map((group) => (
             <details key={group.id} className="min-w-0 rounded-lg border border-[#e1e8f2] p-4">
               <summary className="cursor-pointer font-semibold [overflow-wrap:anywhere]">
                 {group.customer} · {group.rows.length}{' '}
@@ -182,6 +192,32 @@ export default function SellerRequestHistory({
               )}
             </details>
           ))}
+          {pages > 1 && (
+            <nav
+              aria-label="Paginação de solicitações"
+              className="flex flex-wrap items-center gap-2"
+            >
+              <Button
+                type="button"
+                variant="outline"
+                disabled={current === 1}
+                onClick={() => setPage(current - 1)}
+              >
+                Anterior
+              </Button>
+              <span aria-live="polite">
+                Página {current} de {pages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={current === pages}
+                onClick={() => setPage(current + 1)}
+              >
+                Próxima
+              </Button>
+            </nav>
+          )}
         </div>
       )}
     </section>

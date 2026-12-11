@@ -16,13 +16,20 @@ begin
   exception when raise_exception then
    if sqlerrm<>'Alias de homologacao reservado' then raise; end if;
   end;
-  insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data)
-   values(account.account_id,alias_email,now(),'{}');
-  if exists(select 1 from public.user_profiles where id=account.account_id) then
-   raise exception 'Perfil criado sem metadado confiavel';
+  if not exists(select 1 from auth.users where id=account.account_id) then
+   insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data)
+    values(account.account_id,alias_email,now(),'{}');
+   if exists(select 1 from public.user_profiles where id=account.account_id) then
+    raise exception 'Perfil criado sem metadado confiavel';
+   end if;
+   update auth.users set raw_app_meta_data='{"import_laser_account":"eduardo-homologation-v1"}'
+    where id=account.account_id;
   end if;
-  update auth.users set raw_app_meta_data='{"import_laser_account":"eduardo-homologation-v1"}'
-   where id=account.account_id;
+  if not exists(select 1 from auth.users where id=account.account_id and email=alias_email
+   and email_confirmed_at is not null
+   and raw_app_meta_data->>'import_laser_account'='eduardo-homologation-v1') then
+   raise exception 'Identidade de homologacao diverge do cadastro esperado';
+  end if;
   if not exists(select 1 from public.user_profiles where id=account.account_id
    and role=account.profile_role and username=account.username and full_name='Eduardo') then
    raise exception 'Identidade nao recebeu o perfil esperado';

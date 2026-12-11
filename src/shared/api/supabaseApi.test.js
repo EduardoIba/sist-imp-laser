@@ -120,3 +120,30 @@ test('A consulta de perfil usa o endpoint autenticado do Supabase', async (conte
   assert.equal(endpoint.href, url + '/auth/v1/user');
   assert.equal(options.headers.Authorization, 'Bearer profile-jwt');
 });
+
+test('Conta convidada entra por nome de usuário sem consultar e-mail no navegador', async (context) => {
+  const fetch = context.mock.method(globalThis, 'fetch', async (endpoint) =>
+    endpoint.pathname === '/functions/v1/account-access'
+      ? Response.json({ access_token: 'sessao-de-teste' })
+      : Response.json({ error: 'invalid_credentials' }, { status: 400 }),
+  );
+  const api = createSupabaseApi(url, 'public-key');
+  assert.equal((await api.signIn(' Vendas1 ', 'senha-de-teste')).access_token, 'sessao-de-teste');
+  const [endpoint, request] = fetch.mock.calls[1].arguments;
+  assert.equal(endpoint.pathname, '/functions/v1/account-access');
+  assert.deepEqual(JSON.parse(request.body), {
+    action: 'login',
+    username: 'vendas1',
+    password: 'senha-de-teste',
+  });
+});
+
+test('A troca de senha utiliza a sessão temporária do link', async (context) => {
+  const fetch = context.mock.method(globalThis, 'fetch', async () => Response.json({}));
+  const api = createSupabaseApi(url, 'public-key', 'outra-sessao');
+  await api.setPassword('senha-de-teste', 'sessao-do-link');
+  const [endpoint, request] = fetch.mock.calls[0].arguments;
+  assert.equal(endpoint.pathname, '/auth/v1/user');
+  assert.equal(request.method, 'PUT');
+  assert.equal(request.headers.Authorization, 'Bearer sessao-do-link');
+});

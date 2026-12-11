@@ -38,3 +38,19 @@ test('uma solicitação cancelada sem fornecedor mantém o estado e perde as aç
   assert.match(html, /2,5/);
   assert.doesNotMatch(html.slice(html.indexOf('<details')), /Aguardando classificação|<button/);
 });
+
+test('pagina por solicitação e prioriza os registros mais recentes', () => {
+  const requests = Array.from({ length: 9 }, (_, index) => ({
+    id: String(index),
+    customer_name: 'Cliente ' + index,
+    description: 'Produto',
+    quantity: 1,
+    status: 'open',
+    created_at: new Date(Date.UTC(2026, 11, index + 1)).toISOString(),
+  }));
+  const html = render({ loaded: true, requests });
+  assert.match(html, /Página 1 de 2/);
+  assert.match(html, /Cliente 8/);
+  assert.doesNotMatch(html, /Cliente 0/);
+  assert.equal((html.match(/<details/g) || []).length, 8);
+});

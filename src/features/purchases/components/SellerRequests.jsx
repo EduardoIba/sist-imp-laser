@@ -1,20 +1,44 @@
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
 import { Textarea } from '@/components/ui/textarea.jsx';
 import WorkspacePageHeader from '@/components/WorkspacePageHeader.jsx';
+import CompanyPicker from '@/features/companies/components/CompanyPicker.jsx';
 import Sidebar from '@/features/navigation/Sidebar.jsx';
 import { SCREEN } from '@/features/navigation/screens.js';
 import { useSidebarNavigation } from '@/features/navigation/use-sidebar-navigation.js';
 import { Plus } from 'lucide-react';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSellerRequests } from '../hooks/use-seller-requests.js';
 import SellerItemFields from './SellerItemFields.jsx';
 import SellerRequestHistory from './SellerRequestHistory.jsx';
+import { formatSellerMoney } from '../domain/sellerSubmissions.js';
 
-export default function SellerRequests({ api, company, userId }) {
+export default function SellerRequests({ api, company, companies = [], onCompanyChange, userId }) {
   const model = useSellerRequests(api, company.company_id, userId);
   const { screen, navigateTo } = useSidebarNavigation();
   const history = screen === SCREEN.SELLER_REQUESTS;
+  const [bulkSupplier, setBulkSupplier] = useState('');
+  const [focusKey, setFocusKey] = useState(null);
+  const descriptionRef = useRef(null);
+  const bulkId = model.suppliers.some((supplier) => supplier.id === bulkSupplier)
+    ? bulkSupplier
+    : '';
+  const selectedCount = model.items.filter((item) => model.selected.has(item.key)).length;
+  const total = model.items.reduce((sum, item) => {
+    const amount = Number(item.quantity) * Number(String(item.unitPrice).replace(',', '.'));
+    return sum + (Number.isFinite(amount) ? amount : 0);
+  }, 0);
+  useEffect(() => {
+    const field = descriptionRef.current?.querySelector('input');
+    if (!focusKey || !field) return;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({
+      block: 'nearest',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+    setFocusKey(null);
+  }, [focusKey]);
   return (
     <div className="grid min-h-screen grid-cols-[max-content_minmax(0,1fr)] bg-[#f2f5fa] text-sm text-[#172640] max-[700px]:block">
       <Sidebar />
@@ -30,6 +54,9 @@ export default function SellerRequests({ api, company, userId }) {
             <span className="text-xs text-[#586e8d]">Import Laser</span>
           </div>
         </WorkspacePageHeader>
+        {companies.length > 1 && (
+          <CompanyPicker company={company} companies={companies} onSelect={onCompanyChange} />
+        )}
         {model.feedback && (
           <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900">
             {model.feedback}
@@ -61,29 +88,96 @@ export default function SellerRequests({ api, company, userId }) {
                   />
                 </label>
                 {!model.legacy && (
-                  <div className="grid gap-2 rounded-lg bg-[#f4f7fb] p-4">
-                    <label htmlFor="seller-quick-entry" className="font-semibold">
-                      Entrada rápida
+                  <details className="rounded-lg bg-[#f4f7fb] p-3">
+                    <summary className="cursor-pointer font-semibold">Entrada rápida</summary>
+                    <div className="mt-2 grid gap-2">
+                      <label htmlFor="seller-quick-entry" className="font-semibold">
+                        Linhas de produtos
+                      </label>
+                      <Textarea
+                        id="seller-quick-entry"
+                        rows={3}
+                        value={model.paste}
+                        onChange={(event) => model.setPaste(event.target.value)}
+                        placeholder="5 toner 435 R$25,30"
+                      />
+                      {model.pasteError && (
+                        <p role="alert" className="text-red-800">
+                          {model.pasteError}
+                        </p>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="justify-self-start"
+                        onClick={model.addItems}
+                      >
+                        Interpretar linhas
+                      </Button>
+                    </div>
+                  </details>
+                )}
+                {!model.legacy && (
+                  <details className="rounded-lg border border-[#dce5f2] p-3">
+                    <summary className="cursor-pointer font-semibold">Importação legada</summary>
+                    <div className="mt-2 grid gap-2">
+                      <label htmlFor="seller-legacy-entry">
+                        Mensagem do WhatsApp de um cliente
+                      </label>
+                      <Textarea
+                        id="seller-legacy-entry"
+                        rows={4}
+                        value={model.legacyPaste}
+                        onChange={(event) => model.setLegacyPaste(event.target.value)}
+                      />
+                      {model.legacyError && (
+                        <p role="alert" className="text-red-800">
+                          {model.legacyError}
+                        </p>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="justify-self-start"
+                        disabled={!model.legacyPaste.trim()}
+                        onClick={model.importLegacy}
+                      >
+                        Importar para a solicitação
+                      </Button>
+                    </div>
+                  </details>
+                )}
+                {!model.legacy && model.items.length > 1 && (
+                  <div className="flex flex-wrap items-end gap-2 rounded-lg bg-[#f4f7fb] p-3">
+                    <label className="grid min-w-0 flex-1 basis-48 gap-1">
+                      Fornecedor sugerido em massa
+                      <SelectField
+                        value={bulkId}
+                        onChange={(event) => setBulkSupplier(event.target.value)}
+                      >
+                        <option value="">Selecione um fornecedor ativo</option>
+                        {model.suppliers.map((supplier) => (
+                          <option key={supplier.id} value={supplier.id}>
+                            {supplier.trade_name || supplier.legal_name}
+                          </option>
+                        ))}
+                      </SelectField>
                     </label>
-                    <Textarea
-                      id="seller-quick-entry"
-                      rows={3}
-                      value={model.paste}
-                      onChange={(event) => model.setPaste(event.target.value)}
-                      placeholder="5 toner 435 R$25,30"
-                    />
-                    {model.pasteError && (
-                      <p role="alert" className="text-red-800">
-                        {model.pasteError}
-                      </p>
-                    )}
                     <Button
                       type="button"
                       variant="outline"
-                      className="justify-self-start"
-                      onClick={model.addItems}
+                      disabled={!bulkId || !selectedCount}
+                      onClick={() => model.applySupplier(bulkId, false)}
                     >
-                      Interpretar linhas
+                      Aplicar aos selecionados ({selectedCount})
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!bulkId}
+                      onClick={() => model.applySupplier(bulkId, true)}
+                    >
+                      Aplicar a todos
                     </Button>
                   </div>
                 )}
@@ -94,15 +188,34 @@ export default function SellerRequests({ api, company, userId }) {
                     index={index}
                     suppliers={model.suppliers}
                     legacy={model.legacy}
+                    selected={model.selected.has(item.key)}
+                    onSelect={
+                      !model.legacy && model.items.length > 1
+                        ? () => model.toggleSelection(item.key)
+                        : undefined
+                    }
+                    descriptionRef={focusKey === item.key ? descriptionRef : undefined}
                     onChange={(changes) => model.updateItem(item.key, changes)}
                     onRemove={model.legacy ? undefined : () => model.removeItem(item)}
                   />
                 ))}
                 <div className="flex flex-wrap gap-2 max-[480px]:[&>button]:w-full">
                   {!model.legacy && (
-                    <Button type="button" variant="outline" onClick={model.appendItem}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setFocusKey(model.appendItem())}
+                    >
                       <Plus aria-hidden="true" /> Adicionar produto
                     </Button>
+                  )}
+                  {!model.legacy && (
+                    <p className="flex w-full flex-wrap gap-x-4 text-sm text-[#435b7c]">
+                      <span>
+                        {model.items.length} {model.items.length === 1 ? 'produto' : 'produtos'}
+                      </span>
+                      <strong>Total estimado: {formatSellerMoney(total)}</strong>
+                    </p>
                   )}
                   <Button type="submit">
                     {model.busy
