@@ -46,7 +46,7 @@ begin
  then raise exception 'A classificação alterou itens fora da seleção ou a sugestão original'; end if;
 
  begin
-  perform public.classify_seller_requests(array[first_id,second_id],supplier);
+  perform public.classify_seller_requests(array[second_id,gen_random_uuid()],supplier);
   raise exception 'Seleção com item já atribuído deveria falhar por inteiro';
  exception when raise_exception then
   if sqlerrm not like 'Um ou mais itens estao indisponiveis%' then raise; end if;
