@@ -56,5 +56,5 @@ test('preserves the PDF subtotal and reports the exact Master line difference', 
   assert.equal(item.lineTotal, '934.42');
   assert.equal(item.calculatedTotal, '934.08');
   assert.equal(item.totalDifference, '0.34');
-  assert.ok(item.warnings.some((warning) => warning.includes('0.34')));
+  assert.ok(item.warnings.some((warning) => warning.includes('0,34')));
 });

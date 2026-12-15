@@ -82,8 +82,8 @@ export default function BudgetConfirmation({
           </span>
           {calculatedTotal != null && fields.lineTotal !== '' && (
             <small role="status">
-              MultiplicaÃ§Ã£o exibida: R$ {calculatedTotal.replace('.', ',')} Â· DiferenÃ§a PDF
-              menos cÃ¡lculo: R$ {totalDifference?.replace('.', ',')}
+              Multiplicação exibida: R$ {calculatedTotal.replace('.', ',')} · Diferença PDF menos
+              cálculo: R$ {totalDifference?.replace('.', ',')}
             </small>
           )}
           {candidate.matchConfidence && (

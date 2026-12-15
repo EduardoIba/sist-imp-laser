@@ -100,7 +100,7 @@ function checkedLine(fields, rawText, pageNumber) {
         ...(result.warnings || []).filter(
           (warning) => !warning.includes('centavo') && !warning.includes('Confira o total do PDF'),
         ),
-        `DivergÃªncia informativa: PDF ${formatCents(sourceCents)}; quantidade x unitÃ¡rio ${result.calculatedTotal}; diferenÃ§a ${result.totalDifference}.`,
+        `Divergência informativa: PDF ${formatCents(sourceCents).replace('.', ',')}; quantidade x unitário ${result.calculatedTotal.replace('.', ',')}; diferença ${result.totalDifference.replace('.', ',')}.`,
       ];
       result.confidence = 'low';
     }

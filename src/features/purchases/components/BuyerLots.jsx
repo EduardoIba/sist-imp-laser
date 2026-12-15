@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { useBuyerLots } from '../hooks/use-buyer-lots.js';
 import { formatSellerMoney, groupSellerRequests } from '../domain/sellerSubmissions.js';
 import { calculateBudgetLine } from '../domain/budgetDecimals.js';
+import { repairMojibake } from '@/shared/text/repairMojibake.js';
 
 const currency = (amount) =>
   Number(amount || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -133,7 +134,7 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
       ];
 
   return (
-    <section className="panel grid gap-4">
+    <section className="panel grid w-full min-w-0 gap-4">
       <div className="flex flex-wrap gap-4">
         <p>
           <strong>{pending.length}</strong> itens aguardando fornecedor
@@ -145,7 +146,7 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
       {mode !== 'overview' && (
         <>
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <label className="grid gap-1">
+            <label className="grid min-w-0 gap-1">
               Pesquisar
               <Input
                 value={search}
@@ -153,7 +154,7 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
                 placeholder="Cliente, produto, vendedor ou fornecedor"
               />
             </label>
-            <label className="grid gap-1">
+            <label className="grid min-w-0 gap-1">
               Situação
               <SelectField
                 value={status}
@@ -171,18 +172,18 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
           {mode !== 'overview' && (
             <>
               <div
-                className="flex min-w-0 flex-wrap items-end gap-2"
+                className="flex min-w-0 flex-wrap items-end gap-3"
                 role="toolbar"
                 aria-label="Classificar itens selecionados"
               >
                 <strong>{selectedRows.length} selecionado(s)</strong>
-                <label className="grid min-w-0 gap-1">
+                <label className="grid w-full min-w-0 gap-1 sm:w-64">
                   Fornecedor efetivo
                   <SelectField
                     aria-label="Fornecedor efetivo para itens selecionados"
                     value={bulkSupplierId}
                     onChange={(event) => setBulkSupplierId(event.target.value)}
-                    className="min-w-0 max-w-full"
+                    className="w-full min-w-0 max-w-full"
                   >
                     <option value="">Selecione fornecedor</option>
                     {model.suppliers.map((item) => (
@@ -211,11 +212,11 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
                   disabled={!selectedIds.length}
                   onClick={() => setSelectedIds([])}
                 >
-                  Limpar seleÃ§Ã£o
+                  Limpar seleção
                 </Button>
               </div>
               <small className="muted">
-                Somente IDs marcados entram nesta aÃ§Ã£o. Filtros e grupos nÃ£o incluem outros itens
+                Somente IDs marcados entram nesta ação. Filtros e grupos não incluem outros itens
                 automaticamente.
               </small>
               {model.feedback && <p role="status">{model.feedback}</p>}
@@ -268,7 +269,7 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
                           <input
                             type="checkbox"
                             checked={selectedIds.includes(row.id)}
-                            aria-label={`Selecionar ${row.description} para classificaÃ§Ã£o em massa`}
+                            aria-label={`Selecionar ${row.description} para classificação em massa`}
                             onChange={(event) =>
                               setSelectedIds((current) =>
                                 event.target.checked
@@ -277,7 +278,7 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
                               )
                             }
                           />
-                          Selecionar para classificaÃ§Ã£o
+                          Selecionar para classificação
                         </label>
                       )}
                       <div>
@@ -310,10 +311,10 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
                         {row.supplier_name && <> · Efetivo: {row.supplier_name}</>}
                       </p>
                       {row.status === 'open' && (!row.batch_id || row.batch_status === 'open') && (
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,16rem)_auto]">
                           <SelectField
                             aria-label="Fornecedor efetivo"
-                            className="min-w-0 max-w-full"
+                            className="w-full min-w-0 max-w-full"
                             value={model.classification(row)}
                             onChange={(event) =>
                               model.setClassifications((current) => ({
@@ -336,6 +337,7 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
                               !model.classification(row) ||
                               model.classification(row) === row.supplier_id
                             }
+                            className="w-full sm:w-auto sm:justify-self-start"
                             onClick={() => model.classify(row)}
                           >
                             {row.batch_id ? 'Alterar fornecedor' : 'Confirmar fornecedor'}
@@ -367,7 +369,7 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
       )}
       {model.error && (
         <p role="alert" className="text-red-800">
-          {model.error}
+          {repairMojibake(model.error)}
         </p>
       )}
     </section>

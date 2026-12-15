@@ -233,7 +233,7 @@ export default function BuyerBudgets({ api, company }) {
                       </span>
                       {item.calculatedTotal != null && (
                         <small role="status">
-                          Total calculado: {item.calculatedTotal} Â· DiferenÃ§a informativa (PDF -
+                          Total calculado: {item.calculatedTotal} · Diferença informativa (PDF -
                           calculado): {item.totalDifference}
                         </small>
                       )}
