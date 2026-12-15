@@ -34,3 +34,27 @@ test('um valor ausente não é substituído por número de coluna extra desconhe
   assert.equal(item.lineTotal, '');
   assert.match(item.warnings[0], /Total ausente/);
 });
+
+test('preserves the PDF subtotal and reports the exact Master line difference', () => {
+  const header = cells([
+    [20, 'Codigo'],
+    [85, 'Descricao'],
+    [250, 'Qtd.'],
+    [325, 'Unit.'],
+    [400, 'Total'],
+  ]);
+  const row = cells([
+    [20, '226040072'],
+    [85, 'Tinta 544 Yellow'],
+    [250, '336'],
+    [325, '2,78'],
+    [400, '934,42'],
+  ]);
+  const [item] = extractPositionedBudgetLines([[header, row]]);
+  assert.equal(item.quantity, '336');
+  assert.equal(item.unitPrice, '2.78');
+  assert.equal(item.lineTotal, '934.42');
+  assert.equal(item.calculatedTotal, '934.08');
+  assert.equal(item.totalDifference, '0.34');
+  assert.ok(item.warnings.some((warning) => warning.includes('0.34')));
+});

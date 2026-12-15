@@ -3,20 +3,41 @@ import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
 import { useConfirm } from '@/components/ui/confirm-provider.jsx';
 import { normalizeProductText, productRecognitionLabel } from '@/shared/domain/productIdentity.js';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useBuyerLots } from '../hooks/use-buyer-lots.js';
 import { formatSellerMoney, groupSellerRequests } from '../domain/sellerSubmissions.js';
+import { calculateBudgetLine } from '../domain/budgetDecimals.js';
+
+const currency = (amount) =>
+  Number(amount || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 function PurchaseEntryForm({ row, pending, busy, register }) {
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
   const [operationId, setOperationId] = useState(() => crypto.randomUUID());
+  const confirm = useConfirm();
+  const numericQuantity = Number(quantity);
+  const numericPrice = Number(price.replace(',', '.'));
+  const total =
+    numericQuantity > 0 && numericPrice >= 0
+      ? calculateBudgetLine(quantity, price.replace(',', '.'))
+      : null;
   return (
     <form
       className="flex flex-wrap items-end gap-2"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (await register(row, Number(quantity), Number(price.replace(',', '.')), operationId)) {
+        if (
+          !(numericQuantity > 0) ||
+          numericQuantity > pending ||
+          !Number.isFinite(numericPrice) ||
+          total == null
+        )
+          return;
+        const approved = await confirm(
+          `Confirmar compra efetiva de ${quantity} unidade(s) de ${row.description}, por ${currency(total)}? Fornecedor: ${row.supplier_name}. Saldo restante: ${Math.max(0, pending - numericQuantity)}. Esta ação registra a compra, sem registrar recebimento físico.`,
+        );
+        if (approved && (await register(row, quantity, price.replace(',', '.'), operationId))) {
           setQuantity('');
           setPrice('');
           setOperationId(crypto.randomUUID());
@@ -55,6 +76,12 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
   const confirm = useConfirm();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(mode === 'lots' ? 'open' : 'pending');
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkSupplierId, setBulkSupplierId] = useState('');
+  useEffect(() => {
+    setSelectedIds([]);
+    setBulkSupplierId('');
+  }, [company.company_id]);
   const query = normalizeProductText(search);
   const isLots = mode === 'lots';
   const active = model.requests.filter((item) => item.status === 'open');
@@ -88,6 +115,12 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
           ),
         )
         .map((group) => ({ ...group, title: group.customer, count: group.rows.length }));
+  const selectedRows = model.requests.filter((row) => selectedIds.includes(row.id));
+  const bulkEligible = (row) =>
+    row.status === 'open' &&
+    (!row.batch_id || row.batch_status === 'open') &&
+    Number(row.purchased_quantity || 0) === 0 &&
+    Number(row.allocated_quantity || 0) === 0;
   const statusOptions = isLots
     ? [
         ['open', 'Lotes abertos'],
@@ -135,6 +168,59 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
               </SelectField>
             </label>
           </div>
+          {mode !== 'overview' && (
+            <>
+              <div
+                className="flex min-w-0 flex-wrap items-end gap-2"
+                role="toolbar"
+                aria-label="Classificar itens selecionados"
+              >
+                <strong>{selectedRows.length} selecionado(s)</strong>
+                <label className="grid min-w-0 gap-1">
+                  Fornecedor efetivo
+                  <SelectField
+                    aria-label="Fornecedor efetivo para itens selecionados"
+                    value={bulkSupplierId}
+                    onChange={(event) => setBulkSupplierId(event.target.value)}
+                    className="min-w-0 max-w-full"
+                  >
+                    <option value="">Selecione fornecedor</option>
+                    {model.suppliers.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.trade_name || item.legal_name}
+                      </option>
+                    ))}
+                  </SelectField>
+                </label>
+                <Button
+                  type="button"
+                  disabled={model.busy || !selectedRows.length || !bulkSupplierId}
+                  onClick={async () => {
+                    const succeeded = await model.classifyMany(
+                      selectedRows.map((row) => row.id),
+                      bulkSupplierId,
+                    );
+                    if (succeeded) setSelectedIds([]);
+                  }}
+                >
+                  Classificar selecionados
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!selectedIds.length}
+                  onClick={() => setSelectedIds([])}
+                >
+                  Limpar seleÃ§Ã£o
+                </Button>
+              </div>
+              <small className="muted">
+                Somente IDs marcados entram nesta aÃ§Ã£o. Filtros e grupos nÃ£o incluem outros itens
+                automaticamente.
+              </small>
+              {model.feedback && <p role="status">{model.feedback}</p>}
+            </>
+          )}
           {model.loading && <p role="status">Carregando solicitações…</p>}
           {!model.loading && !model.error && !groups.length && (
             <p className="muted">Nenhum resultado para estes filtros.</p>
@@ -177,6 +263,23 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
                   );
                   return (
                     <li key={row.id} className="grid min-w-0 gap-2 rounded-lg bg-[#f4f7fb] p-3">
+                      {bulkEligible(row) && (
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(row.id)}
+                            aria-label={`Selecionar ${row.description} para classificaÃ§Ã£o em massa`}
+                            onChange={(event) =>
+                              setSelectedIds((current) =>
+                                event.target.checked
+                                  ? [...new Set([...current, row.id])]
+                                  : current.filter((id) => id !== row.id),
+                              )
+                            }
+                          />
+                          Selecionar para classificaÃ§Ã£o
+                        </label>
+                      )}
                       <div>
                         <strong>{row.description}</strong> · {row.quantity} un.
                         {row.quoted_unit_price != null && (

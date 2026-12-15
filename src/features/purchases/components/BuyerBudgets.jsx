@@ -231,6 +231,12 @@ export default function BuyerBudgets({ api, company }) {
                             ? 'O vínculo registrado aponta para uma solicitação fora do lote ou indisponível para comparação.'
                             : 'Linha sem vínculo. Revise se é item adicional ou possível substituição.'}
                       </span>
+                      {item.calculatedTotal != null && (
+                        <small role="status">
+                          Total calculado: {item.calculatedTotal} Â· DiferenÃ§a informativa (PDF -
+                          calculado): {item.totalDifference}
+                        </small>
+                      )}
                       {item.descriptionDifference && (
                         <strong>Descrição diferente. Confira referência, modelo e cor.</strong>
                       )}
