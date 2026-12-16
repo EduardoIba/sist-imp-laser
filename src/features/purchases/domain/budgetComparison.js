@@ -2,6 +2,14 @@ import {
   compareProductDescriptions,
   normalizeProductText,
 } from '../../../shared/domain/productIdentity.js';
+import {
+  budgetLineDifference,
+  calculateBudgetLine,
+  exactDecimalEqual,
+  quantityDifference,
+  sumQuantities,
+  formatScaled,
+} from './budgetDecimals.js';
 
 export function confirmedBudgetDescriptions(budgets, requests, supplierId) {
   const requestsById = new Map(requests.map((request) => [request.id, request]));
@@ -58,7 +66,7 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
       quantityDifference:
         request &&
         candidate.quantity !== '' &&
-        Number(candidate.quantity) !== Number(request.quantity),
+        quantityDifference(candidate.quantity, request.quantity),
     };
   });
 }
@@ -96,36 +104,50 @@ export function compareBudget(budget, requests) {
       row.status !== 'cancelled',
   );
   const byId = new Map(demand.map((row) => [row.id, row]));
-  const quoted = new Map();
+  const quotedLines = new Map();
   const lines = (budget.items || []).map((item) => {
     const request = byId.get(item.matched_request_id);
     const quantity = item.corrected_quantity ?? item.quantity;
     const description = item.corrected_description || item.description;
     const price = item.corrected_unit_price ?? item.unit_price;
     if (request && ['accepted', 'corrected'].includes(item.decision) && quantity != null) {
-      const total = (quoted.get(request.id) ?? 0) + Number(quantity);
-      quoted.set(request.id, Number(total.toFixed(4)));
+      const items = quotedLines.get(request.id) ?? [];
+      items.push(quantity);
+      quotedLines.set(request.id, items);
     }
+    const calculatedTotal = calculateBudgetLine(quantity, price);
+    const totalDifference = budgetLineDifference(quantity, price, item.line_total);
     return {
       ...item,
       request,
+      calculatedTotal,
+      totalDifference,
+      pdfTotalDifference: totalDifference != null && totalDifference !== '0.00',
       priceDifference:
         request?.quoted_unit_price != null &&
         price != null &&
-        Number(price) !== Number(request.quoted_unit_price),
+        !exactDecimalEqual(price, request.quoted_unit_price),
       descriptionDifference:
         request && compareProductDescriptions(description, request.description) !== 'exact',
     };
   });
+  const quoted = new Map(
+    [...quotedLines].map(([id, values]) => [id, formatScaled(sumQuantities(values), 4)]),
+  );
+  const quotedQuantity = (id) => quoted.get(id) ?? '0';
   return {
     demand,
     missing: demand
-      .map((request) => ({ request, quoted: quoted.get(request.id) ?? 0 }))
-      .filter(({ request, quoted }) => quoted < Number(request.quantity)),
+      .map((request) => ({ request, quoted: Number(quotedQuantity(request.id)) }))
+      .filter(
+        ({ request }) =>
+          quantityDifference(quotedQuantity(request.id), request.quantity) &&
+          Number(quotedQuantity(request.id)) < Number(request.quantity),
+      ),
     lines: lines.map((line) => ({
       ...line,
       commercialDifference:
-        line.request && quoted.get(line.request.id) !== Number(line.request.quantity),
+        line.request && quantityDifference(quotedQuantity(line.request.id), line.request.quantity),
     })),
   };
 }

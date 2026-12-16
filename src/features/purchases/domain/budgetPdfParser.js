@@ -72,7 +72,7 @@ function checkedLine(fields, rawText, pageNumber) {
       warnings.push('Diferença de um centavo. Confira o arredondamento do fornecedor.');
     }
   }
-  return {
+  const result = {
     supplierCode: fields.supplierCode || '',
     description: fields.description,
     quantity: quantity === '0' ? '' : quantity,
@@ -84,6 +84,28 @@ function checkedLine(fields, rawText, pageNumber) {
     ...(pageNumber ? { pageNumber } : {}),
     ...(warnings.length ? { warnings } : {}),
   };
+  if (quantity && unitPrice && lineTotal) {
+    const calculatedCents = (scaled(quantity, 4) * scaled(unitPrice, 6) + 50000000n) / 100000000n;
+    const sourceCents = scaled(lineTotal, 2);
+    const differenceCents = sourceCents - calculatedCents;
+    const formatCents = (cents) => {
+      const absolute = cents < 0n ? -cents : cents;
+      const digits = absolute.toString().padStart(3, '0');
+      return `${cents < 0n ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+    };
+    result.calculatedTotal = formatCents(calculatedCents);
+    result.totalDifference = formatCents(differenceCents);
+    if (differenceCents !== 0n) {
+      result.warnings = [
+        ...(result.warnings || []).filter(
+          (warning) => !warning.includes('centavo') && !warning.includes('Confira o total do PDF'),
+        ),
+        `Divergência informativa: PDF ${formatCents(sourceCents).replace('.', ',')}; quantidade x unitário ${result.calculatedTotal.replace('.', ',')}; diferença ${result.totalDifference.replace('.', ',')}.`,
+      ];
+      result.confidence = 'low';
+    }
+  }
+  return result;
 }
 
 // Positioning survives PDF extraction. Header anchors identify fields even when

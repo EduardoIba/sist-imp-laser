@@ -68,17 +68,17 @@ export function useInspection({ api, role, run, loadLists, setFeedback }) {
     run(async () => {
       const filled = items.filter((item) => item.received !== '');
       if (complete && filled.length !== items.length)
-        throw new Error('Informe a quantidade fÃ­sica de todos os itens, inclusive zero.');
+        throw new Error('Informe a quantidade física de todos os itens, inclusive zero.');
       if (items.some((item) => item.saved && item.received === ''))
-        throw new Error('Informe a nova quantidade para o item jÃ¡ salvo, inclusive zero.');
+        throw new Error('Informe a nova quantidade para o item já salvo, inclusive zero.');
       if (filled.some((item) => !checkedQuantity(item.received)))
-        throw new Error('Informe quantidades nÃ£o negativas com atÃ© quatro casas decimais.');
+        throw new Error('Informe quantidades não negativas com até quatro casas decimais.');
       const substitute = filled.find(
         (item) => item.productId && item.productId !== item.product_id && !item.notes.trim(),
       );
       if (substitute)
         throw new Error(
-          'Justifique a substituiÃ§Ã£o em â€œProduto e observaÃ§Ãµesâ€ para ' +
+          'Justifique a substituição em “Produto e observações” para ' +
             substitute.description +
             '.',
         );
@@ -88,7 +88,7 @@ export function useInspection({ api, role, run, loadLists, setFeedback }) {
       );
       if (undecidedSubstitution)
         throw new Error(
-          'Escolha aceitar ou deixar pendente a substituiÃ§Ã£o de ' +
+          'Escolha aceitar ou deixar pendente a substituição de ' +
             undecidedSubstitution.description +
             '.',
         );
@@ -107,7 +107,7 @@ export function useInspection({ api, role, run, loadLists, setFeedback }) {
       const note = complete ? { ...selected, status: 'received' } : selected;
       setSelected(note);
       setFeedback(
-        complete ? 'ConferÃªncia finalizada e distribuiÃ§Ã£o registrada.' : 'Rascunho salvo.',
+        complete ? 'Conferência finalizada e distribuição registrada.' : 'Rascunho salvo.',
       );
       const { notes } = await loadLists();
       await open(notes.find((row) => row.id === note.id) || note);
@@ -117,7 +117,7 @@ export function useInspection({ api, role, run, loadLists, setFeedback }) {
   function download() {
     run(async () => {
       const source = await apiRef.current.rpc('get_invoice_xml', { note_id: selected.id });
-      if (!source) throw new Error('XML indisponÃ­vel.');
+      if (!source) throw new Error('XML indisponível.');
       const url = URL.createObjectURL(new Blob([source], { type: 'application/xml' }));
       const anchor = document.createElement('a');
       anchor.href = url;

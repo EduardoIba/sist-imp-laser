@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { date, noteLabel } from '../../../../domain/receivingReports.js';
+import { repairMojibake } from '@/shared/text/repairMojibake.js';
 import Badge from './Badge.jsx';
 
 const secondaryButtonClassName =
@@ -17,12 +18,16 @@ export default function IssuesList({ rows, notesById, resolve, busy, canResolve 
             <Badge tone={row.status === 'resolved' ? 'success' : 'danger'}>
               {row.status === 'resolved' ? 'Resolvida' : 'Em aberto'}
             </Badge>
-            <strong>{row.description}</strong>
+            <strong>{repairMojibake(row.description)}</strong>
             <small className="text-[#586e8d]">
-              {notesById.has(row.invoice_id) ? noteLabel(notesById.get(row.invoice_id)) + ' · ' : ''}
+              {notesById.has(row.invoice_id)
+                ? repairMojibake(noteLabel(notesById.get(row.invoice_id))) + ' · '
+                : ''}
               {date(row.created_at)}
             </small>
-            {row.resolution_notes && <p className="mt-2 text-sm">{row.resolution_notes}</p>}
+            {row.resolution_notes && (
+              <p className="mt-2 text-sm">{repairMojibake(row.resolution_notes)}</p>
+            )}
           </div>
           {canResolve && row.status === 'open' && (
             <form

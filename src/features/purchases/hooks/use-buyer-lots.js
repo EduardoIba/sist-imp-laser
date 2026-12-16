@@ -4,6 +4,7 @@ export function useBuyerLots(api, companyId) {
   const [requests, setRequests] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [classifications, setClassifications] = useState({});
+  const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -57,9 +58,33 @@ export function useBuyerLots(api, companyId) {
       }),
     );
 
+  async function classifyMany(ids, supplierId) {
+    setBusy(true);
+    setError('');
+    setFeedback('');
+    try {
+      const result = await api.rpc('classify_seller_requests', {
+        targets: ids,
+        target_supplier: supplierId,
+      });
+      await load();
+      const supplier = suppliers.find((item) => item.id === supplierId);
+      const name = supplier?.trade_name || supplier?.legal_name || 'fornecedor selecionado';
+      setFeedback(
+        `${result.classified_count} ${result.classified_count === 1 ? 'item classificado' : 'itens classificados'} para ${name}. Agora aparecem em Lotes de compra.`,
+      );
+      return true;
+    } catch (failure) {
+      setError(failure.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const close = (batchId) => runMutation(() => api.rpc('close_purchase_lot', { target: batchId }));
-  const registerPurchase = (row, quantity, price, operationId) =>
-    runMutation(() =>
+  async function registerPurchase(row, quantity, price, operationId) {
+    const saved = await runMutation(() =>
       api.rpc('record_company_purchase', {
         target: row.id,
         purchased_quantity: quantity,
@@ -67,6 +92,9 @@ export function useBuyerLots(api, companyId) {
         operation_id: operationId,
       }),
     );
+    if (saved) setFeedback('Compra efetiva registrada. Saldos e histórico foram atualizados.');
+    return saved;
+  }
 
   const groups = useMemo(() => {
     const grouped = new Map();
@@ -91,10 +119,12 @@ export function useBuyerLots(api, companyId) {
     classification,
     setClassifications,
     error,
+    feedback,
     loading,
     busy,
     groups,
     classify,
+    classifyMany,
     close,
     registerPurchase,
   };

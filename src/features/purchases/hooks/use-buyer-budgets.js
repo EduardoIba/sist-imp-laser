@@ -123,7 +123,7 @@ export function useBuyerBudgets(api, companyId) {
       return;
     }
     if (!file || file.type !== 'application/pdf' || file.size > 10 * 1024 * 1024) {
-      setError('Selecione um PDF de atÃ© 10 MiB.');
+      setError('Selecione um PDF de até 10 MiB.');
       return;
     }
     setBusy(true);

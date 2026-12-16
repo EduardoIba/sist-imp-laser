@@ -2,6 +2,12 @@ import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
 import React, { useState } from 'react';
+import {
+  budgetLineDifference,
+  calculateBudgetLine,
+  exactDecimalEqual,
+  quantityDifference,
+} from '../domain/budgetDecimals.js';
 
 const qty = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 4 });
 const money = new Intl.NumberFormat('pt-BR', {
@@ -29,6 +35,8 @@ export default function BudgetConfirmation({
     lineTotal: candidate.lineTotal ?? candidate.line_total ?? '',
   });
   const related = requests.find((row) => row.id === requestId);
+  const calculatedTotal = calculateBudgetLine(fields.quantity, fields.unitPrice);
+  const totalDifference = budgetLineDifference(fields.quantity, fields.unitPrice, fields.lineTotal);
   const confidence = {
     high: 'alta',
     medium: 'moderada',
@@ -38,12 +46,12 @@ export default function BudgetConfirmation({
   };
   const differences = related
     ? [
-        fields.quantity !== '' && Number(fields.quantity) !== Number(related.quantity)
+        fields.quantity !== '' && quantityDifference(fields.quantity, related.quantity)
           ? `Quantidade solicitada: ${qty.format(related.quantity)}`
           : null,
         fields.unitPrice !== '' &&
         related.quoted_unit_price != null &&
-        Number(fields.unitPrice) !== Number(related.quoted_unit_price)
+        !exactDecimalEqual(fields.unitPrice, related.quoted_unit_price)
           ? `Preço informado por Vendas: ${money.format(related.quoted_unit_price)}`
           : null,
         fields.description.trim().toLocaleLowerCase('pt-BR') !==
@@ -72,6 +80,12 @@ export default function BudgetConfirmation({
             {candidate.totalKind === 'subtotal' ? 'Subtotal' : 'Total'}{' '}
             {show(money, fields.lineTotal)}
           </span>
+          {calculatedTotal != null && fields.lineTotal !== '' && (
+            <small role="status">
+              Multiplicação exibida: R$ {calculatedTotal.replace('.', ',')} · Diferença PDF menos
+              cálculo: R$ {totalDifference?.replace('.', ',')}
+            </small>
+          )}
           {candidate.matchConfidence && (
             <small>Correspondência {confidence[candidate.matchConfidence]}</small>
           )}
