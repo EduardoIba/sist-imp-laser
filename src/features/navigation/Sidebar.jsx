@@ -28,6 +28,10 @@ export default function Sidebar({ className }) {
           onClick={() => onNavigate(item.id)}
           disabled={navigationDisabled}
           variant="sidebar"
+          className={cn(
+            'hover:bg-[#293e5d] h-auto aria-[current]:bg-[#293e5d] aria-[current]:text-white',
+            master && 'h-auto whitespace-normal max-[700px]:w-full max-[700px]:whitespace-normal',
+          )}
         >
           {item.label}
         </Button>
@@ -38,7 +42,7 @@ export default function Sidebar({ className }) {
     <aside
       className={cn(
         'il-sidebar sticky top-0 w-max flex h-dvh flex-col self-start bg-[#11213a] px-3 py-6 text-white max-[700px]:relative max-[700px]:top-auto max-[700px]:w-full max-[700px]:basis-auto max-[700px]:p-3',
-        master && 'il-sidebar--master',
+        master && 'w-80 max-[700px]:h-auto',
         className,
       )}
     >
@@ -51,7 +55,7 @@ export default function Sidebar({ className }) {
       <nav
         className={
           master
-            ? 'il-sidebar-accordion'
+            ? 'grid w-full min-w-0 gap-1.5 overflow-x-hidden overflow-y-auto p-[3px]'
             : 'w-full flex flex-col gap-6! overflow-visible max-[700px]:flex max-[700px]:overflow-x-auto max-[700px]:overflow-y-hidden'
         }
         aria-label="Navegação principal"
@@ -67,7 +71,10 @@ export default function Sidebar({ className }) {
                       <Button
                         type="button"
                         variant="sidebar"
-                        className="il-sidebar-sector"
+                        className={cn(
+                          'h-auto min-h-10 w-full justify-between whitespace-normal font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#7db2ff] max-[700px]:w-full max-[700px]:whitespace-normal',
+                          activeGroup === group && !expanded && 'bg-[#293e5d]!',
+                        )}
                         id={`${id}-trigger`}
                         aria-expanded={expanded}
                         aria-controls={id}
@@ -75,13 +82,28 @@ export default function Sidebar({ className }) {
                         onClick={() => setSelection({ screen, group: expanded ? null : group })}
                       >
                         {group}
-                        <ChevronDown aria-hidden="true" />
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={cn('transition-transform', expanded && 'rotate-180')}
+                        />
                       </Button>
                     </h2>
-                    <div id={id} role="region" aria-labelledby={`${id}-trigger`} hidden={!expanded}>
-                      {expanded && (
-                        <div className="il-sidebar-sector-items">{renderItems(group)}</div>
+                    <div
+                      id={id}
+                      role="region"
+                      aria-labelledby={`${id}-trigger`}
+                      aria-hidden={!expanded}
+                      inert={!expanded}
+                      className={cn(
+                        'grid overflow-hidden transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
+                        expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
                       )}
+                    >
+                      <div className="min-h-0 overflow-hidden">
+                        <div className="grid gap-0.5 py-0.5 pb-1">
+                          {renderItems(group)}
+                        </div>
+                      </div>
                     </div>
                   </section>
                 );
