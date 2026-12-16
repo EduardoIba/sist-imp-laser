@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
 import { Disclosure } from '@/components/ui/disclosure.jsx';
+import { productRecognitionLabel } from '@/shared/domain/productIdentity.js';
 import React from 'react';
 import { ChevronDown, Download } from 'lucide-react';
 import Badge from '../../shared/reports/components/Badge.jsx';
@@ -144,6 +145,11 @@ export default function Inspection({
                   <div className="grid grid-cols-[minmax(0,1fr)_55px_84px_75px] items-center gap-2 max-[1100px]:grid-cols-[minmax(0,1fr)_36px_65px_63px] max-[640px]:grid-cols-[minmax(0,1fr)_34px_61px_58px] max-[640px]:gap-1">
                     <div className="min-w-0">
                       <strong className="text-[13px]">{item.description}</strong>
+                      {productRecognitionLabel(item.description) && (
+                        <small className="block text-[#586e8d]">
+                          {productRecognitionLabel(item.description)} · confira no XML
+                        </small>
+                      )}
                       <small className="mt-[3px] block text-[11px] text-[#586e8d]">
                         Código fiscal: {item.supplier_product_code} · {item.unit}
                       </small>

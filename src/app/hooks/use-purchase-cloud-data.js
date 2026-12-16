@@ -8,12 +8,22 @@ async function loadAlerts(api) {
   });
 }
 
-export function usePurchaseCloudData(api, session, role, activeArea, setError) {
+async function loadSupplierNames(api) {
+  const rows = await api.select('suppliers', {
+    select: 'legal_name',
+    is_active: 'eq.true',
+    order: 'legal_name',
+  });
+  return rows.map((row) => row.legal_name);
+}
+
+export function usePurchaseCloudData(api, session, role, activeArea, setError, screen) {
   const [workspace, setWorkspace] = useState(null);
   const [loading, setLoading] = useState(Boolean(session));
   const [ready, setReady] = useState(false);
   const revision = useRef(null);
   const saving = useRef(false);
+  const supplierNames = useRef(null);
 
   useEffect(() => {
     if (!session || !role) {
@@ -29,10 +39,13 @@ export function usePurchaseCloudData(api, session, role, activeArea, setError) {
         const result = [ROLE.INSPECTOR, ROLE.SELLER].includes(role)
           ? null
           : await api.rpc('load_buyer_workspace');
-        const alerts = result ? await loadAlerts(api) : [];
+        const [alerts, suppliers] = result
+          ? await Promise.all([loadAlerts(api), loadSupplierNames(api)])
+          : [[], null];
         if (!active) return;
         revision.current = result?.revision;
-        setWorkspace(result ? { ...result.data, alerts } : null);
+        supplierNames.current = suppliers;
+        setWorkspace(result ? { ...result.data, alerts, suppliers } : null);
         setReady(true);
       } catch (failure) {
         if (active) setError(failure.message);
@@ -51,8 +64,11 @@ export function usePurchaseCloudData(api, session, role, activeArea, setError) {
     let active = true;
     async function refreshAlerts() {
       try {
-        const alerts = await loadAlerts(api);
-        if (active) setWorkspace((previous) => previous && { ...previous, alerts });
+        const [alerts, suppliers] = await Promise.all([loadAlerts(api), loadSupplierNames(api)]);
+        if (active) {
+          supplierNames.current = suppliers;
+          setWorkspace((previous) => previous && { ...previous, alerts, suppliers });
+        }
       } catch (failure) {
         if (active) setError(failure.message);
       }
@@ -63,7 +79,7 @@ export function usePurchaseCloudData(api, session, role, activeArea, setError) {
       active = false;
       window.removeEventListener('focus', refreshAlerts);
     };
-  }, [api, session, activeArea, Boolean(workspace), setError]);
+  }, [api, session, activeArea, Boolean(workspace), setError, screen]);
 
   async function saveBuyer(data, previous) {
     if (saving.current) throw new Error('Aguarde a gravação em andamento.');
@@ -84,7 +100,12 @@ export function usePurchaseCloudData(api, session, role, activeArea, setError) {
         deactivate_sellers: previous.sellers.filter((name) => !data.sellers.includes(name)),
       });
       revision.current = result.revision;
-      const next = { ...result.data, activeBatchId, alerts };
+      const next = {
+        ...result.data,
+        activeBatchId,
+        alerts,
+        suppliers: supplierNames.current ?? result.data.suppliers,
+      };
       setWorkspace((current) => ({ ...next, alerts: current?.alerts || alerts }));
       return next;
     } finally {

@@ -26,6 +26,7 @@ export default function NewReceivingScreen() {
         setLookupJob(null);
       }}
       lookup={lookup}
+      lookupSefaz={() => lookup('sefaz-lookup')}
       importXml={importXml}
       busy={busy || loading}
       missing={missing}

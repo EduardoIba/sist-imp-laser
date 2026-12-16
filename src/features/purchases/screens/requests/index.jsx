@@ -4,7 +4,6 @@ import BulkRequestActions from '@/features/purchases/components/BulkRequestActio
 import ImportHistory from '@/features/purchases/components/ImportHistory.jsx';
 import OrderMessages from '@/features/purchases/components/OrderMessages.jsx';
 import Table from '@/features/purchases/components/RequestTable.jsx';
-import BuyerLots from '@/features/purchases/components/BuyerLots.jsx';
 import PurchaseLayout from '../../layout/PurchaseLayout.jsx';
 import { usePurchases } from '../../workspace/PurchasesProvider.jsx';
 import React from 'react';
@@ -13,8 +12,6 @@ export default function RequestsScreen() {
   const {
     requestsView,
     setRequestsView,
-    api,
-    company,
     db,
     filteredRows,
     period,
@@ -45,10 +42,7 @@ export default function RequestsScreen() {
     setOrderGroups,
   } = usePurchases();
   return (
-    <PurchaseLayout
-      title="Solicitações"
-      beforeFilters={api && company && <BuyerLots api={api} company={company} />}
-    >
+    <PurchaseLayout title="Registros de compras">
       <div className="panel">
         <div className="orderViews" role="tablist" aria-label="Solicitações e histórico">
           <Button

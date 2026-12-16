@@ -17,6 +17,7 @@ export default function Identify({
   value,
   setValue,
   lookup,
+  lookupSefaz,
   importXml,
   busy,
   missing,
@@ -47,7 +48,9 @@ export default function Identify({
         </Button>
       </ReceivingPageHeader>
       <section className={cardClassName}>
-        <h2 className="mb-[14px] text-[17px] tracking-[-0.015em] font-semibold">Identificação da NF-e</h2>
+        <h2 className="mb-[14px] text-[17px] tracking-[-0.015em] font-semibold">
+          Identificação da NF-e
+        </h2>
         <p className="m-0 text-[13px] leading-[1.5] text-[#586e8d]">
           Leia o código de barras do DANFE com seu leitor ou digite a chave de 44 dígitos.
         </p>
@@ -89,6 +92,16 @@ export default function Identify({
             >
               Importar XML
             </Button>
+            {missing && (
+              <Button
+                type="button"
+                className={secondaryButtonClassName}
+                disabled={busy || Boolean(lookupJob?.job_id && lookupJob.status !== 'failed')}
+                onClick={lookupSefaz}
+              >
+                Consultar SEFAZ (A1)
+              </Button>
+            )}
           </div>
         </form>
         <div
@@ -106,8 +119,10 @@ export default function Identify({
                 : lookupJob?.status === 'failed'
                   ? `Consulta automática não concluída: ${lookupJob.error || 'falha na SEFAZ'}. Importe o XML manualmente.`
                   : missing
-                    ? 'Chave não encontrada na base. Consulta automática foi iniciada; XML manual continua disponível.'
-                    : 'A consulta busca notas já cadastradas. Para uma nota nova, importe o XML da NF-e.'}
+                    ? busy
+                      ? 'Obtendo XML da NF-e.'
+                      : 'Use o XML manual ou consulte a SEFAZ se houver certificado ativo e autorização.'
+                    : 'A consulta procura a nota na base da empresa e, se necessário, busca o XML no MeuDanfe.'}
         </div>
         {lookupJob?.job_id && (
           <div

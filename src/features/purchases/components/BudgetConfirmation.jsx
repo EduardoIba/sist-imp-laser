@@ -1,0 +1,251 @@
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { SelectField } from '@/components/ui/select-field.jsx';
+import React, { useState } from 'react';
+import {
+  budgetLineDifference,
+  calculateBudgetLine,
+  exactDecimalEqual,
+  quantityDifference,
+} from '../domain/budgetDecimals.js';
+
+const qty = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 4 });
+const money = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  maximumFractionDigits: 6,
+});
+const show = (formatter, value) => (value == null || value === '' ? '—' : formatter.format(value));
+
+export default function BudgetConfirmation({
+  candidate,
+  requests,
+  busy,
+  onConfirm,
+  manual = false,
+}) {
+  const [requestId, setRequestId] = useState(
+    candidate.matched_request_id || candidate.suggestedRequest?.id || '',
+  );
+  const [fields, setFields] = useState({
+    supplierCode: candidate.supplierCode ?? candidate.supplier_code ?? '',
+    description: candidate.corrected_description ?? candidate.description ?? '',
+    quantity: candidate.corrected_quantity ?? candidate.quantity ?? '',
+    unitPrice: candidate.corrected_unit_price ?? candidate.unitPrice ?? candidate.unit_price ?? '',
+    lineTotal: candidate.lineTotal ?? candidate.line_total ?? '',
+  });
+  const related = requests.find((row) => row.id === requestId);
+  const calculatedTotal = calculateBudgetLine(fields.quantity, fields.unitPrice);
+  const totalDifference = budgetLineDifference(fields.quantity, fields.unitPrice, fields.lineTotal);
+  const confidence = {
+    high: 'alta',
+    medium: 'moderada',
+    low: 'baixa',
+    ambiguous: 'ambígua',
+    none: 'sem sugestão',
+  };
+  const confidenceTone = {
+    high: 'bg-emerald-50 text-emerald-800',
+    medium: 'bg-sky-50 text-sky-800',
+    low: 'bg-amber-50 text-amber-900',
+    ambiguous: 'bg-amber-50 text-amber-900',
+    none: 'bg-slate-100 text-slate-700',
+  };
+  const differences = related
+    ? [
+      fields.quantity !== '' && quantityDifference(fields.quantity, related.quantity)
+        ? `Quantidade solicitada: ${qty.format(related.quantity)}`
+        : null,
+      fields.unitPrice !== '' &&
+        related.quoted_unit_price != null &&
+        !exactDecimalEqual(fields.unitPrice, related.quoted_unit_price)
+        ? `Preço informado por Vendas: ${money.format(related.quoted_unit_price)}`
+        : null,
+      fields.description.trim().toLocaleLowerCase('pt-BR') !==
+        related.description.trim().toLocaleLowerCase('pt-BR')
+        ? 'Descrição diferente'
+        : null,
+    ].filter(Boolean)
+    : [];
+  function editField(key, event) {
+    setFields((current) => ({ ...current, [key]: event.target.value }));
+  }
+  return (
+    <form
+      className="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm [overflow-wrap:anywhere]"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (related && fields.description.trim()) onConfirm(candidate, related.id, fields);
+      }}
+    >
+      {!manual && (
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="grid min-w-0 gap-1">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Linha do orçamento
+              </span>
+              <strong className="text-base leading-snug text-slate-900">
+                {fields.description || 'Descrição não identificada'}
+              </strong>
+              <span className="text-xs text-slate-600">
+                Código do fornecedor: {fields.supplierCode || 'não informado'}
+              </span>
+            </div>
+            {candidate.matchConfidence && (
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${confidenceTone[candidate.matchConfidence]}`}
+              >
+                Sugestão {confidence[candidate.matchConfidence]}
+              </span>
+            )}
+          </div>
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              ['Quantidade', show(qty, fields.quantity)],
+              ['Valor unitário', show(money, fields.unitPrice)],
+              [
+                candidate.totalKind === 'subtotal' ? 'Subtotal' : 'Total no PDF',
+                show(money, fields.lineTotal),
+              ],
+              ['Total calculado', calculatedTotal == null ? '—' : money.format(calculatedTotal)],
+            ].map(([label, value]) => (
+              <div
+                key={label}
+                className="grid content-start gap-1 rounded-lg bg-slate-50 px-3 py-2"
+              >
+                <dt className="text-[11px] font-medium text-slate-500">{label}</dt>
+                <dd className="m-0 break-words text-sm font-semibold text-slate-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {calculatedTotal != null && fields.lineTotal !== '' && totalDifference !== '0.00' && (
+            <p
+              className="m-0 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900"
+              role="status"
+            >
+              Total do PDF difere do cálculo por R$ {totalDifference?.replace('.', ',')}. Confira a
+              linha original.
+            </p>
+          )}
+        </div>
+      )}
+      {(candidate.matchConfidence === 'low' || candidate.ambiguous) && (
+        <p className="m-0 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          Confira referência, marca ou versão antes de confirmar.
+        </p>
+      )}
+      {!!differences.length && (
+        <div className="grid gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+          <strong>Confira diferenças em relação à solicitação</strong>
+          <ul className="m-0 list-disc pl-4">
+            {differences.map((difference) => (
+              <li key={difference}>{difference}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!!candidate.warnings?.length && (
+        <div className="grid gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+          <strong>Confira os dados extraídos</strong>
+          <ul className="m-0 list-disc pl-4">
+            {candidate.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {(candidate.rawText || candidate.source_text) && (
+        <details className="rounded-lg border border-slate-200 px-3 py-2 text-xs">
+          <summary className="cursor-pointer font-medium text-slate-700">
+            Ver trecho original do PDF
+          </summary>
+          <p className="mb-0 mt-2 whitespace-pre-wrap text-slate-600">
+            {candidate.rawText || candidate.source_text}
+          </p>
+        </details>
+      )}
+      <details open={manual || undefined} className="rounded-lg border border-slate-200 px-3 py-2">
+        {!manual && (
+          <summary className="cursor-pointer text-xs font-semibold text-slate-700">
+            Revisar ou corrigir dados
+          </summary>
+        )}
+        {manual && (
+          <summary className="cursor-pointer text-xs font-semibold text-slate-700">
+            Dados do produto
+          </summary>
+        )}
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          <label className="grid min-w-0 gap-1">
+            Descrição
+            <Input
+              value={fields.description}
+              onChange={(event) => editField('description', event)}
+            />
+          </label>
+          <label className="grid min-w-0 gap-1">
+            Código do fornecedor
+            <Input
+              value={fields.supplierCode}
+              onChange={(event) => editField('supplierCode', event)}
+            />
+          </label>
+          <label className="grid min-w-0 gap-1">
+            Quantidade
+            <Input
+              type="number"
+              min="0.0001"
+              step="0.0001"
+              value={fields.quantity}
+              onChange={(event) => editField('quantity', event)}
+            />
+          </label>
+          <label className="grid min-w-0 gap-1">
+            Valor unitário
+            <Input
+              type="number"
+              min="0"
+              step="0.000001"
+              value={fields.unitPrice}
+              onChange={(event) => editField('unitPrice', event)}
+            />
+          </label>
+          <label className="grid min-w-0 gap-1">
+            Total
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              value={fields.lineTotal}
+              onChange={(event) => editField('lineTotal', event)}
+            />
+          </label>
+        </div>
+      </details>
+      <div className="flex min-w-0 flex-col gap-3 border-t border-slate-200 pt-3 sm:flex-row sm:items-end">
+        <div className="grid min-w-0 flex-1 gap-1">
+          <span className="text-xs font-semibold text-slate-700">
+            Vincular à solicitação de Vendas
+          </span>
+          <SelectField
+            aria-label="Solicitação comparada"
+            className="w-full min-w-0"
+            value={requestId}
+            onChange={(event) => setRequestId(event.target.value)}
+          >
+            <option value="">Selecione a solicitação</option>
+            {requests.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.description} · {row.customer_name} · {row.quantity}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+        <Button type="submit" disabled={busy || !related || !fields.description.trim()}>
+          Confirmar
+        </Button>
+      </div>
+    </form>
+  );
+}

@@ -138,7 +138,7 @@ export function useReceivingController({ api, role, company }) {
     data.run(async () => {
       await api.rpc('resolve_occurrence', { target, justification });
       await data.loadLists();
-      data.setFeedback('OcorrÃªncia resolvida.');
+      data.setFeedback('Ocorrência resolvida.');
     });
 
   return {

@@ -10,6 +10,7 @@ import CompanyMembershipForm from './components/CompanyMembershipForm.jsx';
 import CompanyMembershipList from './components/CompanyMembershipList.jsx';
 import SellerAccountForm from './components/SellerAccountForm.jsx';
 import SefazCertificateSettings from './components/SefazCertificateSettings.jsx';
+import ManagedAccounts from './components/ManagedAccounts.jsx';
 
 export default function CompanyAccess({ api, role, company, companies, onChanged, onSelect }) {
   const access = useCompanyAccess({ api, role, company, companies, onChanged });
@@ -29,6 +30,12 @@ export default function CompanyAccess({ api, role, company, companies, onChanged
             <>
               {company && <SefazCertificateSettings api={api} company={company} />}
               <div className="grid w-full grid-cols-12 gap-4.5 max-[1023px]:grid-cols-1">
+                <ManagedAccounts
+                  api={api}
+                  companies={companies}
+                  memberships={access.profiles}
+                  onChanged={access.reloadDirectory}
+                />
                 <CompanyDetailsForm
                   name={access.name}
                   setName={access.setName}

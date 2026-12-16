@@ -4,9 +4,15 @@ import PurchaseLayout from '../../layout/PurchaseLayout.jsx';
 import { usePurchases } from '../../workspace/PurchasesProvider.jsx';
 import { currency } from '../../utils/format.js';
 import React from 'react';
+import BuyerLots from '@/features/purchases/components/BuyerLots.jsx';
+import { SCREEN } from '@/features/navigation/screens.js';
+import { useSidebarNavigation } from '@/features/navigation/use-sidebar-navigation.js';
 
 export default function DashboardScreen() {
+  const { navigateTo } = useSidebarNavigation();
   const {
+    api,
+    company,
     db,
     supplier,
     filter,
@@ -20,8 +26,21 @@ export default function DashboardScreen() {
     setTab,
   } = usePurchases();
   return (
-    <PurchaseLayout title="Painel">
+    <PurchaseLayout title="Visão geral">
       <>
+        {api && company && (
+          <section className="grid gap-3">
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => navigateTo(SCREEN.BUYER_INBOX)}>
+                Ver solicitações recebidas
+              </Button>
+              <Button variant="outline" onClick={() => navigateTo(SCREEN.BUYER_LOTS)}>
+                Abrir lotes de compra
+              </Button>
+            </div>
+            <BuyerLots api={api} company={company} mode="overview" />
+          </section>
+        )}
         <section className="stats">
           <article>
             <span>Total gasto no período</span>

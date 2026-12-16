@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+  <body style="margin: 0; background: #f3f6fb; color: #172640; font-family: Arial, sans-serif">
+    <div
+      style="
+        max-width: 560px;
+        margin: 24px auto;
+        padding: 28px;
+        background: #fff;
+        border: 1px solid #e1e8f2;
+        border-radius: 12px;
+      "
+    >
+      <p style="margin: 0; color: #125bb4; font-size: 14px; font-weight: bold">IMPORT LASER</p>
+      <h1 style="font-size: 24px">Bem-vindo à Import Laser</h1>
+      <p>{{ with .Data.full_name }}Olá, {{ . }}!{{ else }}Olá!{{ end }}</p>
+      <p>Sua conta no sistema interno da Import Laser foi criada.</p>
+      <p>
+        Para começar a utilizar a plataforma, clique no botão abaixo e defina sua senha de acesso.
+      </p>
+      <p style="margin: 24px 0">
+        <a
+          href="{{ .ConfirmationURL }}"
+          style="
+            background: #125bb4;
+            color: #fff;
+            display: inline-block;
+            padding: 12px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: bold;
+          "
+          >Ativar meu acesso</a
+        >
+      </p>
+      <p>Se você não esperava receber este convite, ignore esta mensagem.</p>
+      <p><strong>Equipe Import Laser</strong></p>
+    </div>
+  </body>
+</html>

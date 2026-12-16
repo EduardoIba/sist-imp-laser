@@ -43,6 +43,27 @@ export function useCompanyContext(api, session, setError) {
     };
   }, [api, role, session, setError]);
 
+  useEffect(() => {
+    if (!session || !role) return undefined;
+    let active = true;
+    async function checkAccess() {
+      const current = await api.rpc('current_profile_role').catch(() => undefined);
+      if (active && current === null) {
+        setRole(null);
+        setCompanies([]);
+        setError('Seu acesso está desativado. Procure o administrador.');
+      }
+    }
+    void checkAccess();
+    const interval = setInterval(checkAccess, 30000);
+    window.addEventListener('focus', checkAccess);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener('focus', checkAccess);
+    };
+  }, [api, role, session, setError]);
+
   function selectAvailableCompany(rows) {
     const selected =
       rows.find((row) => row.company_id === companyId) ||

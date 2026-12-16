@@ -139,6 +139,14 @@
 .auth-input > svg {
   flex: none;
 }
+
+.auth-sector {
+  min-height: 47px;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  color: var(--auth-ink);
+}
 .auth-input:focus-within {
   border-color: var(--auth-blue);
   box-shadow: 0 0 0 3px #146fe526;

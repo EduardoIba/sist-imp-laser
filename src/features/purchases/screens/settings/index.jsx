@@ -74,7 +74,12 @@ export function CatalogCard({
               />
             </span>
           </label>
-          <Button type="button" size="sm" className="px-4! font-semibold! text-xs!" onClick={() => openAdd(type)}>
+          <Button
+            type="button"
+            size="sm"
+            className="px-4! font-semibold! text-xs!"
+            onClick={() => openAdd(type)}
+          >
             <Plus aria-hidden="true" />
             Adicionar
           </Button>
@@ -123,7 +128,13 @@ export function CatalogCard({
   );
 }
 
-export function CatalogDialog({ catalogDialog, catalogName, setCatalogName, closeDialog, onSubmit }) {
+export function CatalogDialog({
+  catalogDialog,
+  catalogName,
+  setCatalogName,
+  closeDialog,
+  onSubmit,
+}) {
   const title = catalogDialog
     ? `${catalogDialog.mode === 'add' ? 'Adicionar' : 'Editar'} ${catalogDialog.type === 'supplier' ? 'fornecedor' : 'vendedor'}`
     : '';
@@ -166,8 +177,17 @@ export function CatalogDialog({ catalogDialog, catalogName, setCatalogName, clos
   );
 }
 
-export function SettingsCatalogs({ suppliers, sellers, openAdd, openEdit, onDelete }) {
-  const [activeCatalog, setActiveCatalog] = React.useState('supplier');
+export function SettingsCatalogs({
+  suppliers,
+  sellers,
+  openAdd,
+  openEdit,
+  onDelete,
+  centralSuppliers = false,
+}) {
+  const [activeCatalog, setActiveCatalog] = React.useState(
+    centralSuppliers ? 'seller' : 'supplier',
+  );
   const [supplierSearch, setSupplierSearch] = React.useState('');
   const [sellerSearch, setSellerSearch] = React.useState('');
 
@@ -176,25 +196,29 @@ export function SettingsCatalogs({ suppliers, sellers, openAdd, openEdit, onDele
       <div>
         <h2 className="mb-1 mt-0 text-lg font-semibold text-[#172b48]">Cadastros</h2>
         <p className="mb-4 text-sm text-[#718096]">
-          Gerencie fornecedores e vendedores disponíveis nas solicitações e compras.
+          {centralSuppliers
+            ? 'Edite vendedores aqui. O catálogo central fica em Fornecedores.'
+            : 'Gerencie fornecedores e vendedores disponíveis nas solicitações e compras.'}
         </p>
       </div>
 
       <div className="orderViews" role="tablist" aria-label="Cadastros de compras">
-        <Button
-          type="button"
-          role="tab"
-          id="catalog-tab-supplier"
-          aria-controls="catalog-panel-supplier"
-          aria-selected={activeCatalog === 'supplier'}
-          className={activeCatalog === 'supplier' ? 'active' : ''}
-          onClick={() => setActiveCatalog('supplier')}
-        >
-          Fornecedores
-          <span className="ml-1 rounded-full bg-[#f1f5fb] px-2 py-0.5 text-xs">
-            {suppliers.length}
-          </span>
-        </Button>
+        {!centralSuppliers && (
+          <Button
+            type="button"
+            role="tab"
+            id="catalog-tab-supplier"
+            aria-controls="catalog-panel-supplier"
+            aria-selected={activeCatalog === 'supplier'}
+            className={activeCatalog === 'supplier' ? 'active' : ''}
+            onClick={() => setActiveCatalog('supplier')}
+          >
+            Fornecedores
+            <span className="ml-1 rounded-full bg-[#f1f5fb] px-2 py-0.5 text-xs">
+              {suppliers.length}
+            </span>
+          </Button>
+        )}
         <Button
           type="button"
           role="tab"
@@ -211,18 +235,20 @@ export function SettingsCatalogs({ suppliers, sellers, openAdd, openEdit, onDele
         </Button>
       </div>
 
-      <CatalogCard
-        type="supplier"
-        title="Fornecedores"
-        description="Empresas que fornecem os produtos comprados."
-        items={suppliers}
-        search={supplierSearch}
-        setSearch={setSupplierSearch}
-        openAdd={openAdd}
-        openEdit={openEdit}
-        onDelete={onDelete}
-        hidden={activeCatalog !== 'supplier'}
-      />
+      {!centralSuppliers && (
+        <CatalogCard
+          type="supplier"
+          title="Fornecedores"
+          description="Empresas que fornecem os produtos comprados."
+          items={suppliers}
+          search={supplierSearch}
+          setSearch={setSupplierSearch}
+          openAdd={openAdd}
+          openEdit={openEdit}
+          onDelete={onDelete}
+          hidden={activeCatalog !== 'supplier'}
+        />
+      )}
       <CatalogCard
         type="seller"
         title="Vendedores"
@@ -257,6 +283,7 @@ export default function SettingsScreen() {
   return (
     <PurchaseLayout title="Configurações">
       <SettingsCatalogs
+        centralSuppliers={Boolean(saveCloud)}
         suppliers={suppliers}
         sellers={db.sellers}
         openAdd={openAdd}

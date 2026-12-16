@@ -1,3 +1,9 @@
+import {
+  HOMOLOGATION_ACCOUNTS,
+  isHomologationProject,
+  isHomologationUsername,
+} from '../auth/homologationAccounts.js';
+
 const usernamePattern = /^[a-z0-9][a-z0-9._-]{0,62}[a-z0-9]$/;
 
 export function loginAlias(username) {
@@ -27,6 +33,7 @@ export function createSupabaseApi(url, key, accessToken) {
           data?.message ||
             data?.msg ||
             data?.error_description ||
+            (typeof data?.error === 'string' ? data.error : null) ||
             `Supabase: HTTP ${response.status}`,
         ),
         {
@@ -39,8 +46,12 @@ export function createSupabaseApi(url, key, accessToken) {
   }
 
   return {
-    async signIn(username, password) {
-      const email = loginAlias(username);
+    async signIn(username, password, sector) {
+      const alias =
+        sector && isHomologationProject(url) && isHomologationUsername(username)
+          ? HOMOLOGATION_ACCOUNTS.find((account) => account.sector === sector)?.username
+          : username;
+      const email = loginAlias(alias);
       if (!email || typeof password !== 'string' || !password)
         throw new Error('Usuário ou senha inválidos.');
       try {
@@ -49,6 +60,16 @@ export function createSupabaseApi(url, key, accessToken) {
           body: { email, password },
         });
       } catch (error) {
+        if ([400, 401].includes(error.status)) {
+          try {
+            return await request('/functions/v1/account-access', {
+              token: null,
+              body: { action: 'login', username: email.split('@')[0], password },
+            });
+          } catch (managedError) {
+            if (managedError.status !== 404) error = managedError;
+          }
+        }
         if (error.status === 429) {
           const seconds = Number(error.retryAfter) || 60;
           throw Object.assign(new Error('Muitas tentativas. Aguarde antes de tentar novamente.'), {
@@ -69,6 +90,10 @@ export function createSupabaseApi(url, key, accessToken) {
       }),
     signOut: () => request('/auth/v1/logout?scope=local', { method: 'POST' }),
     user: () => request('/auth/v1/user', { method: 'GET' }),
+    setPassword: (password, token) =>
+      request('/auth/v1/user', { method: 'PUT', token, body: { password } }),
+    recoverPassword: (email) =>
+      request('/functions/v1/account-access', { token: null, body: { action: 'recover', email } }),
     rpc: (name, body = {}, query) =>
       request(`/rest/v1/rpc/${name}${query ? '?' + new URLSearchParams(query) : ''}`, { body }),
     invokeFunction: (name, body = {}) => request(`/functions/v1/${name}`, { body }),

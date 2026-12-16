@@ -26,9 +26,9 @@ export function usePurchaseReports({
   const invalid = dates.from && dates.to && dates.from > dates.to;
   const report = purchaseReport(rows, { ...dates, supplier, client, seller, search });
   const names = (field) =>
-    [
-      ...new Set(rows.filter(isPurchased).map((row) => row[field]?.trim() || 'NÃ£o informado')),
-    ].sort((left, right) => left.localeCompare(right, 'pt-BR'));
+    [...new Set(rows.filter(isPurchased).map((row) => row[field]?.trim() || 'Não informado'))].sort(
+      (left, right) => left.localeCompare(right, 'pt-BR'),
+    );
 
   function changeDate(field, value) {
     const next = { ...dates, [field]: value };
