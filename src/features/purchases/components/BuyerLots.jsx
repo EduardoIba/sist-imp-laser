@@ -100,22 +100,22 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
     ).includes(query);
   const groups = isLots
     ? model.groups
-        .filter((group) => group.batchId && (status === 'all' || group.status === status))
-        .map((group) => ({
-          ...group,
-          id: group.batchId,
-          title: group.supplier,
-          count: group.rows.length,
-        }))
-        .filter((group) => group.rows.some(includesSearch))
+      .filter((group) => group.batchId && (status === 'all' || group.status === status))
+      .map((group) => ({
+        ...group,
+        id: group.batchId,
+        title: group.supplier,
+        count: group.rows.length,
+      }))
+      .filter((group) => group.rows.some(includesSearch))
     : groupSellerRequests(model.requests)
-        .filter((group) =>
-          group.rows.some(
-            (row) =>
-              (status === 'all' || (row.status === 'open' && !row.batch_id)) && includesSearch(row),
-          ),
-        )
-        .map((group) => ({ ...group, title: group.customer, count: group.rows.length }));
+      .filter((group) =>
+        group.rows.some(
+          (row) =>
+            (status === 'all' || (row.status === 'open' && !row.batch_id)) && includesSearch(row),
+        ),
+      )
+      .map((group) => ({ ...group, title: group.customer, count: group.rows.length }));
   const selectedRows = model.requests.filter((row) => selectedIds.includes(row.id));
   const bulkEligible = (row) =>
     row.status === 'open' &&
@@ -124,14 +124,14 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
     Number(row.allocated_quantity || 0) === 0;
   const statusOptions = isLots
     ? [
-        ['open', 'Lotes abertos'],
-        ['confirmed', 'Lotes fechados'],
-        ['all', 'Todos os lotes'],
-      ]
+      ['open', 'Lotes abertos'],
+      ['confirmed', 'Lotes fechados'],
+      ['all', 'Todos os lotes'],
+    ]
     : [
-        ['pending', 'Aguardando fornecedor'],
-        ['all', 'Todas as solicitações'],
-      ];
+      ['pending', 'Aguardando fornecedor'],
+      ['all', 'Todas as solicitações'],
+    ];
 
   return (
     <section className="panel grid w-full min-w-0 gap-4">
@@ -176,7 +176,6 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
                 role="toolbar"
                 aria-label="Classificar itens selecionados"
               >
-                <strong>{selectedRows.length} selecionado(s)</strong>
                 <label className="grid w-full min-w-0 gap-1 sm:w-64">
                   Fornecedor efetivo
                   <SelectField
@@ -219,6 +218,7 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
                 Somente IDs marcados entram nesta ação. Filtros e grupos não incluem outros itens
                 automaticamente.
               </small>
+              <strong>{selectedRows.length} selecionado(s)</strong>
               {model.feedback && <p role="status">{model.feedback}</p>}
             </>
           )}
