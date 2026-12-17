@@ -155,6 +155,53 @@ grant select on purchase_entries to authenticated;` +
     { code: '42501' },
   );
   console.log('BUY-08 separação de recebimento OK');
+  const two = await connect(other);
+  const replay = await buy(one, 5, '51.000001', firstKey);
+  assert.equal(
+    replay.rows[0].id,
+    (await q('select id from purchase_entries where operation_group_id=$1', [firstKey])).rows[0].id,
+  );
+  await assert.rejects(buy(two, 5, '51.000001', firstKey), /operação/i);
+  await assert.rejects(buy(one, 5, 52, firstKey), /operação/i);
+  assert.equal(
+    (await q('select unit_price from purchase_entries where purchase_request_id=$1', [target]))
+      .rows[0].unit_price,
+    '51.000001',
+  );
+  console.log('BUY-06 idempotência OK');
+  await one.query('begin');
+  try {
+    await buy(one, 7, 51);
+    const competing = assert.rejects(buy(two, 7, 51), /saldo/);
+    const wait = await q('select pg_blocking_pids($1) as blockers', [two.processID]);
+    if (!wait.rows[0].blockers.length) await q('select pg_sleep(0.1)');
+    assert.ok(
+      (
+        await q('select pg_blocking_pids($1) as blockers', [two.processID])
+      ).rows[0].blockers.includes(one.processID),
+    );
+    await one.query('commit');
+    await competing;
+  } finally {
+    await one.query('rollback');
+  }
+  const saved = await q(
+    'select quantity,total_amount from purchase_entries where purchase_request_id=$1 order by quantity',
+    [target],
+  );
+  assert.deepEqual(saved.rows, [
+    { quantity: '5.0000', total_amount: '255.00' },
+    { quantity: '7.0000', total_amount: '357.00' },
+  ]);
+  await one.query('begin');
+  const atomic = await request(a, a);
+  await buy(one, 1, 50, id(), atomic);
+  await one.query('rollback');
+  assert.equal(
+    (await q('select * from purchase_entries where purchase_request_id=$1', [atomic])).rowCount,
+    0,
+  );
+  console.log('BUY-07 concorrência e rollback OK');
   console.log('BUY-01 BUY-02 limites OK');
 } finally {
   await Promise.all(clients.map((c) => c.end()));
