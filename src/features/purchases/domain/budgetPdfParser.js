@@ -2,9 +2,13 @@ const endOfItems =
   /^(?:sub[- ]?total|totais|total(?:\s+(?:geral|do\s+pedido|dos\s+produtos))?|valor\s+total|quantidade\s+de\s+itens|frete|observa[cç][oõ]es|condi[cç][oõ]es\s+de\s+pagamento)\b/i;
 const pageMetadata =
   /^(?:pedido\b|or[cç]amento\b|p[aá]gina\b|cliente\b|vendedor\b|cnpj\b|emiss[aã]o\b|validade\b|tributos\b|base\s+(?:de\s+)?icms\b)/i;
-const codeValue = /^[\p{L}\d][\p{L}\d./_-]*$/u;
+const codeValue = /^[\p{L}\d][\p{L}\d./_+ -]*$/u;
 
 const headerNames = [
+  ['grossPrice', /^(?:(?:VALOR|VLR|VL|PRECO)\s*)?UNIT(?:ARIO)?\s*(?:\+|C\/\s*IMP(?:OSTOS)?)$/],
+  ['grossTotal', /^(?:(?:VALOR|VLR|VL|PRECO)\s*)?TOTAL\s*(?:\+|C\/\s*IMP(?:OSTOS)?)$/],
+  ['ipiRate', /^(?:%\s*IPI|IPI\s*%)$/],
+  ['icmsRate', /^(?:%\s*ICMS|ICMS\s*%)$/],
   [
     'unitPrice',
     /^(?:(?:(?:VALOR|VLR|VL|PRECO)\s*)?(?:UNITARIO|UNIT)|(?:VALOR|VLR|VL|PRECO)\s*UN)(?:\s*R\$)?$/,
@@ -54,7 +58,7 @@ function scaled(value, scale) {
 
 function checkedLine(fields, rawText, pageNumber) {
   const quantity = decimal(fields.quantity, 4);
-  const unitPrice = decimal(fields.unitPrice, 6);
+  const unitPrice = decimal(fields.grossPrice ?? fields.unitPrice, 6);
   const lineTotal = decimal(fields.lineTotal, 2);
   const warnings = [];
   if (!quantity || quantity === '0') warnings.push('Quantidade ausente ou inválida na coluna.');
@@ -78,6 +82,9 @@ function checkedLine(fields, rawText, pageNumber) {
     quantity: quantity === '0' ? '' : quantity,
     unitPrice,
     lineTotal,
+    ...(fields.grossPrice && { baseUnitPrice: decimal(fields.unitPrice, 6) }),
+    ...(fields.ipiRate && { ipiRate: decimal(fields.ipiRate.replace('%', ''), 4) }),
+    ...(fields.icmsRate && { icmsRate: decimal(fields.icmsRate.replace('%', ''), 4) }),
     rawText,
     confidence: warnings.length ? 'low' : 'high',
     requiresReview: true,
@@ -116,6 +123,16 @@ function columnsFor(row) {
   for (let index = 0; index < row.length;) {
     let match;
     for (let length = Math.min(4, row.length - index); length > 0; length--) {
+      // Do not join independent headings such as "Referência" and "Produto".
+      if (
+        row
+          .slice(index + 1, index + length)
+          .some(
+            (word, offset) =>
+              word.block !== row[index + offset].block && word.x - row[index + offset].end > 10,
+          )
+      )
+        continue;
       const text = row
         .slice(index, index + length)
         .map((cell) => cell.text)
@@ -145,6 +162,17 @@ function columnsFor(row) {
         column.isSubtotal = true;
       }
     }
+  }
+  const grossTotal = columns.find((column) => column.name === 'grossTotal');
+  const grossPrice = columns.find((column) => column.name === 'grossPrice');
+  if (grossTotal && !columns.some((column) => column.name === 'lineTotal')) {
+    grossTotal.name = 'lineTotal';
+    grossTotal.includesTaxes = true;
+  }
+  if (grossPrice && !columns.some((column) => column.name === 'unitPrice')) {
+    grossPrice.name = 'unitPrice';
+  } else if (grossPrice && !grossTotal?.includesTaxes) {
+    grossPrice.name = 'ignored';
   }
   const complete = ['description', 'quantity', 'unitPrice', 'lineTotal'].every(
     (name) => columns.filter((column) => column.name === name).length === 1,
@@ -184,6 +212,7 @@ function rowFields(cells, columns) {
         x < columns[index + 1].x - Math.min(12, (columns[index + 1].x - columns[index].x) / 4),
     );
     if (column.name === 'ignored') continue;
+    if (column.name === 'supplierCode' && /^\(\d+\)$/.test(cell.text)) continue;
     const values = groups.get(column.name) ?? [];
     values.push(cell.text);
     groups.set(column.name, values);
@@ -205,10 +234,12 @@ export function extractPositionedBudgetLines(pages) {
     // A new page must establish its own geometry, including repeated headers.
     columns = null;
     let pending = null;
+    let previous = null;
     for (const cells of rows) {
       const rawText = cells.map((cell) => cell.text).join(' ');
       const header = columnsFor(wordsInHeader(cells));
       if (header) {
+        previous = null;
         columns = header;
         pending = null;
         continue;
@@ -220,11 +251,23 @@ export function extractPositionedBudgetLines(pages) {
         continue;
       }
       if (pageMetadata.test(rawText)) {
+        previous = null;
         pending = null;
         continue;
       }
       const fields = rowFields(cells, columns);
-      const hasAmounts = Boolean(fields.quantity || fields.unitPrice || fields.lineTotal);
+      const hasAmounts = Boolean(
+        fields.quantity || fields.unitPrice || fields.grossPrice || fields.lineTotal,
+      );
+      if (!hasAmounts && !fields.supplierCode && fields.description && (previous || pending)) {
+        const target = pending?.fields ?? previous;
+        target.description += ' ' + fields.description;
+        const source = pending ?? previous;
+        if (previous) previous.sourceTextBeforeContinuation ??= source.rawText;
+        source.rawText += '\n' + rawText;
+        continue;
+      }
+      previous = null;
       if (
         !hasAmounts &&
         codeValue.test(fields.supplierCode || '') &&
@@ -251,9 +294,9 @@ export function extractPositionedBudgetLines(pages) {
       )
         continue;
       const item = checkedLine(fields, text, pageIndex + 1);
-      output.push(
-        columns.some((column) => column.isSubtotal) ? { ...item, totalKind: 'subtotal' } : item,
-      );
+      if (columns.some((column) => column.isSubtotal)) item.totalKind = 'subtotal';
+      previous = item;
+      output.push(item);
     }
   }
   return output;

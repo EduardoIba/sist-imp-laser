@@ -45,6 +45,22 @@ test('pré-preenche a revisão e confirma a linha com os valores extraídos', ()
 });
 
 test('bloqueia o envio com vínculo ambíguo ou descrição vazia', () => {
+  const review = render({ ambiguous: true, baseUnitPrice: '2.65', ipiRate: '3.25' });
+  assert.match(review, /Selecione a solicitação manualmente/);
+  assert.match(review, /Unitário base/);
+  assert.match(review, /IPI 3,25%/);
   for (const extra of [{ ambiguous: true }, { suggestedRequest: request, description: '   ' }])
     assert.match(render(extra), /<button[^>]*disabled=""[^>]*>Confirmar<\/button>/);
+});
+
+test('identifica os clientes das alternativas e exige revisão para possível duplicação', () => {
+  const html = render({
+    ambiguous: true,
+    alternatives: [request, { ...request, id: 'other', customer_name: 'Segundo cliente' }],
+    possibleDuplicate: true,
+  });
+  assert.match(html, /WIN PRINT/);
+  assert.match(html, /Segundo cliente/);
+  assert.match(html, /linha adicional/);
+  assert.match(html, /<button[^>]*disabled=""[^>]*>Confirmar<\/button>/);
 });

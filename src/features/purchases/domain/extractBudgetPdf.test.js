@@ -122,3 +122,38 @@ test('lê um segundo layout com quantidade antes da descrição e arredondamento
   assert.equal(items[1].confidence, 'high');
   assert.match(items[2].warnings[0], /Total ausente/);
 });
+
+test('preserva ICMS e descrição quebrada antes dos valores em layout com SKU', async () => {
+  const pdf = tablePdf([
+    [
+      [20, 'SKU'],
+      [100, 'Descrição'],
+      [270, 'Qtd'],
+      [320, 'ICMS %'],
+      [400, 'Preço Unit'],
+      [500, 'Total'],
+    ],
+    [
+      [20, 'AB 456'],
+      [100, 'Rolo de pressão'],
+    ],
+    [[100, 'modelo 4000']],
+    [
+      [270, '2'],
+      [320, '18,00%'],
+      [400, '15,10'],
+      [500, '30,20'],
+    ],
+    [
+      [20, 'Total geral'],
+      [500, '30,20'],
+    ],
+  ]);
+  const items = await extractBudgetPdf(pdf);
+  assert.equal(items.length, 1);
+  const [line] = items;
+  assert.deepEqual(
+    [line.supplierCode, line.description, line.icmsRate, line.unitPrice, line.lineTotal],
+    ['AB 456', 'Rolo de pressão modelo 4000', '18', '15.1', '30.2'],
+  );
+});

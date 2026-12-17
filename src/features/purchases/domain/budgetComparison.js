@@ -1,3 +1,4 @@
+import { budgetAffinity, budgetIdentity, budgetDescriptionDiffers } from './budgetIdentity.js';
 import {
   compareProductDescriptions,
   normalizeProductText,
@@ -18,10 +19,11 @@ export function confirmedBudgetDescriptions(budgets, requests, supplierId) {
     .flatMap((budget) =>
       (budget.items || []).flatMap((item) => {
         const request = requestsById.get(item.matched_request_id);
-        return item.decision === 'accepted' && request
+        return ['accepted', 'corrected'].includes(item.decision) && request
           ? [
               {
                 original: normalizeProductText(item.description),
+                code: normalizeProductText(item.supplier_code),
                 requested: normalizeProductText(request.description),
                 budgetId: budget.id,
               },
@@ -32,16 +34,48 @@ export function confirmedBudgetDescriptions(budgets, requests, supplierId) {
 }
 
 export function compareExtractedBudgetLines(candidates, demand, confirmations = []) {
-  return candidates.map((candidate) => {
+  const identities = demand.map((request) =>
+    budgetIdentity(request.description, request.supplier_code),
+  );
+  const suggestions = candidates.map((candidate) => {
+    const identity = budgetIdentity(candidate.description, candidate.supplierCode);
+    const described = budgetIdentity(candidate.description);
     const known = confirmations.filter(
-      (entry) => entry.original === normalizeProductText(candidate.description),
+      (entry) =>
+        entry.original === normalizeProductText(candidate.description) &&
+        (!entry.code || entry.code === normalizeProductText(candidate.supplierCode)),
     );
     const references = new Set(known.map((entry) => entry.requested));
-    const matches = demand.filter(
-      (request) =>
+    const matches = demand.filter((request, index) => {
+      const code = normalizeProductText(candidate.supplierCode);
+      if (code && request.supplier_code && normalizeProductText(request.supplier_code) !== code)
+        return false;
+      if (
+        described.models.length &&
+        identities[index].models.length &&
+        budgetAffinity(described, identities[index]) === 'conflict' &&
+        // A composite reference can carry the short model alongside a longer SKU.
+        !budgetIdentity(candidate.supplierCode).models.some((model) => {
+          const parts = /^([A-Z]+)([0-9]{3,}(?:XL)?)$/.exec(model);
+          return parts && described.models.includes(parts[1] + '1000' + parts[2]);
+        })
+      )
+        return false;
+      const affinity = budgetAffinity(identity, identities[index]);
+      if (affinity === 'conflict') return false;
+      const type = compareProductDescriptions(candidate.description, request.description);
+      return (
         references.has(normalizeProductText(request.description)) ||
-        compareProductDescriptions(candidate.description, request.description) !== 'different',
-    );
+        type === 'exact' ||
+        type === 'suggested' ||
+        (code &&
+          [request.description, request.supplier_code].some(
+            (value) => normalizeProductText(value) === code,
+          )) ||
+        affinity === 'model' ||
+        affinity === 'attributes'
+      );
+    });
     const ambiguous = matches.length > 1 || references.size > 1;
     const request = !ambiguous && matches.length === 1 ? matches[0] : null;
     const confirmed =
@@ -52,6 +86,18 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
     return {
       ...candidate,
       suggestedRequest: request,
+      alternatives: matches,
+      matchReason: ambiguous
+        ? 'Mais de uma correspondência ou histórico divergente.'
+        : !request
+          ? 'Sem vínculo seguro. Confira modelo, cor, capacidade e versão.'
+          : confirmed
+            ? 'Vínculo confirmado anteriormente para este fornecedor.'
+            : matchType === 'exact'
+              ? 'Descrição idêntica.'
+              : identity.models.length
+                ? 'Referência ou modelo compatível.'
+                : 'Família e características compatíveis.',
       ambiguous,
       confirmedBudgetId: confirmed?.budgetId,
       matchConfidence: ambiguous
@@ -69,15 +115,87 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
         quantityDifference(candidate.quantity, request.quantity),
     };
   });
+  // Two PDF rows can be alternatives or split deliveries. Never choose the
+  // allocation based on row order or on a coincidental quantity match.
+  const counts = new Map();
+  for (const { suggestedRequest } of suggestions) {
+    if (suggestedRequest)
+      counts.set(suggestedRequest.id, (counts.get(suggestedRequest.id) ?? 0) + 1);
+  }
+  return suggestions.map((line) =>
+    counts.get(line.suggestedRequest?.id) > 1
+      ? {
+          ...line,
+          suggestedRequest: null,
+          ambiguous: true,
+          matchConfidence: 'ambiguous',
+          matchReason: 'Várias linhas disputam a mesma solicitação.',
+          confirmedBudgetId: undefined,
+          quantityDifference: null,
+        }
+      : line,
+  );
 }
 
-export function reconcileBudgetCandidates(candidates, savedItems) {
+export function reconcileBudgetCandidates(candidates, savedItems, manualSources = new Map()) {
   const pending = savedItems.filter((item) => item.decision === 'pending');
-  const confirmed = new Set(savedItems.map((item) => item.confirmed_source_key));
-  return candidates
-    .filter((candidate) => !confirmed.has(candidate.sourceKey))
+  const confirmed = new Set(savedItems.map((item) => item.confirmed_source_key).filter(Boolean));
+  const manual = savedItems.filter(
+    (item) => !item.confirmed_source_key && ['accepted', 'corrected'].includes(item.decision),
+  );
+  const remaining = candidates.filter((candidate) => !confirmed.has(candidate.sourceKey));
+  return remaining
     .map((candidate) => {
       const requestId = candidate.suggestedRequest?.id;
+      const possible = manual.filter((item) => {
+        const linked =
+          (requestId && requestId === item.matched_request_id) ||
+          candidate.alternatives?.some((row) => row.id === item.matched_request_id);
+        const description = item.corrected_description || item.description;
+        return (
+          linked ||
+          (description &&
+            !budgetDescriptionDiffers(candidate.description, description, candidate.supplierCode))
+        );
+      });
+      if (possible.length) {
+        const [item] = possible;
+        const unique =
+          possible.length === 1 &&
+          requestId &&
+          requestId === item.matched_request_id &&
+          remaining.filter((row) => row.suggestedRequest?.id === requestId).length === 1;
+        if (
+          unique &&
+          exactDecimalEqual(item.corrected_quantity ?? item.quantity, candidate.quantity) &&
+          exactDecimalEqual(item.corrected_unit_price ?? item.unit_price, candidate.unitPrice) &&
+          exactDecimalEqual(item.line_total, candidate.lineTotal) &&
+          (!item.supplier_code ||
+            normalizeProductText(item.supplier_code) ===
+              normalizeProductText(candidate.supplierCode)) &&
+          compareExtractedBudgetLines(
+            [candidate],
+            [
+              {
+                ...candidate.suggestedRequest,
+                description: item.corrected_description || item.description,
+              },
+            ],
+          )[0].suggestedRequest
+        ) {
+          manualSources.set(item.id, candidate);
+          return null;
+        }
+        return {
+          ...candidate,
+          suggestedRequest: null,
+          ambiguous: true,
+          matchConfidence: 'ambiguous',
+          possibleDuplicate: true,
+          matchReason:
+            'Já existe uma linha manual para este produto. Confira a linha salva antes de incluir outra.',
+        };
+      }
       const placeholder =
         requestId && candidates.filter((row) => row.suggestedRequest?.id === requestId).length === 1
           ? pending.filter(
@@ -91,7 +209,8 @@ export function reconcileBudgetCandidates(candidates, savedItems) {
             )
           : [];
       return placeholder.length === 1 ? { ...candidate, id: placeholder[0].id } : candidate;
-    });
+    })
+    .filter(Boolean);
 }
 
 export function compareBudget(budget, requests) {
@@ -105,32 +224,40 @@ export function compareBudget(budget, requests) {
   );
   const byId = new Map(demand.map((row) => [row.id, row]));
   const quotedLines = new Map();
-  const lines = (budget.items || []).map((item) => {
-    const request = byId.get(item.matched_request_id);
-    const quantity = item.corrected_quantity ?? item.quantity;
-    const description = item.corrected_description || item.description;
-    const price = item.corrected_unit_price ?? item.unit_price;
-    if (request && ['accepted', 'corrected'].includes(item.decision) && quantity != null) {
-      const items = quotedLines.get(request.id) ?? [];
-      items.push(quantity);
-      quotedLines.set(request.id, items);
-    }
-    const calculatedTotal = calculateBudgetLine(quantity, price);
-    const totalDifference = budgetLineDifference(quantity, price, item.line_total);
-    return {
-      ...item,
-      request,
-      calculatedTotal,
-      totalDifference,
-      pdfTotalDifference: totalDifference != null && totalDifference !== '0.00',
-      priceDifference:
-        request?.quoted_unit_price != null &&
-        price != null &&
-        !exactDecimalEqual(price, request.quoted_unit_price),
-      descriptionDifference:
-        request && compareProductDescriptions(description, request.description) !== 'exact',
-    };
-  });
+  const seen = new Set();
+  const lines = (budget.items || [])
+    .filter((item) => {
+      if (item.id == null) return true;
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    })
+    .map((item) => {
+      const request = byId.get(item.matched_request_id);
+      const quantity = item.corrected_quantity ?? item.quantity;
+      const description = item.corrected_description || item.description;
+      const price = item.corrected_unit_price ?? item.unit_price;
+      if (request && ['accepted', 'corrected'].includes(item.decision) && quantity != null) {
+        const items = quotedLines.get(request.id) ?? [];
+        items.push(quantity);
+        quotedLines.set(request.id, items);
+      }
+      const calculatedTotal = calculateBudgetLine(quantity, price);
+      const totalDifference = budgetLineDifference(quantity, price, item.line_total);
+      return {
+        ...item,
+        request,
+        calculatedTotal,
+        totalDifference,
+        pdfTotalDifference: totalDifference != null && totalDifference !== '0.00',
+        priceDifference:
+          request?.quoted_unit_price != null &&
+          price != null &&
+          !exactDecimalEqual(price, request.quoted_unit_price),
+        descriptionDifference:
+          request && budgetDescriptionDiffers(description, request.description, item.supplier_code),
+      };
+    });
   const quoted = new Map(
     [...quotedLines].map(([id, values]) => [id, formatScaled(sumQuantities(values), 4)]),
   );

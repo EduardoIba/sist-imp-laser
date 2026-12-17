@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
 import React, { useState } from 'react';
+import { budgetDescriptionDiffers } from '../domain/budgetIdentity.js';
 import {
   budgetLineDifference,
   calculateBudgetLine,
@@ -24,9 +25,10 @@ export default function BudgetConfirmation({
   onConfirm,
   manual = false,
 }) {
-  const [requestId, setRequestId] = useState(
-    candidate.matched_request_id || candidate.suggestedRequest?.id || '',
-  );
+  const [chosen, setRequestId] = useState(null);
+  const requestId = chosen ?? candidate.matched_request_id ?? candidate.suggestedRequest?.id ?? '';
+  const [distinct, setDistinct] = useState(false);
+  const blocked = candidate.possibleDuplicate && !distinct;
   const [fields, setFields] = useState({
     supplierCode: candidate.supplierCode ?? candidate.supplier_code ?? '',
     description: candidate.corrected_description ?? candidate.description ?? '',
@@ -53,19 +55,18 @@ export default function BudgetConfirmation({
   };
   const differences = related
     ? [
-      fields.quantity !== '' && quantityDifference(fields.quantity, related.quantity)
-        ? `Quantidade solicitada: ${qty.format(related.quantity)}`
-        : null,
-      fields.unitPrice !== '' &&
+        fields.quantity !== '' && quantityDifference(fields.quantity, related.quantity)
+          ? `Quantidade solicitada: ${qty.format(related.quantity)}`
+          : null,
+        fields.unitPrice !== '' &&
         related.quoted_unit_price != null &&
         !exactDecimalEqual(fields.unitPrice, related.quoted_unit_price)
-        ? `Preço informado por Vendas: ${money.format(related.quoted_unit_price)}`
-        : null,
-      fields.description.trim().toLocaleLowerCase('pt-BR') !==
-        related.description.trim().toLocaleLowerCase('pt-BR')
-        ? 'Descrição diferente'
-        : null,
-    ].filter(Boolean)
+          ? `Preço informado por Vendas: ${money.format(related.quoted_unit_price)}`
+          : null,
+        budgetDescriptionDiffers(fields.description, related.description, fields.supplierCode)
+          ? 'Descrição diferente'
+          : null,
+      ].filter(Boolean)
     : [];
   function editField(key, event) {
     setFields((current) => ({ ...current, [key]: event.target.value }));
@@ -75,7 +76,8 @@ export default function BudgetConfirmation({
       className="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm [overflow-wrap:anywhere]"
       onSubmit={(event) => {
         event.preventDefault();
-        if (related && fields.description.trim()) onConfirm(candidate, related.id, fields);
+        if (!blocked && related && fields.description.trim())
+          onConfirm(candidate, related.id, fields);
       }}
     >
       {!manual && (
@@ -130,9 +132,45 @@ export default function BudgetConfirmation({
           )}
         </div>
       )}
+      {(candidate.baseUnitPrice || candidate.ipiRate || candidate.icmsRate) && (
+        <p className="text-sm text-slate-700">
+          {candidate.baseUnitPrice &&
+            `Unitário base ${show(money, candidate.baseUnitPrice)} · Unitário final ${show(money, candidate.unitPrice)} `}
+          {candidate.ipiRate && ` IPI ${qty.format(candidate.ipiRate)}% `}
+          {candidate.icmsRate && ` ICMS ${qty.format(candidate.icmsRate)}%`}
+        </p>
+      )}
+      {candidate.matchReason && <p className="text-sm text-slate-700">{candidate.matchReason}</p>}
+      {candidate.possibleDuplicate && (
+        <label>
+          <input
+            type="checkbox"
+            checked={distinct}
+            onChange={(event) => setDistinct(event.target.checked)}
+          />{' '}
+          Confirmo que esta é uma linha adicional à já cadastrada.
+        </label>
+      )}
+      {candidate.ambiguous && candidate.alternatives?.length > 0 && (
+        <ul className="text-sm">
+          {candidate.alternatives.map((row) => (
+            <li key={row.id}>
+              <button
+                type="button"
+                className="text-left underline"
+                onClick={() => setRequestId(row.id)}
+              >
+                {row.description} · {row.customer_name} · {row.quantity}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {(candidate.matchConfidence === 'low' || candidate.ambiguous) && (
         <p className="m-0 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          Confira referência, marca ou versão antes de confirmar.
+          {candidate.ambiguous
+            ? 'Selecione a solicitação manualmente.'
+            : 'Confira referência, marca ou versão antes de confirmar.'}
         </p>
       )}
       {!!differences.length && (
@@ -242,7 +280,7 @@ export default function BudgetConfirmation({
             ))}
           </SelectField>
         </div>
-        <Button type="submit" disabled={busy || !related || !fields.description.trim()}>
+        <Button type="submit" disabled={busy || blocked || !related || !fields.description.trim()}>
           Confirmar
         </Button>
       </div>

@@ -75,7 +75,11 @@ test('cada perfil recebe somente destinos autorizados; administrador recebe todo
 test('Sidebar deriva role, tela ativa e opções do contexto sem props', () => {
   const markup = render(ROLE.ADMINISTRATOR);
   assert.match(markup, /Visão geral/);
-  assert.doesNotMatch(markup, /Painel de conferência|Empresas e acessos/);
+  const activePanel = markup.match(
+    /<div[^>]*role="region"[^>]*aria-hidden="false"[^>]*>(.*?)<\/section>/s,
+  )?.[1];
+  assert.match(activePanel, /Visão geral/);
+  assert.doesNotMatch(activePanel, /Painel de conferência|Empresas e acessos/);
   assert.match(markup, /Administrador/);
   assert.equal((markup.match(/aria-current="page"/g) || []).length, 1);
   assert.match(markup, /aria-current="page"[^>]*>Visão geral<\/button>/);

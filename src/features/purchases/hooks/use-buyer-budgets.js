@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import {
   compareBudget,
   compareExtractedBudgetLines,
@@ -23,21 +23,37 @@ export function useBuyerBudgets(api, companyId) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const previewVersion = useRef(0);
+  const loadVersion = useRef(0);
+  function selectBudget(id) {
+    previewVersion.current++;
+    loadVersion.current++;
+    setExtracting(false);
+    setExtractedLines([]);
+    setExtractMessage('');
+    setExtractionBudgetId('');
+    setActiveBudget(id);
+  }
   async function previewPdf(getFile, budgetId = '') {
     setExtractedLines([]);
+    const version = ++previewVersion.current;
     setExtractionBudgetId(budgetId);
     setExtractMessage('');
     setError('');
-    if (!getFile) return;
+    if (!getFile) return setExtracting(false);
     setExtracting(true);
     try {
       const { extractBudgetPdf } = await import('../domain/extractBudgetPdf.js');
       const source = await getFile();
+      if (version !== previewVersion.current) return;
       const lines = await extractBudgetPdf(source);
+      if (version !== previewVersion.current) return;
+      if (budgetId) await load(budgetId);
+      if (version !== previewVersion.current) return;
       setExtractedLines(
         lines.map((row, index) => ({
           ...row,
-          sourceKey: `${row.pageNumber ?? 1}:${index}:${row.rawText}`,
+          sourceKey: `${row.pageNumber ?? 1}:${index}:${row.sourceTextBeforeContinuation ?? row.rawText}`,
         })),
       );
       if (!lines.length)
@@ -45,10 +61,11 @@ export function useBuyerBudgets(api, companyId) {
           'Nenhuma linha tabular identificada. PDF digitalizado ou formato diferente exige transcrição manual.',
         );
     } catch (failure) {
+      if (version !== previewVersion.current) return;
       setExtractMessage('Não foi possível extrair texto do PDF. Revise e transcreva manualmente.');
       setError(failure.message);
     } finally {
-      setExtracting(false);
+      if (version === previewVersion.current) setExtracting(false);
     }
   }
 
@@ -68,6 +85,7 @@ export function useBuyerBudgets(api, companyId) {
   }
 
   async function load(preferredBudget = activeBudget) {
+    const token = ++loadVersion.current;
     const [vendors, rows, documents] = await Promise.all([
       api.select('suppliers', {
         select: 'id,legal_name,trade_name',
@@ -77,6 +95,9 @@ export function useBuyerBudgets(api, companyId) {
       api.rpc('seller_request_details', { target_company: companyId }),
       api.rpc('list_supplier_budgets', { target_company: companyId }),
     ]);
+    if (token !== loadVersion.current) return;
+    if (![vendors, rows, documents].every(Array.isArray))
+      throw Error('Falha ao atualizar orçamentos.');
     setSuppliers(vendors);
     setRequests(rows);
     setBudgets(documents);
@@ -106,13 +127,21 @@ export function useBuyerBudgets(api, companyId) {
     lines: compared,
     missing,
   } = useMemo(() => compareBudget(selected, requests), [selected, requests]);
-  const comparedCandidates = useMemo(() => {
+  const { comparedCandidates, manualSources } = useMemo(() => {
+    const manualSources = new Map();
     const candidates = compareExtractedBudgetLines(
       extractedLines,
       matchedRequests,
       confirmedBudgetDescriptions(budgets, requests, selected?.supplier_id),
     );
-    return reconcileBudgetCandidates(candidates, selected?.items || []);
+    return {
+      comparedCandidates: reconcileBudgetCandidates(
+        candidates,
+        selected?.items || [],
+        manualSources,
+      ),
+      manualSources,
+    };
   }, [extractedLines, matchedRequests, budgets, requests, selected]);
 
   async function upload(event) {
@@ -212,7 +241,7 @@ export function useBuyerBudgets(api, companyId) {
     extractMessage,
     extracting,
     activeBudget,
-    setActiveBudget,
+    setActiveBudget: selectBudget,
     error,
     busy,
     selected,
@@ -220,9 +249,13 @@ export function useBuyerBudgets(api, companyId) {
     matchedRequests,
     compared:
       selected?.id === extractionBudgetId
-        ? compared.filter(
-            (item) => !comparedCandidates.some((candidate) => candidate.id === item.id),
-          )
+        ? compared
+            .filter((item) => !comparedCandidates.some((candidate) => candidate.id === item.id))
+            .map((item) =>
+              manualSources.has(item.id)
+                ? { ...item, manualSource: manualSources.get(item.id) }
+                : item,
+            )
         : compared,
     missing,
     upload,
