@@ -240,3 +240,12 @@ test('PDF-04 conserva divergência Master 226040072', () => {
   assert.equal(Math.abs(Number(row.totalDifference)), 0.34);
   assert.equal(row.pdfTotalDifference, true);
 });
+
+test('PDF-01 separa o sufixo de cor sem misturar modelos ou cores', () => {
+  const candidate = { description: 'Cartucho 667XL-BK' };
+  const target = { ...request, description: 'Cartucho 667XL Preto' };
+  assert.equal(suggest(candidate, [target]).suggestedRequest, target);
+  for (const description of ['Cartucho 667XL Magenta', 'Cartucho 667 Preto']) {
+    assert.equal(suggest(candidate, [{ ...target, description }]).suggestedRequest, null);
+  }
+});

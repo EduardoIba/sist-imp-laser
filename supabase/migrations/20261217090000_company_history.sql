@@ -34,7 +34,14 @@ begin
  'quantity',e.quantity::text,'price',e.unit_price::text,'total',e.total_amount::text,
  'status',e.status,'operation',e.operation_type,'request',r.id,'batch',b.batch_sequence::text,
  'batch_id',r.batch_id,'customer',c.name,'supplier',coalesce(s.trade_name,s.legal_name),
- 'author',u.full_name,'reference',p.internal_code,'date',e.purchase_date,'purchased',e.purchased_at)
+ 'author',u.full_name,'reference',p.internal_code,
+ 'quoted_reference',case when p.internal_code is null then (
+   select min(nullif(btrim(i.supplier_code),''))
+   from public.supplier_budget_items i join public.supplier_budgets d on d.id=i.budget_id
+   where i.matched_request_id=r.id and i.decision in ('accepted','corrected')
+    and d.company_id=target_company and d.batch_id=r.batch_id and d.supplier_id=e.supplier_id
+   having count(distinct nullif(btrim(i.supplier_code),''))=1
+ ) end,'date',e.purchase_date,'purchased',e.purchased_at)
  from public.purchase_entries e join public.purchase_requests r on r.id=e.purchase_request_id
  left join public.purchase_batches b on b.id=r.batch_id
  left join public.customers c on c.id=r.customer_id

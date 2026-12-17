@@ -69,6 +69,7 @@ export default function BudgetConfirmation({
       ].filter(Boolean)
     : [];
   function editField(key, event) {
+    if (key === 'description' || key === 'supplierCode') setRequestId('');
     setFields((current) => ({ ...current, [key]: event.target.value }));
   }
   return (

@@ -77,7 +77,8 @@ export function HistoryTable({ rows }) {
                   ? dateTime.format(new Date(r.purchased))
                   : r.date?.split('-').reverse().join('/'),
                 r.product,
-                r.reference,
+                r.reference ||
+                  (r.quoted_reference ? 'Ref. do orçamento: ' + r.quoted_reference : null),
                 r.customer,
                 r.supplier,
                 decimal(r.quantity)?.replace(/,0+$/, ''),

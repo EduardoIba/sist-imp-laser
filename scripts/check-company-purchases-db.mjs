@@ -79,6 +79,9 @@ grant select on purchase_entries to authenticated;` +
         )
         .join(''),
   );
+  await q(
+    'create table supplier_budgets(id uuid primary key,company_id uuid,batch_id uuid,supplier_id uuid);create table supplier_budget_items(budget_id uuid,matched_request_id uuid,decision text,supplier_code text)',
+  );
   await q(migration('20261217090000'));
   await q(file('supabase/tests/company_history.sql'));
   const [a, b, user, other, vendor, customer] = Array.from({ length: 6 }, () => id());
@@ -202,6 +205,33 @@ grant select on purchase_entries to authenticated;` +
     0,
   );
   console.log('BUY-07 concorrência e rollback OK');
+  const doc = id(),
+    foreign = id();
+  for (const [key, company] of [
+    [doc, a],
+    [foreign, b],
+  ])
+    await q(
+      'insert into supplier_budgets select $1,$2,batch_id,supplier_id from purchase_requests where id=$3',
+      [key, company, target],
+    );
+  async function code() {
+    const res = await one.query(
+      "select x->>'quoted_reference' as code from list_company_purchases($1) x where x->>'request'=$2",
+      [a, target],
+    );
+    return res.rows.map((r) => r.code);
+  }
+  await q(
+    "insert into supplier_budget_items values($1,$2,'accepted','OUTRA'),($3,$2,'pending','PENDENTE')",
+    [foreign, target, doc],
+  );
+  assert.deepEqual(await code(), [null, null]);
+  await q("insert into supplier_budget_items values($1,$2,'accepted','122XL')", [doc, target]);
+  assert.deepEqual(await code(), ['122XL', '122XL']);
+  await q("insert into supplier_budget_items values($1,$2,'corrected','DIFERENTE')", [doc, target]);
+  assert.deepEqual(await code(), [null, null]);
+  console.log('HIST-03 referência unívoca e isolada OK');
   console.log('BUY-01 BUY-02 limites OK');
 } finally {
   await Promise.all(clients.map((c) => c.end()));

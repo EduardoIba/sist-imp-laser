@@ -263,6 +263,30 @@ try {
     2,
   );
   console.log('PDF-03 releitura e vínculos OK');
+  budget.items.push({
+    id: 'edit',
+    line_number: 3,
+    description: 'Cartucho 667XL Preto',
+    decision: 'pending',
+    matched_request_id: item.id,
+    quantity: 1,
+    unit_price: 10,
+    line_total: 10,
+  });
+  item.description = 'Cartucho 667XL Preto';
+  await page.reload();
+  const review = page.getByRole('region', { name: 'Linhas salvas do orçamento' }).locator('form');
+  await review.locator('summary').filter({ hasText: 'Revisar ou corrigir dados' }).click();
+  const confirmLine = review.getByRole('button', { name: 'Confirmar', exact: true });
+  assert.equal(await confirmLine.isEnabled(), true);
+  await review.getByLabel('Descrição', { exact: true }).fill('Cartucho LD60007XL Magenta');
+  assert.equal(await confirmLine.isDisabled(), true);
+  await review.getByRole('combobox').click();
+  await page.getByRole('option', { name: /667XL/ }).click();
+  assert.equal(await confirmLine.isEnabled(), true);
+  await review.getByLabel('Código do fornecedor', { exact: true }).fill('LD60007XL');
+  assert.equal(await confirmLine.isDisabled(), true);
+  console.log('PDF-02 edição exige nova escolha OK');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(-800));
   throw e;

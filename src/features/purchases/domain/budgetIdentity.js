@@ -42,6 +42,9 @@ function tokens(value) {
         (_, whole, fraction) => Number(whole) * 1000 + Number(fraction.padEnd(3, '0')) + 'ML',
       )
       .replace(/\bC\//g, ' ')
+      .replace(/-([A-Z]+)\b/g, (suffix, word) =>
+        colors.includes(aliases.get(word) ?? word) ? ' ' + word : suffix,
+      )
       .replace(/([A-Z0-9])-(?=[A-Z0-9])/g, '$1')
       .replace(/(\d)\s+(ML|L|KG|G|XL|XXL)\b/g, '$1$2')
       .match(/[A-Z0-9]+/g)
