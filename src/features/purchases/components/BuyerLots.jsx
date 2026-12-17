@@ -6,39 +6,30 @@ import { normalizeProductText, productRecognitionLabel } from '@/shared/domain/p
 import React, { useEffect, useState } from 'react';
 import { useBuyerLots } from '../hooks/use-buyer-lots.js';
 import { formatSellerMoney, groupSellerRequests } from '../domain/sellerSubmissions.js';
-import { calculateBudgetLine } from '../domain/budgetDecimals.js';
+import { validatePurchase } from '../domain/companyPurchase.js';
 import { repairMojibake } from '@/shared/text/repairMojibake.js';
 
-const currency = (amount) =>
-  Number(amount || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
+const currency = (amount) => 'R$ ' + amount.replace('.', ',');
 function PurchaseEntryForm({ row, pending, busy, register }) {
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
   const [operationId, setOperationId] = useState(() => crypto.randomUUID());
   const confirm = useConfirm();
-  const numericQuantity = Number(quantity);
-  const numericPrice = Number(price.replace(',', '.'));
-  const total =
-    numericQuantity > 0 && numericPrice >= 0
-      ? calculateBudgetLine(quantity, price.replace(',', '.'))
-      : null;
+  const [error, setError] = useState('');
   return (
     <form
-      className="flex flex-wrap items-end gap-2"
+      noValidate
+      className="flex flex-wrap items-end gap-3"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (
-          !(numericQuantity > 0) ||
-          numericQuantity > pending ||
-          !Number.isFinite(numericPrice) ||
-          total == null
-        )
-          return;
+        const { error, total, price: paid } = validatePurchase(quantity, price, pending);
+        setError(error);
+        if (error) return;
+        const numericQuantity = Number(quantity);
         const approved = await confirm(
           `Confirmar compra efetiva de ${quantity} unidade(s) de ${row.description}, por ${currency(total)}? Fornecedor: ${row.supplier_name}. Saldo restante: ${Math.max(0, pending - numericQuantity)}. Esta ação registra a compra, sem registrar recebimento físico.`,
         );
-        if (approved && (await register(row, quantity, price.replace(',', '.'), operationId))) {
+        if (approved && (await register(row, quantity, paid, operationId))) {
           setQuantity('');
           setPrice('');
           setOperationId(crypto.randomUUID());
@@ -49,10 +40,7 @@ function PurchaseEntryForm({ row, pending, busy, register }) {
         Quantidade comprada
         <Input
           required
-          type="number"
-          min="0.0001"
-          max={pending}
-          step="0.0001"
+          inputMode="numeric"
           value={quantity}
           onChange={(event) => setQuantity(event.target.value)}
         />
@@ -67,6 +55,7 @@ function PurchaseEntryForm({ row, pending, busy, register }) {
           onChange={(event) => setPrice(event.target.value)}
         />
       </label>
+      {error && <p role="alert">{error}</p>}
       <Button disabled={busy}>Registrar compra</Button>
     </form>
   );
@@ -100,22 +89,22 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
     ).includes(query);
   const groups = isLots
     ? model.groups
-      .filter((group) => group.batchId && (status === 'all' || group.status === status))
-      .map((group) => ({
-        ...group,
-        id: group.batchId,
-        title: group.supplier,
-        count: group.rows.length,
-      }))
-      .filter((group) => group.rows.some(includesSearch))
+        .filter((group) => group.batchId && (status === 'all' || group.status === status))
+        .map((group) => ({
+          ...group,
+          id: group.batchId,
+          title: group.supplier,
+          count: group.rows.length,
+        }))
+        .filter((group) => group.rows.some(includesSearch))
     : groupSellerRequests(model.requests)
-      .filter((group) =>
-        group.rows.some(
-          (row) =>
-            (status === 'all' || (row.status === 'open' && !row.batch_id)) && includesSearch(row),
-        ),
-      )
-      .map((group) => ({ ...group, title: group.customer, count: group.rows.length }));
+        .filter((group) =>
+          group.rows.some(
+            (row) =>
+              (status === 'all' || (row.status === 'open' && !row.batch_id)) && includesSearch(row),
+          ),
+        )
+        .map((group) => ({ ...group, title: group.customer, count: group.rows.length }));
   const selectedRows = model.requests.filter((row) => selectedIds.includes(row.id));
   const bulkEligible = (row) =>
     row.status === 'open' &&
@@ -124,14 +113,14 @@ export default function BuyerLots({ api, company, mode = 'inbox' }) {
     Number(row.allocated_quantity || 0) === 0;
   const statusOptions = isLots
     ? [
-      ['open', 'Lotes abertos'],
-      ['confirmed', 'Lotes fechados'],
-      ['all', 'Todos os lotes'],
-    ]
+        ['open', 'Lotes abertos'],
+        ['confirmed', 'Lotes fechados'],
+        ['all', 'Todos os lotes'],
+      ]
     : [
-      ['pending', 'Aguardando fornecedor'],
-      ['all', 'Todas as solicitações'],
-    ];
+        ['pending', 'Aguardando fornecedor'],
+        ['all', 'Todas as solicitações'],
+      ];
 
   return (
     <section className="panel grid w-full min-w-0 gap-4">

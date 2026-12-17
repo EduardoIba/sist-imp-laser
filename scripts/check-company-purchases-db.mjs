@@ -126,6 +126,36 @@ grant select on purchase_entries to authenticated;` +
     { status: 'active', recovered: '3', unresolved: '2' },
   ]);
   console.log('HIST-07 contagem OK');
+  await q(migration('20261217091000'));
+  const target = await request(a, a);
+  const buy = (client, qty, price, key = id(), requestId = target) =>
+    client.query('select record_company_purchase($1,$2,$3,$4) as id', [requestId, qty, price, key]);
+  for (const qty of [0, 1.5, -1, 13, 'NaN', null])
+    await assert.rejects(buy(one, qty, 1), /quantidade/i);
+  for (const price of [0, -1, 0.0000001, 'NaN', 'Infinity', null])
+    await assert.rejects(buy(one, 1, price), /valor/i);
+  assert.equal(
+    (await q('select * from purchase_entries where purchase_request_id=$1', [target])).rowCount,
+    0,
+  );
+  await assert.rejects(buy(one, 1, 1, id(), await request(b, b)), { code: '42501' });
+  await assert.rejects(
+    one.query('update purchase_requests set requested_quantity=1 where id=$1', [target]),
+    { code: '42501' },
+  );
+  const firstKey = id();
+  await buy(one, 5, '51.000001', firstKey);
+  assert.equal(
+    (await q('select allocated_quantity from purchase_requests where id=$1', [target])).rows[0]
+      .allocated_quantity,
+    '0.0000',
+  );
+  await assert.rejects(
+    one.query('update purchase_requests set requested_quantity=4 where id=$1', [target]),
+    { code: '42501' },
+  );
+  console.log('BUY-08 separação de recebimento OK');
+  console.log('BUY-01 BUY-02 limites OK');
 } finally {
   await Promise.all(clients.map((c) => c.end()));
   if (started) run('pg_ctl', '-D', join(dir, 'db'), '-m', 'fast', '-w', 'stop');
