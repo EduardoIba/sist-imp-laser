@@ -55,7 +55,7 @@ test('acesso às rotas preserva permissões e destinos padrão dos perfis', () =
   assert.equal(canRoleAccessScreen(ROLE.INSPECTOR, SCREEN.ADMIN_COMPANIES), false);
   assert.equal(canRoleAccessScreen(ROLE.ADMINISTRATOR, SCREEN.BUYER_QUOTES), true);
   assert.equal(canRoleAccessScreen(ROLE.ADMINISTRATOR, SCREEN.ADMIN_COMPANIES), true);
-  assert.equal(canRoleAccessScreen(ROLE.ADMINISTRATOR, SCREEN.SELLER_REQUESTS), false);
+  assert.equal(canRoleAccessScreen(ROLE.ADMINISTRATOR, SCREEN.SELLER_REQUESTS), true);
   assert.equal(canRoleAccessScreen(ROLE.SELLER, SCREEN.SELLER_REQUESTS), true);
   assert.equal(canRoleAccessScreen(ROLE.SELLER, SCREEN.BUYER_REQUESTS), false);
   assert.equal(canRoleAccessScreen(ROLE.BUYER, 'missing.screen'), false);
@@ -64,4 +64,14 @@ test('acesso às rotas preserva permissões e destinos padrão dos perfis', () =
   assert.equal(defaultScreenForRole(ROLE.ADMINISTRATOR), SCREEN.BUYER_DASHBOARD);
   assert.equal(defaultScreenForRole(ROLE.INSPECTOR), SCREEN.RECEIVING_NEW);
   assert.equal(defaultScreenForRole(ROLE.SELLER), SCREEN.SELLER_NEW_REQUEST);
+});
+
+test('VEN-02 acesso a Vendas permanece exclusivo do vendedor e Master', () => {
+  for (const role of [ROLE.BUYER, ROLE.INSPECTOR, ROLE.SELLER, ROLE.ADMINISTRATOR]) {
+    for (const screen of [SCREEN.SELLER_NEW_REQUEST, SCREEN.SELLER_REQUESTS])
+      assert.equal(
+        canRoleAccessScreen(role, screen),
+        [ROLE.SELLER, ROLE.ADMINISTRATOR].includes(role),
+      );
+  }
 });

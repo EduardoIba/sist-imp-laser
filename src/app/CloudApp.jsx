@@ -130,7 +130,7 @@ function AuthenticatedCloudApp({ api, session, error, setError, companyContext }
         error="Seu perfil não tem acesso a uma empresa ativa. Solicite acesso ao administrador."
       />
     );
-  if (role === ROLE.SELLER)
+  if (screen.startsWith('seller.'))
     return (
       <SellerRequests
         key={`${session.user?.id}:${activeCompany.company_id}`}

@@ -30,6 +30,7 @@ function ItemDetails({ row, busy, onCancel }) {
           {requestStatus(row)}
         </span>
       </div>
+      {row.author_name && <span>Autor: {row.author_name}</span>}
       <dl className="grid min-w-0 gap-2 text-xs sm:grid-cols-2">
         <div>
           <dt>Quantidade</dt>

@@ -217,8 +217,7 @@ export function defaultScreenForRole(role) {
 }
 
 export function navigationItemsForRole(role) {
-  if (role === ROLE.ADMINISTRATOR)
-    return NAVIGATION_ITEMS.filter((item) => !item.id.startsWith('seller.'));
+  if (role === ROLE.ADMINISTRATOR) return NAVIGATION_ITEMS;
   return NAVIGATION_ITEMS.filter((item) => item.roles.includes(role));
 }
 
@@ -237,7 +236,6 @@ export function pathForScreen(screen) {
 
 export function canRoleAccessScreen(role, screen) {
   if (!screenIds.has(screen)) return false;
-  if (screen.startsWith('seller.')) return role === ROLE.SELLER;
   if (role === ROLE.ADMINISTRATOR) return true;
   return navigationItemForScreen(screen)?.roles.includes(role) || false;
 }
