@@ -11,6 +11,7 @@ import { useSettings } from '../screens/settings/use-settings.js';
 import { usePurchasesData } from './use-purchases-data.js';
 
 export function usePurchasesController({
+  buyerId,
   cloudData,
   saveCloud,
   sessionError,
@@ -130,6 +131,7 @@ export function usePurchasesController({
     updateRecords,
     notify,
     changeStatus,
+    buyerId,
     sessionError,
     occurrences,
     company,

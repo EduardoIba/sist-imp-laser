@@ -5,11 +5,17 @@ import PurchaseLayout from '../layout/PurchaseLayout.jsx';
 import { usePurchases } from '../workspace/PurchasesProvider.jsx';
 
 function Operations({ mode, title }) {
-  const { api, company } = usePurchases();
+  const { api, company, buyerId } = usePurchases();
   return (
     <PurchaseLayout title={title}>
       {api && company ? (
-        <BuyerLots api={api} company={company} mode={mode} />
+        <BuyerLots
+          key={JSON.stringify([buyerId, company.company_id])}
+          buyerId={buyerId}
+          api={api}
+          company={company}
+          mode={mode}
+        />
       ) : (
         <p className="panel">Este fluxo está disponível na conta conectada.</p>
       )}

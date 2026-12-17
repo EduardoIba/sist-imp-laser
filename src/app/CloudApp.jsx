@@ -159,6 +159,7 @@ function AuthenticatedCloudApp({ api, session, error, setError, companyContext }
 
   return (
     <PurchasesProvider
+      buyerId={session.user?.id}
       cloudData={workspace}
       saveCloud={saveBuyer}
       sessionError={error}
