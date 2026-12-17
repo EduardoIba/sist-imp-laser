@@ -6,11 +6,14 @@ import OrderMessages from '@/features/purchases/components/OrderMessages.jsx';
 import Table from '@/features/purchases/components/RequestTable.jsx';
 import PurchaseLayout from '../../layout/PurchaseLayout.jsx';
 import { usePurchases } from '../../workspace/PurchasesProvider.jsx';
+import CompanyPicker from '@/features/companies/components/CompanyPicker.jsx';
 import React from 'react';
 import CompanyHistory from '../../components/CompanyHistory.jsx';
 
 export default function RequestsScreen() {
   const {
+    companyOptions = [],
+    onCompanyChange,
     requestsView,
     api,
     company,
@@ -82,7 +85,16 @@ export default function RequestsScreen() {
           </Button>
         </div>
         {requestsView === 'purchases' ? (
-          <CompanyHistory key={company?.company_id} company={company?.company_id} api={api} />
+          <>
+            {companyOptions.length > 1 && (
+              <CompanyPicker
+                companies={companyOptions}
+                company={company}
+                onSelect={onCompanyChange}
+              />
+            )}
+            <CompanyHistory key={company?.company_id} company={company?.company_id} api={api} />
+          </>
         ) : requestsView === 'history' ? (
           <ImportHistory
             db={db}

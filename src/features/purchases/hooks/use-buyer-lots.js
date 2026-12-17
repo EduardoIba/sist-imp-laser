@@ -66,14 +66,25 @@ export function useBuyerLots(api, companyId) {
     suppliers.find((supplier) => supplier.id === row.suggested_supplier_id)?.id ||
     '';
 
-  const classify = (row) =>
-    runMutation(() =>
-      api.rpc('classify_seller_request', {
-        target: row.id,
-        target_supplier: classification(row),
-      }),
+  function reportClassification(count, supplierId) {
+    const supplier = suppliers.find((item) => item.id === supplierId);
+    const name = supplier?.trade_name || supplier?.legal_name || 'fornecedor selecionado';
+    const message =
+      count === 1
+        ? `1 item classificado para ${name}. Agora aparece em Lotes de compra.`
+        : `${count} itens classificados para ${name}. Agora aparecem em Lotes de compra.`;
+    setFeedback(message);
+    toast.success(message);
+  }
+  async function classify(row) {
+    const supplierId = classification(row);
+    setFeedback('');
+    const done = await runMutation(() =>
+      api.rpc('classify_seller_request', { target: row.id, target_supplier: supplierId }),
     );
-
+    if (done) reportClassification(1, supplierId);
+    return done;
+  }
   async function classifyMany(ids, supplierId) {
     setBusy(true);
     setError('');
@@ -84,11 +95,7 @@ export function useBuyerLots(api, companyId) {
         target_supplier: supplierId,
       });
       await load();
-      const supplier = suppliers.find((item) => item.id === supplierId);
-      const name = supplier?.trade_name || supplier?.legal_name || 'fornecedor selecionado';
-      setFeedback(
-        `${result.classified_count} ${result.classified_count === 1 ? 'item classificado' : 'itens classificados'} para ${name}. Agora aparecem em Lotes de compra.`,
-      );
+      reportClassification(result.classified_count, supplierId);
       return true;
     } catch (failure) {
       setError(failure.message);
