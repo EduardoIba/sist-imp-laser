@@ -184,7 +184,11 @@ export function useSellerRequests(api, companyId, userId) {
     try {
       await action();
       setFeedback(success);
-      await refresh();
+      try {
+        await refresh();
+      } catch {
+        setError('Alteração salva. Reabra o histórico para atualizar os dados.');
+      }
     } catch (failure) {
       setError(requestError(failure));
     } finally {
@@ -245,9 +249,15 @@ export function useSellerRequests(api, companyId, userId) {
     );
   }
 
+  function cancelGroup(id) {
+    return run(async () => {
+      await api.rpc('cancel_seller_submission', { target_company: companyId, submission: id });
+      if (editing?.id === id) resetForm();
+    }, 'Solicitação cancelada.');
+  }
   function cancel(id) {
     return run(async () => {
-      await api.rpc('cancel_seller_request', { target: id });
+      await api.rpc('cancel_seller_request', { target: id, target_company: companyId });
       if (items.some((item) => item.id === id)) resetForm();
     }, 'Produto cancelado.');
   }
@@ -285,6 +295,7 @@ export function useSellerRequests(api, companyId, userId) {
     busy,
     create,
     cancel,
+    cancelGroup,
   };
 }
 

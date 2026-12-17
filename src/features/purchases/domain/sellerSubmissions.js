@@ -101,7 +101,18 @@ export const formatSellerMoney = new Intl.NumberFormat('pt-BR', {
 
 export function editableSellerItem(row) {
   return (
-    row.status === 'open' && (row.submission_id ? !row.batch_id : row.batch_status !== 'confirmed')
+    row.status === 'open' &&
+    !row.sales_locked &&
+    !(Number(row.purchased_quantity) > 0) &&
+    !(Number(row.allocated_quantity) > 0) &&
+    (!row.batch_id
+      ? row.batch_status !== 'confirmed'
+      : !row.submission_id && row.batch_status === 'open')
   );
 }
 import { parseMessage } from './whatsapp.js';
+
+export function canCancelSubmission(group) {
+  const active = group.rows.filter((row) => row.status !== 'cancelled');
+  return active.length > 0 && active.every(editableSellerItem);
+}

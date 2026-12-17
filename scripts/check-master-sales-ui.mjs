@@ -47,7 +47,22 @@ try {
     if (name === 'user_profiles') return reply([{ full_name: 'Master' }]);
     if (name === 'seller_request_details')
       return reply(requests.filter((r) => r.company_id === body.target_company));
+    if (name === 'cancel_seller_submission' || name === 'cancel_seller_request') {
+      assert.equal(body.target_company, 'a');
+      for (const row of requests)
+        if (body.target === row.id || body.submission === row.submission_id)
+          row.status = 'cancelled';
+      return reply(null);
+    }
     if (name === 'save_seller_submission') {
+      if (body.submission) {
+        for (const item of body.items)
+          Object.assign(
+            requests.find((r) => r.id === item.id),
+            item,
+          );
+        return reply(body.submission);
+      }
       for (const item of body.items)
         requests.push({
           ...item,
@@ -83,6 +98,33 @@ try {
   await button('Histórico').click();
   await page.waitForURL('**/minhas-solicitacoes');
   console.log('VEN-01 VEN-03 cadastro Master e navegação OK');
+  await page.locator('summary').filter({ hasText: 'Cliente teste' }).click();
+  await button('Editar solicitação').click();
+  await page.getByLabel('Produto / descrição', { exact: true }).fill('Alterado');
+  await button('Salvar alterações').click();
+  await page.getByText('Alterações salvas.').waitFor();
+  await button('Histórico').click();
+  await page.locator('summary').filter({ hasText: 'Cliente teste' }).click();
+  await page.getByText('Alterado', { exact: true }).waitFor();
+  await button('Cancelar solicitação').click();
+  await button('Cancelar').click();
+  assert.equal(requests[0].status, 'open');
+  await button('Cancelar solicitação').click();
+  await button('Confirmar').click();
+  await page.locator('li').getByText('Cancelada', { exact: true }).waitFor();
+  requests.push(
+    { ...requests[0], id: 'blocked', status: 'open', sales_locked: true },
+    { ...requests[0], id: 'free', status: 'open' },
+  );
+  await page.reload();
+  await page.locator('summary').filter({ hasText: 'Cliente teste' }).click();
+  assert.equal(await button('Cancelar solicitação').isDisabled(), true);
+  assert.equal(await button('Cancelar produto').count(), 1);
+  await button('Cancelar produto').click();
+  await page.getByText('Produto cancelado.').waitFor();
+  assert.equal(requests[1].status, 'open');
+  assert.equal(requests[2].status, 'cancelled');
+  console.log('VEN-04 VEN-05 VEN-06 edição e cancelamentos OK');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(-700));
   throw e;

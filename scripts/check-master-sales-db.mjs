@@ -87,4 +87,111 @@ create trigger guard_closed_lot_request before update or delete on purchase_requ
     2,
   );
   console.log('VEN-02 VEN-03 permissões e autoria OK');
+
+  await q(migration('20261217151000'));
+  const cancel = (actor, company, key) =>
+    actor.client.query('select cancel_seller_request($1,$2)', [key, company]);
+  const cancelAll = (actor, company, group) =>
+    actor.client.query('select cancel_seller_submission($1,$2)', [company, group]);
+  const group = await save(seller, a, null, [line('original'), line('outro')]);
+  const [first, second] = await list(seller, a);
+  const before = (
+    await q('select created_by,salesperson_id from purchase_requests where id=$1', [first.id])
+  ).rows[0];
+  await assert.rejects(cancel(master, b, first.id), { code: '42501' });
+  await assert.rejects(master.client.query('select cancel_seller_request($1)', [first.id]), {
+    code: '42501',
+  });
+  await assert.rejects(cancelAll(master, b, group), { code: '42501' });
+  await assert.rejects(cancelAll(seller, a, group), { code: '42501' });
+  await assert.rejects(save(master, b, group, [line('cross')]), { code: '42501' });
+  await assert.rejects(save(seller, a, own, [line('invasão')]), { code: '42501' });
+  assert.ok((await list(seller, a)).every((r) => r.status === 'open'));
+  console.log('VEN-02 R1 sem cancelamento cruzado ou por assinatura antiga');
+  await save(master, a, group, [line('editado', { id: first.id })]);
+  await cancel(master, a, second.id);
+  assert.deepEqual(
+    (await q('select created_by,salesperson_id from purchase_requests where id=$1', [first.id]))
+      .rows[0],
+    before,
+  );
+  const edited = await list(seller, a);
+  assert.equal(edited.find((r) => r.id === first.id).description, 'editado');
+  assert.equal(edited.find((r) => r.id === second.id).status, 'cancelled');
+  assert.equal(
+    (
+      await q(
+        "select * from audit_logs where user_id=$1 and entity_id in ($2,$3) and action='UPDATE' and new_data->>'created_by'=$4",
+        [master.uid, first.id, second.id, seller.uid],
+      )
+    ).rowCount,
+    2,
+  );
+  const legacy = (
+    await seller.client.query('select create_or_update_seller_request($1,$2) as id', [
+      a,
+      { customerName: 'Legado', description: 'Inicial', quantity: 1 },
+    ])
+  ).rows[0].id;
+  const previous = (
+    await q('select salesperson_id,created_by from purchase_requests where id=$1', [legacy])
+  ).rows[0];
+  const legacyEdit = (key) =>
+    master.client.query('select create_or_update_seller_request($1,$2)', [
+      a,
+      { id: key, customerName: 'Cliente', description: 'Legado alterado', quantity: 3 },
+    ]);
+  await legacyEdit(legacy);
+  assert.deepEqual(
+    (await q('select salesperson_id,created_by from purchase_requests where id=$1', [legacy]))
+      .rows[0],
+    previous,
+  );
+  await assert.rejects(legacyEdit(first.id), { code: '42501' });
+  await assert.rejects(cancel(seller, a, ownRows[0].id), { code: '42501' });
+  console.log('VEN-04 autor e auditoria preservados');
+  const vendor = id();
+  await q("insert into suppliers(id,legal_name) values($1,'Loja')", [vendor]);
+  const entry = (req, qty = 1) =>
+    q(
+      'insert into purchase_entries(purchase_request_id,supplier_id,quantity,unit_price,created_by) values($1,$2,$3,51,$4)',
+      [req, vendor, qty, master.uid],
+    );
+  await entry(ownRows[1].id);
+  await assert.rejects(cancelAll(master, a, own), /bloqueado/);
+  assert.ok(
+    (await list(master, a))
+      .filter((r) => r.submission_id === own)
+      .every((r) => r.status === 'open'),
+  );
+  await assert.rejects(cancel(master, a, ownRows[1].id), /bloqueado/);
+  await assert.rejects(
+    save(master, a, own, [line('alterado', { id: ownRows[1].id })]),
+    /bloqueado/,
+  );
+  await cancel(master, a, ownRows[0].id);
+  assert.equal((await list(master, a)).find((r) => r.id === ownRows[0].id).status, 'cancelled');
+  console.log('VEN-05 VEN-06 cancelamento integral bloqueado sem efeito parcial');
+  const race = await save(seller, a, null, [line('corrida'), line('corrida 2')]);
+  await master.client.query('begin');
+  try {
+    await cancelAll(master, a, race);
+    const pending = assert.rejects(save(seller, a, race, [line('reabertura')]), { code: '42501' });
+    let waiting = false;
+    for (let i = 0; i < 50 && !waiting; i++) {
+      waiting = (
+        await q('select pg_blocking_pids($1) as pids', [seller.client.processID])
+      ).rows[0].pids.includes(master.client.processID);
+      if (!waiting) await q('select pg_sleep(0.02)');
+    }
+    assert.ok(waiting);
+    await master.client.query('commit');
+    await pending;
+  } finally {
+    await master.client.query('rollback');
+  }
+  const cancelled = (await list(seller, a)).filter((r) => r.submission_id === race);
+  assert.equal(cancelled.length, 2);
+  assert.ok(cancelled.every((r) => r.status === 'cancelled'));
+  console.log('VEN-06 R2 inclusão em espera recusada após cancelamento');
 });
