@@ -44,6 +44,18 @@ try {
       return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
     if (name === 'suppliers') return reply([{ id: 's', legal_name: 'Potencial' }]);
 
+    if (name === 'list_company_purchases')
+      return reply(
+        [1, 2].map((n) => ({
+          id: n,
+          product: 'Cartucho',
+          request: 'id-interno',
+          request_code: 'SOL-000123',
+          quantity: n,
+          total: '51.00',
+          price: '51.00',
+        })),
+      );
     if (name === 'user_profiles') return reply([{ full_name: 'Master' }]);
     if (name === 'seller_request_details')
       return reply(requests.filter((r) => r.company_id === body.target_company));
@@ -125,6 +137,11 @@ try {
   assert.equal(requests[1].status, 'open');
   assert.equal(requests[2].status, 'cancelled');
   console.log('VEN-04 VEN-05 VEN-06 edição e cancelamentos OK');
+  await page.goto(base + 'solicitacoes');
+  await page.getByRole('tab', { name: 'Compras efetivadas' }).click();
+  await page.getByText('SOL-000123', { exact: true }).nth(1).waitFor();
+  assert.equal(await page.getByText('id-interno').count(), 0);
+  console.log('SOL-01 código exibido em ambas as parcelas');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(-700));
   throw e;

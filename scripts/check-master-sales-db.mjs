@@ -194,4 +194,68 @@ create trigger guard_closed_lot_request before update or delete on purchase_requ
   assert.equal(cancelled.length, 2);
   assert.ok(cancelled.every((r) => r.status === 'cancelled'));
   console.log('VEN-06 R2 inclusão em espera recusada após cancelamento');
+
+  await q(migration('20261217090000'));
+  const stock = await save(seller, a, null, [line('Um'), line('Dois')]);
+  const stockIds = (await list(seller, a))
+    .filter((r) => r.submission_id === stock)
+    .map((r) => r.id);
+  await entry(stockIds[0]);
+  await entry(stockIds[0]);
+  await entry(stockIds[1]);
+  await entry(legacy);
+  const snapshot = async () =>
+    (
+      await q(
+        'select (select jsonb_agg(r order by id) from purchase_requests r) requests,(select jsonb_agg(e order by id) from purchase_entries e) entries',
+      )
+    ).rows;
+  const beforeCodes = await snapshot();
+  await q(migration('20261217152000'));
+  assert.deepEqual(await snapshot(), beforeCodes);
+  await assert.rejects(master.client.query('select * from request_codes'), { code: '42501' });
+  console.log('SOL-03 sem alteração comercial nem leitura direta');
+  const history = async (company) =>
+    (
+      await master.client.query('select h as item from list_company_purchases($1) h', [company])
+    ).rows.map((r) => r.item);
+  const old = await history(a);
+  assert.equal(old.length, 5);
+  assert.equal(new Set(old.map((r) => r.request_code)).size, 3);
+  assert.ok(old.every((r) => /^SOL-[0-9]{6,}$/.test(r.request_code)));
+  const stockRows = old.filter((r) => stockIds.includes(r.request));
+  assert.equal(stockRows.length, 3);
+  assert.equal(new Set(stockRows.map((r) => r.request_code)).size, 1);
+  assert.deepEqual(await history(b), []);
+  console.log('SOL-01 cinco parcelas, três origens, UUID preservado');
+  const duplicate = (
+    await seller.client.query('select create_or_update_seller_request($1,$2) as id', [
+      a,
+      {
+        customerId: (await q('select customer_id from purchase_requests where id=$1', [legacy]))
+          .rows[0].customer_id,
+        description: 'Legado alterado',
+        quantity: 3,
+      },
+    ])
+  ).rows[0].id;
+  await entry(duplicate);
+  const codes = async () => new Map((await history(a)).map((r) => [r.request, r.request_code]));
+  assert.notEqual((await codes()).get(duplicate), (await codes()).get(legacy));
+  assert.match((await codes()).get(duplicate), /^SOL-[0-9]{6,}$/);
+  console.log('SOL-04 legados independentes');
+  await q('alter table request_codes alter column number restart with 1000000');
+  const groups = await Promise.all([
+    save(master, a, null, [line('X')]),
+    save(seller, a, null, [line('Y')]),
+  ]);
+  const concurrent = (await list(master, a)).filter((r) => groups.includes(r.submission_id));
+  assert.equal(concurrent.length, 2);
+  for (const r of concurrent) await entry(r.id);
+  const after = await codes();
+  const generated = concurrent.map((r) => after.get(r.id));
+  assert.ok(generated.every((v) => /^SOL-[0-9]{7}$/.test(v)));
+  assert.equal(new Set(generated).size, 2);
+  for (const r of old) assert.equal(after.get(r.request), r.request_code);
+  console.log('SOL-02 concorrência e estabilidade acima de seis dígitos');
 });

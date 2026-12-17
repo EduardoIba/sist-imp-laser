@@ -22,7 +22,8 @@ test('HIST-03 preserva valores e origem de cada parcela', () => {
       customer: 'Zé',
       supplier: 'Potencial',
       author: 'Ana',
-      request: 'pedido',
+      request: 'uuid-interno',
+      request_code: 'SOL-000001',
       batch: '922',
       quantity: '7.0000',
       price: '51.000001',
@@ -36,7 +37,7 @@ test('HIST-03 preserva valores e origem de cada parcela', () => {
     'Zé',
     'Potencial',
     'Ana',
-    'pedido',
+    'SOL-000001',
     '922',
     '51,000001',
     '357,00',
@@ -56,4 +57,13 @@ test('HIST-05 tabela rolável inclui última parcela', () => {
   const html = render(Array.from({ length: 150 }, (_, id) => ({ id, product: 'Item' + id })));
   assert.match(html, /overflow-auto/);
   assert.match(html, /Item149/);
+});
+
+test('SOL-01 não expõe UUID mesmo sem código no servidor antigo', () => {
+  const html = render([
+    { id: 'linha', request: 'uuid-interno' },
+    { id: 'outra', request: 'outro-uuid', request_code: 'SOL-1000000' },
+  ]);
+  assert.doesNotMatch(html, /uuid-interno|outro-uuid/);
+  assert.match(html, /SOL-1000000/);
 });

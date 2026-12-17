@@ -86,7 +86,7 @@ export function HistoryTable({ rows }) {
                 money(r.total),
                 r.author,
                 r.batch ?? r.batch_id,
-                r.request,
+                r.request_code,
                 r.status === 'voided'
                   ? 'Anulada'
                   : r.operation === 'correction'
