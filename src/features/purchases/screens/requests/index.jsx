@@ -7,10 +7,13 @@ import Table from '@/features/purchases/components/RequestTable.jsx';
 import PurchaseLayout from '../../layout/PurchaseLayout.jsx';
 import { usePurchases } from '../../workspace/PurchasesProvider.jsx';
 import React from 'react';
+import CompanyHistory from '../../components/CompanyHistory.jsx';
 
 export default function RequestsScreen() {
   const {
     requestsView,
+    api,
+    company,
     setRequestsView,
     db,
     filteredRows,
@@ -68,8 +71,19 @@ export default function RequestsScreen() {
           >
             Histórico de solicitações
           </Button>
+          <Button
+            type="button"
+            role="tab"
+            aria-selected={requestsView === 'purchases'}
+            className={requestsView === 'purchases' ? 'active' : ''}
+            onClick={() => setRequestsView('purchases')}
+          >
+            Compras efetivadas
+          </Button>
         </div>
-        {requestsView === 'history' ? (
+        {requestsView === 'purchases' ? (
+          <CompanyHistory key={company?.company_id} company={company?.company_id} api={api} />
+        ) : requestsView === 'history' ? (
           <ImportHistory
             db={db}
             visibleRows={filteredRows}

@@ -1,0 +1,133 @@
+// Local only. Install pg and @embedded-postgres/windows-x64 under .specs/tools.
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { randomUUID as id } from 'node:crypto';
+import { createRequire } from 'node:module';
+const { Client } = createRequire(resolve('.specs/tools/package.json'))('pg');
+const bin =
+  process.env.TEST_PG_BIN ||
+  resolve('.specs/tools/node_modules/@embedded-postgres/windows-x64/native/bin');
+const dir = mkdtempSync(join(tmpdir(), 'compras-'));
+const run = (name, ...args) =>
+  execFileSync(join(bin, name), args, { windowsHide: true, stdio: 'ignore' });
+const file = (path) => readFileSync(path, 'utf8');
+const migration = (prefix) =>
+  file(
+    'supabase/migrations/' + readdirSync('supabase/migrations').find((n) => n.startsWith(prefix)),
+  );
+const password = id(),
+  port = 51000 + Math.floor(Math.random() * 12000);
+const clients = [];
+async function connect(user) {
+  const db = new Client({
+    host: '127.0.0.1',
+    port,
+    user: 'postgres',
+    database: 'postgres',
+    password,
+  });
+  await db.connect();
+  clients.push(db);
+  if (user) await db.query("set role authenticated;set request.jwt.claim.sub='" + user + "'");
+  return db;
+}
+let started = false;
+try {
+  writeFileSync(join(dir, 'pw'), password);
+  const data = join(dir, 'db');
+  run(
+    'initdb',
+    '-D',
+    data,
+    '-U',
+    'postgres',
+    '-A',
+    'scram-sha-256',
+    '--pwfile=' + join(dir, 'pw'),
+    '--locale=C',
+    '-E',
+    'UTF8',
+  );
+  run('pg_ctl', '-D', data, '-l', join(dir, 'log'), '-o', '-h 127.0.0.1 -p ' + port, '-w', 'start');
+  started = true;
+  const db = await connect();
+  const q = (sql, params) => db.query(sql, params);
+  await q(
+    `create role authenticated;create role anon;create schema auth;
+create table auth.users(id uuid primary key,encrypted_password text);
+create function auth.uid() returns uuid language sql as $$select current_setting('request.jwt.claim.sub')::uuid$$;
+` +
+      migration('20261119184918').split('create index purchase_entry_request')[0] +
+      `alter table user_profiles add column managed_invite boolean default false;
+alter table purchase_requests add column company_id uuid;
+alter table purchase_batches add column company_id uuid;
+alter table customers add column company_id uuid;
+create table companies(id uuid primary key,is_active boolean default true);
+create table company_memberships(user_id uuid,company_id uuid);
+alter table purchase_entries enable row level security;
+grant select on purchase_entries to authenticated;` +
+      migration('20261211120000')
+        .split('create or replace function public.current_profile_role()')
+        .slice(1)
+        .map(
+          (s) =>
+            'create or replace function public.current_profile_role()' +
+            s.split('create function public.add_managed_memberships')[0],
+        )
+        .join(''),
+  );
+  await q(migration('20261217090000'));
+  await q(file('supabase/tests/company_history.sql'));
+  const [a, b, user, other, vendor, customer] = Array.from({ length: 6 }, () => id());
+  for (const u of [user, other]) {
+    await q('insert into auth.users(id) values($1)', [u]);
+    await q("insert into user_profiles(id,full_name,role) values($1,'Teste','comprador')", [u]);
+    await q('insert into company_memberships values($1,$2)', [u, a]);
+  }
+  await q('insert into companies(id) values($1),($2)', [a, b]);
+  await q("insert into suppliers(id,legal_name) values($1,'Potencial')", [vendor]);
+  await q("insert into customers(id,name) values($1,'Zé da Manga')", [customer]);
+  async function request(rc, bc) {
+    const batch = id(),
+      req = id();
+    await q(
+      'insert into purchase_batches(id,supplier_id,company_id,confirmed_by) values($1,$2,$3,$4)',
+      [batch, vendor, bc, user],
+    );
+    await q(
+      "insert into purchase_requests(id,batch_id,supplier_id,customer_id,company_id,original_product_description,requested_quantity,customer_position,item_position) values($1,$2,$3,$4,$5,'Cartucho 122XL Black',12,1,1)",
+      [req, batch, vendor, customer, rc],
+    );
+    return req;
+  }
+  for (const [r, batch] of [
+    [a, a],
+    [null, a],
+    [null, b],
+    [null, null],
+    [a, b],
+  ]) {
+    await q(
+      'insert into purchase_entries(purchase_request_id,supplier_id,quantity,unit_price,created_by) values($1,$2,7,51,$3)',
+      [await request(r, batch), vendor, user],
+    );
+  }
+  const one = await connect(user);
+  assert.equal((await one.query('select * from purchase_entries')).rowCount, 2);
+  assert.equal((await one.query('select * from list_company_purchases($1)', [a])).rowCount, 2);
+  await assert.rejects(one.query('select * from list_company_purchases($1)', [b]), {
+    code: '42501',
+  });
+  console.log('HIST-02 HIST-06 RLS e origens OK');
+  assert.deepEqual((await q(file('scripts/count-company-purchases.sql'))).rows, [
+    { status: 'active', recovered: '3', unresolved: '2' },
+  ]);
+  console.log('HIST-07 contagem OK');
+} finally {
+  await Promise.all(clients.map((c) => c.end()));
+  if (started) run('pg_ctl', '-D', join(dir, 'db'), '-m', 'fast', '-w', 'stop');
+  rmSync(dir, { recursive: true });
+}
