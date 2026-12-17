@@ -44,6 +44,36 @@ try {
       return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
     if (name === 'suppliers') return reply([{ id: 's', legal_name: 'Potencial' }]);
 
+    if (name === 'classify_seller_request' || name === 'classify_seller_requests') {
+      const ids = body.targets ?? [body.target];
+      for (const r of requests)
+        if (ids.includes(r.id))
+          Object.assign(r, { supplier_id: 's', batch_id: 'batch', batch_status: 'open' });
+      return reply({ classified_count: ids.length });
+    }
+    if (name === 'list_supplier_budgets')
+      return reply([
+        {
+          id: 'master',
+          batch_id: 'batch',
+          supplier_id: 's',
+          supplier_name: 'Master',
+          original_filename: 'master.pdf',
+          created_at: '2026-12-17',
+          items: [
+            {
+              id: 'row',
+              supplier_code: '226040072',
+              description: 'Master',
+              line_number: 1,
+              quantity: 336,
+              unit_price: '2.78',
+              line_total: '934.42',
+              decision: 'accepted',
+            },
+          ],
+        },
+      ]);
     if (name === 'list_company_purchases')
       return reply(
         [1, 2].map((n) => ({
@@ -142,6 +172,51 @@ try {
   await page.getByText('SOL-000123', { exact: true }).nth(1).waitFor();
   assert.equal(await page.getByText('id-interno').count(), 0);
   console.log('SOL-01 código exibido em ambas as parcelas');
+  const products = ['A', 'B', 'C'].map((id) => ({
+    ...requests[0],
+    id,
+    description: 'Produto ' + id,
+    status: 'open',
+    suggested_supplier_id: 's',
+  }));
+  requests.splice(0, requests.length, ...products);
+  await page.goto(base + 'solicitacoes-recebidas');
+  await page.locator('summary').filter({ hasText: 'Cliente teste' }).click();
+  await button('Confirmar fornecedor').first().click();
+  await page
+    .getByText('1 item classificado para Potencial. Agora aparece em Lotes de compra.', {
+      exact: true,
+    })
+    .first()
+    .waitFor();
+  for (const suffix of ['B', 'C'])
+    await page
+      .locator('li')
+      .filter({ hasText: 'Produto ' + suffix })
+      .locator('input[type=checkbox]')
+      .check();
+  await page.getByRole('combobox', { name: 'Fornecedor efetivo para itens selecionados' }).click();
+  await page.getByRole('option', { name: 'Potencial' }).click();
+  await button('Classificar selecionados').click();
+  await page
+    .getByText('2 itens classificados para Potencial. Agora aparecem em Lotes de compra.', {
+      exact: true,
+    })
+    .first()
+    .waitFor();
+  console.log('CHECK-01 quantidade, fornecedor e destino OK');
+  await page.goto(base + 'orcamentos');
+  const article = page.locator('article').filter({ hasText: '226040072' });
+  const content = (await article.innerText()).replace(/\s+/g, ' ');
+  for (const label of [
+    'Quantidade 336',
+    'Valor unitário R$ 2,78',
+    'Total no PDF R$ 934,42',
+    'Total calculado R$ 934,08',
+    'difere do total calculado em R$ 0,34',
+  ])
+    assert.ok(content.includes(label), label);
+  console.log('CHECK-02 Master 226040072 diferença de R$ 0,34 OK');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(-700));
   throw e;

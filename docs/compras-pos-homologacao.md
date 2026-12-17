@@ -23,3 +23,24 @@ O teste SQL inicia PostgreSQL em porta local temporária. Usa um subconjunto do 
 ## Backlog da Feature 09
 
 Em Conferência, distinguir Aguardando compra, Compra parcial, Aguardando recebimento, Recebimento parcial e Atendido. Mostrar separadamente quantidades a comprar, compradas sem recebimento, recebidas e alocadas e saldo de atendimento. Exibir pendências simultâneas, filtros e indicadores. Manter prioridade por lote e separação entre compra, recebimento e alocação.
+
+## Complemento da PR #7
+
+A aplicação destas três migrations depende de autorização explícita. Aplicar na ordem, antes do novo frontend. Na homologação, as duas migrations anteriores de compras já foram aplicadas.
+
+1. `20261217150000_master_sales.sql` habilita cadastro, consulta de fornecedores e identificação do autor no histórico. Mantém os limites de acesso dos perfis operacionais.
+2. `20261217151000_sales_interventions.sql` valida empresa, autoria, bloqueios e cancelamento integral. O Master precisa enviar a empresa no cancelamento individual. A assinatura antiga permanece para os perfis operacionais autorizados. Cancelamento e edição compartilham a trava do envio. A auditoria existente registra o executor autenticado.
+3. `20261217152000_request_codes.sql` cria a tabela interna `request_codes`, uma sequência e um gatilho diferido. A carga inicial exige uma trava temporária contra escritas em `purchase_requests`, com limite de espera de três segundos. Conflitos de empresa no mesmo envio interrompem a migração. Nenhuma compra ou solicitação precisa ser regravada.
+
+O código SOL tem no mínimo seis dígitos. A sequência global admite saltos. O envio original determina o código comum. Sem envio, o UUID do produto solicitado determina uma origem individual. A função de histórico mantém o UUID em `request` e acrescenta `request_code`. Ao reverter a aplicação, preservar o mapa e a sequência para não renumerar.
+
+### Testes isolados
+
+Com as ferramentas locais da seção anterior, executar `node scripts/check-master-sales-db.mjs` e `node scripts/check-master-sales-ui.mjs`. O primeiro usa PostgreSQL temporário com parte do schema do projeto e identidade simulada. O segundo usa Chrome com API simulada.
+
+### Homologação após autorização
+
+- Com o Master, abrir Vendas, cadastrar dois produtos fictícios, localizar o envio no histórico e voltar a Compras.
+- Em solicitação de teste de outro vendedor, editar um item elegível. Conferir autor original e executor no registro de auditoria.
+- Em envio misto, conferir bloqueio do cancelamento integral e permitir apenas o produto elegível. Em envio totalmente aberto, testar o modal de cancelamento e a persistência.
+- Em Compras efetivadas, comparar códigos entre produtos e parcelas. Recarregar e trocar a empresa. Conferir estabilidade e ausência de dados cruzados.
