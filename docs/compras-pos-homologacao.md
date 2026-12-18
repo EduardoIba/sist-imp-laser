@@ -2,7 +2,7 @@
 
 ## Implantação
 
-Aplicar em ordem 20261217090000_company_history.sql e 20261217091000_purchase_validation.sql antes do frontend. A primeira migração restringe leitura direta de purchase_entries e publica list_company_purchases. A segunda substitui record_company_purchase. Nenhuma regrava compras históricas. O fluxo legado continua usando load_buyer_workspace.
+Em homologação já foram aplicadas, em ordem, 20261217090000_company_history.sql e 20261217091000_purchase_validation.sql antes do frontend. A primeira migração restringe leitura direta de purchase_entries e publica list_company_purchases. A segunda substitui record_company_purchase. Nenhuma regrava compras históricas. O fluxo legado continua usando load_buyer_workspace.
 
 Em Compras, abra Registros de compras e selecione Compras efetivadas. Confira a empresa ativa. Cada parcela aparece separadamente. A data ausente não é inferida da criação. Cadastros sem cópia histórica mostram os nomes atuais. Na ausência de referência interna, a aba identifica o código do orçamento quando há uma única referência confirmada para a solicitação, empresa, lote e fornecedor. Esse código não constitui vínculo entre compra e orçamento. O relatório administrativo scripts/count-company-purchases.sql separa origens comprovadas e inconclusivas por status. Executar apenas com permissão de leitura global. A contagem mede elegibilidade no momento da consulta.
 
@@ -26,7 +26,7 @@ Em Conferência, distinguir Aguardando compra, Compra parcial, Aguardando recebi
 
 ## Complemento da PR #7
 
-A aplicação destas três migrations depende de autorização explícita. Aplicar na ordem, antes do novo frontend. Na homologação, as duas migrations anteriores de compras já foram aplicadas.
+As três migrations abaixo também foram aplicadas em homologação. Em novo ambiente, respeite a sequência antes de publicar o frontend. Consulte o [HANDOVER](HANDOVER.md) para verificação e aceite pendente.
 
 1. `20261217150000_master_sales.sql` habilita cadastro, consulta de fornecedores e identificação do autor no histórico. Mantém os limites de acesso dos perfis operacionais.
 2. `20261217151000_sales_interventions.sql` valida empresa, autoria, bloqueios e cancelamento integral. O Master precisa enviar a empresa no cancelamento individual. A assinatura antiga permanece para os perfis operacionais autorizados. Cancelamento e edição compartilham a trava do envio. A auditoria existente registra o executor autenticado.
@@ -38,7 +38,7 @@ O código SOL tem no mínimo seis dígitos. A sequência global admite saltos. O
 
 Com as ferramentas locais da seção anterior, executar `node scripts/check-master-sales-db.mjs` e `node scripts/check-master-sales-ui.mjs`. O primeiro usa PostgreSQL temporário com parte do schema do projeto e identidade simulada. O segundo usa Chrome com API simulada.
 
-### Homologação após autorização
+### Homologação manual pendente
 
 - Com o Master, abrir Vendas, cadastrar dois produtos fictícios, localizar o envio no histórico e voltar a Compras.
 - Em solicitação de teste de outro vendedor, editar um item elegível. Conferir autor original e executor no registro de auditoria.

@@ -227,7 +227,7 @@ create trigger guard_closed_lot_request before update or delete on purchase_requ
   assert.equal(stockRows.length, 3);
   assert.equal(new Set(stockRows.map((r) => r.request_code)).size, 1);
   assert.deepEqual(await history(b), []);
-  console.log('SOL-01 cinco parcelas, três origens, UUID preservado');
+  console.log('SOL-01 dados sintéticos locais: cinco parcelas, três origens, UUID preservado');
   const duplicate = (
     await seller.client.query('select create_or_update_seller_request($1,$2) as id', [
       a,
