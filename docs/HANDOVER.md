@@ -2,15 +2,15 @@
 
 Revisão de 18/12/2026 · [PR #7](https://github.com/EduardoIba/sist-imp-laser/pull/7) · base `main` em `1457238` · código revisado em `f3d0451`.
 
-A aplicação acompanha pedidos internos de produtos, cotação, compra e conferência de NF-e por empresa. O banco de homologação já recebeu as cinco migrations da PR. Os fluxos principais de 04, 06 e 07 tiveram aprovação manual. **Master em Vendas e códigos SOL aguardam homologação manual.** Comece pelo roteiro ao final. Confira a versão do frontend, pois o banco atualizado sozinho não muda o menu.
+A aplicação acompanha pedidos internos de produtos, cotação, compra e conferência de NF-e por empresa. O banco de homologação já recebeu as cinco migrations da PR. Os fluxos principais de 04, 06 e 07 tiveram aprovação manual. **Master em Vendas e códigos SOL aguardam homologação manual.** O responsável autorizou a integração antes da homologação geral. Comece pela configuração local e pelo planejamento abaixo. Confira a versão do frontend, pois o banco atualizado sozinho não muda o menu.
 
 ## Primeira execução
 
-Use Git, Node 24 e npm. Enquanto a PR estiver aberta, use a branch abaixo em um clone limpo. Após a integração use a base atualizada.
+Use Git, Node 24 e npm. Após a integração da PR #7, obtenha a entrega pela main. Para clone novo, use os comandos abaixo. Quem já tem o projeto deve conferir git status, preservar o trabalho local e usar git switch main seguido de git pull --ff-only origin main antes de instalar.
 
 ```powershell
-git fetch origin
-git switch fix/pos-homologacao-compras-04-06-07
+git clone --branch main https://github.com/EduardoIba/sist-imp-laser.git
+cd sist-imp-laser
 npm.cmd ci
 npm.cmd run dev -- --host 127.0.0.1
 ```
@@ -22,7 +22,7 @@ VITE_SUPABASE_URL=
 VITE_SUPABASE_PUBLISHABLE_KEY=
 ```
 
-O build conectado usa `npm.cmd run build -- --mode development`. O build padrão não carrega esse arquivo. Confira o destino antes de publicar `dist/`. Em hospedagem SPA, encaminhe rotas internas para `index.html`. Não rode provisionamento de Master na instalação cotidiana.
+Para verificar uma instalação limpa sem configuração externa, execute `npm.cmd test` e `npm.cmd run build`. O build conectado usa `npm.cmd run build -- --mode development`. O build padrão não carrega esse arquivo. Confira o destino antes de publicar `dist/`. Em hospedagem SPA, encaminhe rotas internas para `index.html`. Não rode provisionamento de Master na instalação cotidiana.
 
 ### Serviços opcionais
 
@@ -125,22 +125,39 @@ node scripts/check-master-sales-ui.mjs
 
 Veja [CHANGELOG](CHANGELOG.md) e [guia operacional](compras-pos-homologacao.md). Existem especificações locais em `.specs/features/pos-homologacao-compras/` e `.specs/features/master-vendas-sol/` com context.md, spec.md, design.md, tasks.md, proofs.md e verification.md. A pasta .specs é ignorada pelo Git e pode conter material privado. Este guia consolida as decisões para clones novos. Não publique a pasta inteira.
 
-| Feature | Estado e próxima ação                                                                                                               |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 01      | Empresas e acessos implementados. Conferir vínculos ao provisionar usuários.                                                        |
-| 02      | Navegação e permissões presentes. Correspondência com o número do backlog a confirmar.                                              |
-| 03      | Vendas e histórico presentes. Correspondência com o número do backlog a confirmar.                                                  |
-| 04      | Classificação implementada e fluxo principal homologado. Feedback adicional verificado com API simulada.                            |
-| 05      | Gestão de fornecedores implementada.                                                                                                |
-| 06      | Compras efetivas e parciais homologadas no fluxo principal. Exibição SOL aguarda aceite manual.                                     |
-| 07      | Associação de orçamento implementada e fluxo principal homologado. Divergência de R$ 0,34 coberta por automação.                    |
-| 08      | Fora desta PR. Recuperar a especificação original e acordar escopo e critérios antes de desenvolver.                                |
-| 09      | Somente backlog. Especificar pendências simultâneas, filtros e saldos a comprar, receber e alocar, respeitando prioridade por lote. |
-| 10      | Revisão global adiada. Confirmar escopo com o responsável e inventariar fluxos e tamanhos de tela antes de alterar a interface.     |
+| Feature oficial                                                                     | Estado da entrega                                                                                    |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 01 · Empresas e acessos                                                             | Implementada. Conferir vínculos ao provisionar usuários.                                             |
+| 02 · Sidebar, navegação e permissões                                                | Implementada. Verificar perfis e acesso direto às rotas no ciclo geral.                              |
+| 03 · Vendas e histórico de solicitações                                             | Implementada. Master em Vendas aguarda validação integrada.                                          |
+| 04 · Solicitações recebidas e classificação                                         | Implementada e homologada no fluxo principal. Feedback adicional coberto em Chrome com API simulada. |
+| 05 · Gestão de fornecedores                                                         | Implementada.                                                                                        |
+| 06 · Confirmação de compras integrais e parciais                                    | Implementada e homologada no fluxo principal. SOL aguarda validação visual.                          |
+| 07 · Orçamentos e associação de produtos                                            | Implementada e homologada no fluxo principal. Caso de R$ 0,34 coberto por automação.                 |
+| 08 · Integração fiscal com Meu Danfe e importação manual de XML                     | Pendente. Reaproveitar os componentes fiscais existentes.                                            |
+| 09 · Conferência física, divergências, alocação, pendências, histórico e relatórios | Pendente. Há funcionalidades anteriores de Conferência a inventariar.                                |
+| 10 · Revisão geral de filtros, notificações e usabilidade                           | Pendente.                                                                                            |
 
-Para 01, 02, 03 e 05 não há aceite manual documentado nesta entrega. A numeração de 02 e 03 é provisória. Não iniciar 08 a 10 com base apenas nesta tabela.
+Não há aceite manual documentado nesta entrega para 01, 02, 03 e 05. A conclusão da implementação de 01 a 07 não equivale à homologação integral.
 
-## Aceite manual pendente da PR #7
+### PRs funcionais restantes em ordem recomendada
+
+A ordem segue o escopo oficial, as especificações disponíveis, o [guia MeuDanfe](entrega-meudanfe.md) e o [backlog de pendências](compras-pos-homologacao.md). Não foi localizado um plano original completo com IDs futuros de PR. Os números abaixo designam features. O GitHub atribuirá os números das PRs quando abertas.
+
+- **Feature 08** depende da empresa ativa, permissões, cadastro fiscal e configuração da Edge Function. Comparar a implementação existente com o fluxo esperado de consulta por chave e upload manual de XML. Validar CNPJ, duplicidade e tratamento de indisponibilidade antes de entregar a nota à Conferência.
+- **Feature 09** depende da entrada fiscal da 08 e de pedidos, lotes e compras das 03 a 07. Consolidar conferência física, divergências, alocação por prioridade de lote, histórico e relatórios. Distinguir Aguardando compra, Compra parcial, Aguardando recebimento, Recebimento parcial e Atendido. Expor separadamente saldo a comprar, comprado sem recebimento, recebido, alocado e saldo de atendimento. Incluir pendências simultâneas e indicadores.
+- **Feature 10** depende dos fluxos estabilizados de 01 a 09. Revisar filtros, mensagens e usabilidade por perfil e empresa, verificando consistência entre telas e preservação dos bloqueios.
+
+### Observações para homologação geral futura
+
+Após concluir o planejamento, percorrer o sistema desde o acesso e seleção de empresa até Vendas, classificação, orçamento, compras, XML, conferência e relatórios. Registrar versão, empresa, perfil, passos, resultado esperado e observado e evidências sem dados pessoais. Triar problemas para correção posterior. Estas observações não exigem PRs próprias nesta etapa.
+
+- Homologar o Master integrado em Vendas e a apresentação visual de SOL conforme roteiro abaixo.
+- Rever os testes legados de login e importação descritos em Validação e limites. As etapas posteriores às falhas seguem sem cobertura desses scripts.
+- Avaliar o aviso de pacotes do frontend acima de 500 kB e o custo de carregamento antes de otimizar.
+- Validar permissões cruzadas, saldos parciais, feedback de classificação, releitura de PDF e divergência financeira. Verificar serviços fiscais em ambiente autorizado, sem emissão de eventos reais.
+
+## Roteiro manual dos últimos ajustes
 
 Use dados fictícios em empresa autorizada. Registre versão, perfil, empresa, resultado e evidência sem dados pessoais.
 
@@ -148,4 +165,4 @@ Use dados fictícios em empresa autorizada. Registre versão, perfil, empresa, r
 2. Edite um item elegível de outro vendedor. Verifique autor e vendedor originais e o executor na auditoria. Teste cancelamento integral em envio fictício totalmente aberto.
 3. Em envio misto, confira bloqueio de edição do comprado e do cancelamento integral. Cancele apenas o produto elegível de teste.
 4. Confira os códigos em Compras efetivadas, recarregue e filtre. Compare com a consulta acima se houve movimentos posteriores. Troque a empresa e verifique ausência de registros cruzados.
-5. Repita com vendedor e comprador para conferir limites de perfil. Registre o aceite ou abra defeitos antes da decisão de merge.
+5. Repita com vendedor e comprador para conferir limites de perfil. Registre os resultados e as divergências para a rodada de correções.

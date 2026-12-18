@@ -32,13 +32,18 @@ As cinco migrations da PR estão aplicadas em homologação. Os complementos Mas
 ## Base anterior
 
 - **01** · Cadastro de empresas e gestão de acessos, perfis e vínculos.
-- **02 e 03** · Navegação por perfil, solicitações de Vendas com vários itens e histórico. A divisão exata entre os dois números depende do backlog original.
+- **02** · Sidebar, navegação e permissões por perfil.
+- **03** · Vendas e histórico de solicitações com vários itens por envio.
 - **04** · Caixa de solicitações recebidas, classificação por fornecedor e lotes de compra.
 - **05** · Cadastro e manutenção de fornecedores.
-- **06** · Lotes fechados, compras parciais e acompanhamento de saldo.
+- **06** · Confirmação de compras integrais e parciais em lotes fechados e acompanhamento de saldo.
 - **07** · Importação de orçamentos de fornecedor, comparação e associação de produtos.
 - **Conferência existente** · XML, validação fiscal, distribuição, histórico, ocorrências e relatórios. Integrações externas dependem da configuração de cada serviço.
 
 ## Fora da entrega
 
-08 sem especificação confirmada nesta revisão. 09 permanece no backlog de Conferência e Pendências. 10 permanece adiada. Nenhuma das três foi iniciada nesta PR.
+A implementação de 01 a 07 foi liberada para integração. Permanecem planejadas, em sequência, as Features 08 (integração fiscal com Meu Danfe e importação manual de XML), 09 (conferência física, divergências, alocação, pendências, histórico e relatórios) e 10 (revisão geral de filtros, notificações e usabilidade). Nenhuma delas foi iniciada nesta PR.
+
+### Homologação geral futura
+
+O aceite integrado do Master em Vendas e a validação visual de SOL foram adiados para o ciclo completo após a Feature 10. Rever nesse ciclo os testes legados de login e importação e o aviso de tamanho dos pacotes. O [roteiro de continuidade](HANDOVER.md#observações-para-homologação-geral-futura) distingue testes reais e simulados e orienta o registro de problemas para correção posterior.

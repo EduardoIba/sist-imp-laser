@@ -4,7 +4,13 @@ Aplicação React e Vite para Vendas, Compras e Conferência de NF-e por empresa
 
 **Comece pelo [guia de continuidade](docs/HANDOVER.md)** para configurar o Supabase, entender os fluxos e executar a validação. Consulte o [histórico por feature](docs/CHANGELOG.md) e o [guia de Compras](docs/compras-pos-homologacao.md).
 
-Em 18/12/2026, as cinco migrations da PR #7 estão aplicadas em homologação. Master em Vendas e códigos SOL aguardam homologação manual. As seções sobre o modo local e marcos de testes antigos descrevem o histórico do produto.
+Em 18/12/2026, as cinco migrations da PR #7 estão aplicadas em homologação. A implementação das Features 01 a 07 está concluída nesta entrega. Master em Vendas e códigos SOL ficam para a homologação geral após as Features 08 a 10. As seções sobre o modo local e marcos de testes antigos descrevem o histórico do produto.
+
+## Continuidade pela main
+
+Para um clone novo, execute `git clone https://github.com/EduardoIba/sist-imp-laser.git` e entre em `sist-imp-laser`. Para atualizar uma cópia existente, preserve mudanças locais, execute `git switch main` e `git pull --ff-only origin main`. Siga a seção Executar.
+
+**Ordem recomendada** · 08 Integração fiscal com Meu Danfe e importação manual de XML → 09 Conferência física, divergências, alocação, pendências, histórico e relatórios → 10 Revisão geral de filtros, notificações e usabilidade. Há código fiscal e de conferência anterior à entrega. Consulte a [matriz oficial e os próximos trabalhos](docs/HANDOVER.md#backlog-e-especificações) e as [observações para homologação geral](docs/HANDOVER.md#observações-para-homologação-geral-futura).
 
 ## Organização do projeto
 
