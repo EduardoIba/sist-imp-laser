@@ -33,8 +33,11 @@ As migrações e demais arquivos SQL existentes são mantidos sem reformatar.
 
 ```powershell
 npm.cmd ci
+npm.cmd --prefix services/sefaz-connector ci
 npm.cmd run dev -- --host 127.0.0.1
 ```
+
+A suíte da raiz também descobre os testes do conector SEFAZ. Instale as dependências nos dois diretórios antes de executar `npm.cmd test`. Não é preciso iniciar o serviço para os testes locais.
 
 Abra o endereço informado pelo Vite. Use Node.js 24 e npm. Para compilar: npm.cmd run build (saída em dist). Abrir index.html diretamente não inicia o aplicativo.
 

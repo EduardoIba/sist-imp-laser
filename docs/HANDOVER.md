@@ -12,8 +12,11 @@ Use Git, Node 24 e npm. Após a integração da PR #7, obtenha a entrega pela ma
 git clone --branch main https://github.com/EduardoIba/sist-imp-laser.git
 cd sist-imp-laser
 npm.cmd ci
+npm.cmd --prefix services/sefaz-connector ci
 npm.cmd run dev -- --host 127.0.0.1
 ```
+
+A suíte da raiz também descobre os testes do conector SEFAZ. Instale as dependências nos dois diretórios antes de executar `npm.cmd test`. Não é preciso iniciar o serviço para os testes locais.
 
 Abra a URL do Vite. Sem configuração de nuvem, o modo legado usa localStorage e cobre apenas Compras. Para testar a aplicação empresarial, obtenha uma conta de teste, autorização para a empresa e os valores públicos do projeto. Crie `.env.development` na raiz, preencha os dois campos e reinicie o Vite.
 
@@ -104,9 +107,10 @@ group by c.number order by c.number;
 ## Validação e limites
 
 ```powershell
+npm.cmd ci
+npm.cmd --prefix services/sefaz-connector ci
 npm.cmd test
 npm.cmd run build -- --mode development
-npm.cmd --prefix services/sefaz-connector ci
 npm.cmd --prefix services/sefaz-connector test
 npm.cmd install --prefix .specs/tools --ignore-scripts @embedded-postgres/windows-x64@19.0.0-beta.20 pg@8.23.1 playwright-core@1.66.0
 node scripts/check-company-purchases-db.mjs
