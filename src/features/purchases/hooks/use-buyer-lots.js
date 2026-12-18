@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { latestLoad, submitPurchase } from '../domain/companyPurchase.js';
+import { toast } from 'sonner';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 export function useBuyerLots(api, companyId) {
   const [requests, setRequests] = useState([]);
@@ -9,17 +11,28 @@ export function useBuyerLots(api, companyId) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const latest = useMemo(latestLoad, []);
+  const lock = useRef(false);
+  const [stale, setStale] = useState(false);
   async function load() {
-    const [rows, vendors] = await Promise.all([
-      api.rpc('seller_request_details', { target_company: companyId }),
-      api.select('suppliers', {
-        select: 'id,legal_name,trade_name',
-        is_active: 'eq.true',
-        order: 'legal_name',
-      }),
-    ]);
-    setRequests(rows);
-    setSuppliers(vendors);
+    const current = latest();
+    try {
+      const [rows, vendors] = await Promise.all([
+        api.rpc('seller_request_details', { target_company: companyId }),
+        api.select('suppliers', {
+          select: 'id,legal_name,trade_name',
+          is_active: 'eq.true',
+          order: 'legal_name',
+        }),
+      ]);
+      if (!current()) return;
+      if (!Array.isArray(rows) || !Array.isArray(vendors)) throw Error('Resposta incompleta');
+      setRequests(rows);
+      setSuppliers(vendors);
+      setStale(false);
+    } catch (e) {
+      if (current()) throw e;
+    }
   }
 
   useEffect(() => {
@@ -27,6 +40,9 @@ export function useBuyerLots(api, companyId) {
     load()
       .catch((failure) => setError(failure.message))
       .finally(() => setLoading(false));
+    return () => {
+      latest();
+    };
   }, [api, companyId]);
 
   async function runMutation(action) {
@@ -50,14 +66,25 @@ export function useBuyerLots(api, companyId) {
     suppliers.find((supplier) => supplier.id === row.suggested_supplier_id)?.id ||
     '';
 
-  const classify = (row) =>
-    runMutation(() =>
-      api.rpc('classify_seller_request', {
-        target: row.id,
-        target_supplier: classification(row),
-      }),
+  function reportClassification(count, supplierId) {
+    const supplier = suppliers.find((item) => item.id === supplierId);
+    const name = supplier?.trade_name || supplier?.legal_name || 'fornecedor selecionado';
+    const message =
+      count === 1
+        ? `1 item classificado para ${name}. Agora aparece em Lotes de compra.`
+        : `${count} itens classificados para ${name}. Agora aparecem em Lotes de compra.`;
+    setFeedback(message);
+    toast.success(message);
+  }
+  async function classify(row) {
+    const supplierId = classification(row);
+    setFeedback('');
+    const done = await runMutation(() =>
+      api.rpc('classify_seller_request', { target: row.id, target_supplier: supplierId }),
     );
-
+    if (done) reportClassification(1, supplierId);
+    return done;
+  }
   async function classifyMany(ids, supplierId) {
     setBusy(true);
     setError('');
@@ -68,11 +95,7 @@ export function useBuyerLots(api, companyId) {
         target_supplier: supplierId,
       });
       await load();
-      const supplier = suppliers.find((item) => item.id === supplierId);
-      const name = supplier?.trade_name || supplier?.legal_name || 'fornecedor selecionado';
-      setFeedback(
-        `${result.classified_count} ${result.classified_count === 1 ? 'item classificado' : 'itens classificados'} para ${name}. Agora aparecem em Lotes de compra.`,
-      );
+      reportClassification(result.classified_count, supplierId);
       return true;
     } catch (failure) {
       setError(failure.message);
@@ -83,19 +106,27 @@ export function useBuyerLots(api, companyId) {
   }
 
   const close = (batchId) => runMutation(() => api.rpc('close_purchase_lot', { target: batchId }));
-  async function registerPurchase(row, quantity, price, operationId) {
-    const saved = await runMutation(() =>
-      api.rpc('record_company_purchase', {
-        target: row.id,
-        purchased_quantity: quantity,
-        paid_unit_price: price,
-        operation_id: operationId,
-      }),
-    );
-    if (saved) setFeedback('Compra efetiva registrada. Saldos e histórico foram atualizados.');
-    return saved;
+  async function registerPurchase(payload) {
+    if (lock.current || stale) return;
+    setBusy(true);
+    setError('');
+    setFeedback('');
+    try {
+      const result = await submitPurchase(
+        lock,
+        () => api.rpc('record_company_purchase', payload),
+        load,
+      );
+      if (result.saved) {
+        setFeedback(result.message);
+        toast.success(result.message);
+        if (result.stale) setStale(true);
+      } else toast.error(result.error);
+      return result;
+    } finally {
+      setBusy(false);
+    }
   }
-
   const groups = useMemo(() => {
     const grouped = new Map();
     requests.forEach((row) => {
@@ -126,6 +157,7 @@ export function useBuyerLots(api, companyId) {
     classify,
     classifyMany,
     close,
+    stale,
     registerPurchase,
   };
 }

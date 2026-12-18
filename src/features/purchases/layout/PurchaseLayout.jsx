@@ -20,6 +20,7 @@ const filterScreens = new Set([
 export default function PurchaseLayout({ title, beforeFilters, children }) {
   const { screen, setActiveScreen } = useSidebarNavigation();
   const {
+    requestsView,
     boot,
     api,
     company,
@@ -65,21 +66,21 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
           >
             {screen !== SCREEN.BUYER_NEW_REQUEST && (
               <div className="buy-header-controls">
-              <Button
-                className="primary"
-                onClick={() => {
-                  setSelectedIds([]);
-                  setOrderGroups(null);
-                  setEditing(null);
-                  setForm(empty());
-                  setActiveScreen(SCREEN.BUYER_NEW_REQUEST);
-                }}
-              >
-                <div className="flex gap-2 items-center text-sm font-semibold">
-                  <Plus />
-                  Nova solicitação
-                </div>
-              </Button>
+                <Button
+                  className="primary"
+                  onClick={() => {
+                    setSelectedIds([]);
+                    setOrderGroups(null);
+                    setEditing(null);
+                    setForm(empty());
+                    setActiveScreen(SCREEN.BUYER_NEW_REQUEST);
+                  }}
+                >
+                  <div className="flex gap-2 items-center text-sm font-semibold">
+                    <Plus />
+                    Nova solicitação
+                  </div>
+                </Button>
               </div>
             )}
           </WorkspacePageHeader>
@@ -88,37 +89,41 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
           )}
           {beforeFilters}
           {sessionError && <SonnerAlert message={sessionError} />}
-          {filterScreens.has(screen) && (
-            <div className="filters">
-              <label>
-                Período
-                <SelectField value={period} onChange={(event) => setPeriod(event.target.value)}>
-                  <option value="hoje">Hoje</option>
-                  <option value="mes">Este mês</option>
-                  <option value="todos">Todo o histórico</option>
-                  {period === 'personalizado' && (
-                    <option value="personalizado">Período personalizado</option>
-                  )}
-                </SelectField>
-              </label>
-              <label>
-                Fornecedor
-                <SelectField value={supplier} onChange={(event) => setSupplier(event.target.value)}>
-                  {['Todos', ...suppliers].map((name) => (
-                    <option key={name}>{name}</option>
-                  ))}
-                </SelectField>
-              </label>
-              <label className="grow">
-                Pesquisar
-                <Input
-                  value={filter}
-                  onChange={(event) => setFilter(event.target.value)}
-                  placeholder="Cliente, vendedor ou produto"
-                />
-              </label>
-            </div>
-          )}
+          {filterScreens.has(screen) &&
+            !(screen === SCREEN.BUYER_REQUESTS && requestsView === 'purchases') && (
+              <div className="filters">
+                <label>
+                  Período
+                  <SelectField value={period} onChange={(event) => setPeriod(event.target.value)}>
+                    <option value="hoje">Hoje</option>
+                    <option value="mes">Este mês</option>
+                    <option value="todos">Todo o histórico</option>
+                    {period === 'personalizado' && (
+                      <option value="personalizado">Período personalizado</option>
+                    )}
+                  </SelectField>
+                </label>
+                <label>
+                  Fornecedor
+                  <SelectField
+                    value={supplier}
+                    onChange={(event) => setSupplier(event.target.value)}
+                  >
+                    {['Todos', ...suppliers].map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </SelectField>
+                </label>
+                <label className="grow">
+                  Pesquisar
+                  <Input
+                    value={filter}
+                    onChange={(event) => setFilter(event.target.value)}
+                    placeholder="Cliente, vendedor ou produto"
+                  />
+                </label>
+              </div>
+            )}
           {children}
           {occurrences}
         </main>

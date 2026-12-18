@@ -75,28 +75,35 @@ test('cada perfil recebe somente destinos autorizados; administrador recebe todo
 test('Sidebar deriva role, tela ativa e opções do contexto sem props', () => {
   const markup = render(ROLE.ADMINISTRATOR);
   assert.match(markup, /Visão geral/);
-  assert.doesNotMatch(markup, /Painel de conferência|Empresas e acessos/);
+  const activePanel = markup.match(
+    /<div[^>]*role="region"[^>]*aria-hidden="false"[^>]*>(.*?)<\/section>/s,
+  )?.[1];
+  assert.match(activePanel, /Visão geral/);
+  assert.doesNotMatch(activePanel, /Painel de conferência|Empresas e acessos/);
   assert.match(markup, /Administrador/);
   assert.equal((markup.match(/aria-current="page"/g) || []).length, 1);
   assert.match(markup, /aria-current="page"[^>]*>Visão geral<\/button>/);
 });
 
-test('A rota direta abre somente seu setor e relaciona o painel ao botão', () => {
+test('VEN-01 A rota direta abre somente seu setor e relaciona o painel ao botão', () => {
   for (const [url, group, label] of [
     ['/empresas-e-acessos', 'Administração', 'Empresas e acessos'],
     ['/lotes-de-compra', 'Compras', 'Lotes de compra'],
+    ['/vendas/nova-solicitacao', 'Vendas', 'Nova solicitação'],
+    ['/minhas-solicitacoes', 'Vendas', 'Histórico'],
     ['/historico', 'Conferência', 'Histórico'],
   ]) {
     const markup = render(ROLE.ADMINISTRATOR, screenForPath(url));
     assert.equal((markup.match(/aria-expanded="true"/g) || []).length, 1);
-    assert.equal((markup.match(/aria-expanded="false"/g) || []).length, 2);
+    assert.equal((markup.match(/aria-expanded="false"/g) || []).length, 3);
     const trigger = markup.match(/<button[^>]*aria-expanded="true"[^>]*>/)?.[0];
     const id = trigger?.match(/aria-controls="([^"]+)"/)?.[1];
     assert.ok(id);
     assert.ok(markup.includes(`id="${id}" role="region" aria-labelledby="${id}-trigger"`));
     assert.ok(markup.includes(`data-current-sector="true">${group}`));
     assert.match(markup, new RegExp(`aria-current="page"[^>]*>${label}</button>`));
-    assert.doesNotMatch(markup, /Vendas|overflow-x-auto/);
+    assert.match(markup, /Vendas/);
+    assert.doesNotMatch(markup, /overflow-x-auto/);
   }
 });
 

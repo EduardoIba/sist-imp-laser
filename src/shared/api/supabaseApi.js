@@ -38,6 +38,7 @@ export function createSupabaseApi(url, key, accessToken) {
         ),
         {
           status: response.status,
+          code: data?.code,
           retryAfter: response.headers.get('Retry-After'),
         },
       );

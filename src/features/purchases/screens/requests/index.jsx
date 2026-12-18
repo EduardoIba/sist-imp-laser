@@ -6,11 +6,17 @@ import OrderMessages from '@/features/purchases/components/OrderMessages.jsx';
 import Table from '@/features/purchases/components/RequestTable.jsx';
 import PurchaseLayout from '../../layout/PurchaseLayout.jsx';
 import { usePurchases } from '../../workspace/PurchasesProvider.jsx';
+import CompanyPicker from '@/features/companies/components/CompanyPicker.jsx';
 import React from 'react';
+import CompanyHistory from '../../components/CompanyHistory.jsx';
 
 export default function RequestsScreen() {
   const {
+    companyOptions = [],
+    onCompanyChange,
     requestsView,
+    api,
+    company,
     setRequestsView,
     db,
     filteredRows,
@@ -68,8 +74,28 @@ export default function RequestsScreen() {
           >
             Histórico de solicitações
           </Button>
+          <Button
+            type="button"
+            role="tab"
+            aria-selected={requestsView === 'purchases'}
+            className={requestsView === 'purchases' ? 'active' : ''}
+            onClick={() => setRequestsView('purchases')}
+          >
+            Compras efetivadas
+          </Button>
         </div>
-        {requestsView === 'history' ? (
+        {requestsView === 'purchases' ? (
+          <>
+            {companyOptions.length > 1 && (
+              <CompanyPicker
+                companies={companyOptions}
+                company={company}
+                onSelect={onCompanyChange}
+              />
+            )}
+            <CompanyHistory key={company?.company_id} company={company?.company_id} api={api} />
+          </>
+        ) : requestsView === 'history' ? (
           <ImportHistory
             db={db}
             visibleRows={filteredRows}

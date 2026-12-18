@@ -1,0 +1,158 @@
+import { normalizeProductText } from '../../../shared/domain/productIdentity.js';
+
+const aliases = new Map();
+for (const group of [
+  'UNIVERSAL UNI',
+  'PRETO BLACK BK K',
+  'CIANO CYAN CY C',
+  'MAGENTA MG M',
+  'AMARELO YELLOW YL Y',
+  'COLORIDO COLORS COLOR CL TRICOLOR',
+  'AZUL BLUE',
+  'VERMELHO RED',
+  'CARTUCHO CART',
+  'XF XFULL',
+  'PRESSAO PRESSURE PRESSOR',
+  'ROLO ROLLER',
+  'SOLUCAO SOL',
+  'PIGMENTADA PIGMENTO PIGMENT',
+]) {
+  const [canonical, ...others] = group.split(' ');
+  for (const alias of others) aliases.set(alias, canonical);
+}
+const colors = ['PRETO', 'CIANO', 'MAGENTA', 'AMARELO', 'COLORIDO', 'AZUL', 'VERMELHO'];
+const families = ['CARTUCHO', 'ROLO', 'TONER', 'SOLUCAO', 'CILINDRO', 'PELICULA', 'FUSOR', 'TINTA'];
+const variants = [
+  'CORANTE',
+  'PIGMENTADA',
+  'ORIGINAL',
+  'COMPATIVEL',
+  'XL',
+  'XXL',
+  'PLUS',
+  'PRO',
+  'MAX',
+];
+
+function tokens(value) {
+  return (
+    normalizeProductText(value)
+      .replace(
+        /\b(\d+)[.,](\d{1,3})\s*L\b/g,
+        (_, whole, fraction) => Number(whole) * 1000 + Number(fraction.padEnd(3, '0')) + 'ML',
+      )
+      .replace(/\bC\//g, ' ')
+      .replace(/-([A-Z]+)\b/g, (suffix, word) =>
+        colors.includes(aliases.get(word) ?? word) ? ' ' + word : suffix,
+      )
+      .replace(/([A-Z0-9])-(?=[A-Z0-9])/g, '$1')
+      .replace(/(\d)\s+(ML|L|KG|G|XL|XXL)\b/g, '$1$2')
+      .match(/[A-Z0-9]+/g)
+      ?.map((word) => aliases.get(word) ?? word) ?? []
+  );
+}
+
+export function budgetIdentity(description, code) {
+  const words = new Set([...tokens(code), ...tokens(description)]);
+
+  const pick = (list) => list.filter((word) => words.has(word));
+  const volumes = [...words].filter((word) => /^\d+(ML|L|G|KG)$/.test(word));
+  const models = [...words].filter((word) => /\d/.test(word) && !volumes.includes(word));
+  return {
+    words,
+    models,
+    volumes: [
+      ...new Set(
+        volumes.map((value) =>
+          value.replace(/^(\d+)L$/, (_, litres) => Number(litres) * 1000 + 'ML'),
+        ),
+      ),
+    ],
+    colors: pick(colors),
+    family: pick(families)[0],
+    variants: pick(variants),
+  };
+}
+
+export function budgetAffinity(a, b) {
+  if (a.family && b.family && a.family !== b.family) return 'conflict';
+  for (const [first, second] of [
+    ['ORIGINAL', 'COMPATIVEL'],
+    ['CORANTE', 'PIGMENTADA'],
+    ['PRESSAO', 'AQUECIMENTO'],
+  ]) {
+    if ((a.words.has(first) && b.words.has(second)) || (a.words.has(second) && b.words.has(first)))
+      return 'conflict';
+  }
+  for (const key of ['colors', 'volumes']) {
+    if (
+      a[key].length > 1 ||
+      b[key].length > 1 ||
+      (a[key].length && b[key].length && a[key][0] !== b[key][0])
+    )
+      return 'conflict';
+  }
+  if (
+    b.variants.some((word) => !a.words.has(word)) ||
+    a.variants.some(
+      (word) => ['XL', 'XXL', 'PLUS', 'PRO', 'MAX'].includes(word) && !b.words.has(word),
+    )
+  )
+    return 'conflict';
+  if (a.models.length && b.models.length) {
+    if (b.colors.length > a.colors.length || b.volumes.length > a.volumes.length) return 'none';
+    // A bare model can omit the vendor prefix, never a digit or version suffix.
+    const agrees = b.models.every((model) =>
+      a.models.some(
+        (value) =>
+          value === model || (/^\d{3,}/.test(model) && value.replace(/^[A-Z]+/, '') === model),
+      ),
+    );
+    return agrees ? 'model' : 'conflict';
+  }
+  if (a.models.length || b.models.length || !a.family || a.family !== b.family) return 'none';
+  const shared = [...b.words].filter(
+    (word) =>
+      a.words.has(word) &&
+      word.length > 1 &&
+      !colors.includes(word) &&
+      !families.includes(word) &&
+      !b.volumes.includes(word) &&
+      !['DE', 'DO', 'DA', 'PARA', 'COM', 'SEM', 'UN', 'EM'].includes(word),
+  );
+  if (
+    a.family === 'TINTA' &&
+    shared.includes('UNIVERSAL') &&
+    a.colors.length &&
+    b.colors.length &&
+    a.volumes.length &&
+    b.volumes.length
+  )
+    return 'attributes';
+  if (a.family === 'SOLUCAO' && shared.includes('LIMPEZA') && a.volumes.length && b.volumes.length)
+    return 'attributes';
+  return shared.length >= 2 &&
+    ((a.colors.length && b.colors.length) || (a.volumes.length && b.volumes.length))
+    ? 'attributes'
+    : 'none';
+}
+
+// A suggestion can be useful even if the buyer still needs to check a variant.
+export function budgetDescriptionDiffers(description, requested, code) {
+  if (normalizeProductText(description) === normalizeProductText(requested)) return false;
+  const a = budgetIdentity(description, code);
+  const b = budgetIdentity(requested);
+  const affinity = budgetAffinity(a, b);
+  if (affinity === 'conflict') return true;
+  if (['model', 'attributes'].includes(affinity)) {
+    return (
+      a.colors.length !== b.colors.length ||
+      a.volumes.length !== b.volumes.length ||
+      a.variants.some((word) => !b.words.has(word))
+    );
+  }
+  const original = budgetIdentity(description);
+  return (
+    original.words.size !== b.words.size || [...original.words].some((word) => !b.words.has(word))
+  );
+}

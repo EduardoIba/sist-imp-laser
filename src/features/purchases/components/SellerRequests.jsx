@@ -7,6 +7,8 @@ import CompanyPicker from '@/features/companies/components/CompanyPicker.jsx';
 import Sidebar from '@/features/navigation/Sidebar.jsx';
 import { SCREEN } from '@/features/navigation/screens.js';
 import { useSidebarNavigation } from '@/features/navigation/use-sidebar-navigation.js';
+import { useConfirm } from '@/components/ui/confirm-provider.jsx';
+import { ROLE } from '@/shared/auth/roles.js';
 import { Plus } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSellerRequests } from '../hooks/use-seller-requests.js';
@@ -16,7 +18,8 @@ import { formatSellerMoney } from '../domain/sellerSubmissions.js';
 
 export default function SellerRequests({ api, company, companies = [], onCompanyChange, userId }) {
   const model = useSellerRequests(api, company.company_id, userId);
-  const { screen, navigateTo } = useSidebarNavigation();
+  const confirm = useConfirm();
+  const { role, screen, navigateTo } = useSidebarNavigation();
   const history = screen === SCREEN.SELLER_REQUESTS;
   const [bulkSupplier, setBulkSupplier] = useState('');
   const [focusKey, setFocusKey] = useState(null);
@@ -244,6 +247,20 @@ export default function SellerRequests({ api, company, companies = [], onCompany
               if (await navigateTo(SCREEN.SELLER_NEW_REQUEST)) model.edit(group);
             }}
             onCancel={model.cancel}
+            onCancelGroup={
+              role === ROLE.ADMINISTRATOR
+                ? async (group) => {
+                    if (
+                      await confirm(
+                        'Cancelar todos os produtos ativos da solicitação de ' +
+                          group.customer +
+                          '?',
+                      )
+                    )
+                      await model.cancelGroup(group.id);
+                  }
+                : undefined
+            }
           />
         )}
       </main>

@@ -4,6 +4,7 @@ import { normalizeProductText } from '@/shared/domain/productIdentity.js';
 import { History } from 'lucide-react';
 import React, { useState } from 'react';
 import {
+  canCancelSubmission,
   editableSellerItem,
   formatSellerMoney,
   recentSellerRequests,
@@ -30,6 +31,7 @@ function ItemDetails({ row, busy, onCancel }) {
           {requestStatus(row)}
         </span>
       </div>
+      {row.author_name && <span>Autor: {row.author_name}</span>}
       <dl className="grid min-w-0 gap-2 text-xs sm:grid-cols-2">
         <div>
           <dt>Quantidade</dt>
@@ -87,6 +89,7 @@ export default function SellerRequestHistory({
   busy,
   onEdit,
   onCancel,
+  onCancelGroup,
 }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -190,6 +193,20 @@ export default function SellerRequestHistory({
                   Editar solicitação
                 </Button>
               )}
+              {onCancelGroup &&
+                group.rows[0]?.submission_id &&
+                group.rows.some((row) => row.status === 'open') && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-3 ml-2"
+                    disabled={busy || !canCancelSubmission(group)}
+                    onClick={() => onCancelGroup(group)}
+                  >
+                    Cancelar solicitação
+                  </Button>
+                )}
             </details>
           ))}
           {pages > 1 && (

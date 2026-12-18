@@ -1,6 +1,16 @@
 # Import Laser — Gestão de Compras
 
-Aplicativo React + Vite em português. O ambiente de desenvolvimento conecta Compras e Conferência de NF-e ao Supabase de testes. Sem variáveis de conexão, o aplicativo abre o modo local de Compras.
+Aplicação React e Vite para Vendas, Compras e Conferência de NF-e por empresa. Sem conexão configurada, abre o modo legado de Compras em armazenamento local.
+
+**Comece pelo [guia de continuidade](docs/HANDOVER.md)** para configurar o Supabase, entender os fluxos e executar a validação. Consulte o [histórico por feature](docs/CHANGELOG.md) e o [guia de Compras](docs/compras-pos-homologacao.md).
+
+Em 18/12/2026, as cinco migrations da PR #7 estão aplicadas em homologação. A implementação das Features 01 a 07 está concluída nesta entrega. Master em Vendas e códigos SOL ficam para a homologação geral após as Features 08 a 10. As seções sobre o modo local e marcos de testes antigos descrevem o histórico do produto.
+
+## Continuidade pela main
+
+Para um clone novo, execute `git clone https://github.com/EduardoIba/sist-imp-laser.git` e entre em `sist-imp-laser`. Para atualizar uma cópia existente, preserve mudanças locais, execute `git switch main` e `git pull --ff-only origin main`. Siga a seção Executar.
+
+**Ordem recomendada** · 08 Integração fiscal com Meu Danfe e importação manual de XML → 09 Conferência física, divergências, alocação, pendências, histórico e relatórios → 10 Revisão geral de filtros, notificações e usabilidade. Há código fiscal e de conferência anterior à entrega. Consulte a [matriz oficial e os próximos trabalhos](docs/HANDOVER.md#backlog-e-especificações) e as [observações para homologação geral](docs/HANDOVER.md#observações-para-homologação-geral-futura).
 
 ## Organização do projeto
 
@@ -22,17 +32,17 @@ As migrações e demais arquivos SQL existentes são mantidos sem reformatar.
 ## Executar
 
 ```powershell
-npm.cmd install
+npm.cmd ci
 npm.cmd run dev -- --host 127.0.0.1
 ```
 
-Abra o endereço informado pelo Vite. A instalação do Node.js é necessária. Para compilar: npm.cmd run build (saída em dist). Abrir index.html diretamente não inicia o aplicativo.
+Abra o endereço informado pelo Vite. Use Node.js 24 e npm. Para compilar: npm.cmd run build (saída em dist). Abrir index.html diretamente não inicia o aplicativo.
 
 ## Supabase de desenvolvimento
 
-O arquivo `.env.development` contém a URL e a chave publicável do único projeto Supabase conectado `fqippqnarynmtxwbkurx`. Esse banco está sendo usado para desenvolvimento, embora o CLI o identifique como `production`; ainda não existe um ambiente próprio de produção. Execute `npm.cmd run dev` e abra a URL exibida pelo Vite. A tela pede **Usuário** e **Senha**. Para gerar um build apontado ao mesmo projeto, use `npm.cmd run build -- --mode development`. Guarde senhas e chaves privilegiadas fora das variáveis `VITE_*`.
+Crie o arquivo local ignorado `.env.development` com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`, respectivamente a URL e a chave publicável do único projeto Supabase conectado `fqippqnarynmtxwbkurx`. Esse banco está sendo usado para desenvolvimento, embora o CLI o identifique como `production`; ainda não existe um ambiente próprio de produção. Execute `npm.cmd run dev` e abra a URL exibida pelo Vite. A tela pede **Usuário** e **Senha**. Para gerar um build apontado ao mesmo projeto, use `npm.cmd run build -- --mode development`. Guarde senhas e chaves privilegiadas fora das variáveis `VITE_*`.
 
-### Ativar o acesso Master de Eduardo
+### Provisionamento administrativo histórico do Master
 
 Em um terminal PowerShell privado, na raiz do projeto, execute uma vez:
 
@@ -42,7 +52,7 @@ node scripts/provision-eduardo.mjs
 
 Nos prompts mascarados, informe uma [chave secreta do projeto de testes](https://supabase.com/dashboard/project/fqippqnarynmtxwbkurx/settings/api-keys) com prefixo `sb_secret_` e defina a senha inicial de Eduardo. O script cria a conta via Auth Admin, associa o perfil Master automaticamente e verifica o login e os dois módulos com o mesmo token. Se já houver uma conta provisionada, o script verifica a senha atual sem redefini-la. Execute o script localmente, fora de terminais gravados ou compartilhados.
 
-No aplicativo, entre como **Eduardo** com a senha definida. Use **Compras** e **Conferência de NF-e** no seletor de módulos. A sessão vale para ambos.
+No aplicativo, entre como **Eduardo** com a senha definida. Use Vendas, Compras e Conferência de NF-e com a mesma sessão.
 
 ### Operar a conferência
 
@@ -55,7 +65,7 @@ No aplicativo, entre como **Eduardo** com a senha definida. Use **Compras** e **
 
 - O Supabase Auth usa um alias sintético no formato `usuario@login.importlaser.invalid`. O aplicativo deriva esse identificador do nome de usuário, sem pedir um endereço aos usuários. O alias de Eduardo está reservado no banco ao UUID e ao processo administrativo configurados na migração. A senha é enviada apenas ao Supabase Auth por HTTPS.
 - O Supabase Auth limita tentativas no endpoint de token por IP. O botão bloqueia envios concorrentes e a interface aplica uma pausa quando recebe HTTP 429. [Limites do Supabase Auth](https://supabase.com/docs/guides/auth/rate-limits)
-- **Administrador** usa os dois módulos, o cadastro fiscal e a auditoria. **Comprador** usa Compras e acompanha ocorrências. **Conferente** usa Conferência, XML, distribuição e ocorrências. RLS e as funções do banco aplicam os perfis. Um perfil inativo perde acesso aos módulos.
+- **Vendedor** usa Vendas para solicitações próprias. **Administrador** usa os três módulos, o cadastro fiscal e a auditoria. **Comprador** usa Compras e acompanha ocorrências. **Conferente** usa Conferência, XML, distribuição e ocorrências. RLS e as funções do banco aplicam os perfis. Um perfil inativo perde acesso aos módulos.
 - Para acrescentar outros usuários, crie a conta no Auth por um canal administrativo com o alias sintético correspondente e vincule o UUID a `public.user_profiles`, com `username` em minúsculas, `full_name` e o perfil apropriado. O alias sintético não recebe e-mails de recuperação. Uma redefinição exige operação administrativa no Supabase Auth.
 
 Em **Conferência de NF-e → Cadastro fiscal**, um administrador vincula o CNPJ ao fornecedor, cadastra o produto com código interno e unidade e valida o código desse produto no fornecedor. Nas solicitações, o SKU precisa corresponder exatamente ao código interno do catálogo para participar da distribuição automática. Descrições livres continuam disponíveis em Compras.
@@ -168,7 +178,7 @@ No Painel, digite o produto ou SKU no campo Pesquisar. A seção Último preço 
 A referência vem dos lançamentos de compras efetivadas, inclusive parcelas, excluindo pendentes, cancelados e parcelas desfeitas. Não usa cotação, custo médio da solicitação nem soma financeira. O cartão de despesas continua separado, com o nome Total gasto no período. Compras na mesma data com preços diferentes e sem horário suficiente são sinalizadas, exibindo os valores possíveis em vez de inventar qual foi o último. Registros sem data também são identificados. A consulta não altera preços cadastrados nem registros.
 
 Impressão e exclusão por solicitação: use Imprimir no lote aberto ou no histórico. A folha contém todos os itens do lote, inclusive comprados, com fornecedor, vendedor, cliente, quantidade solicitada e descrição, sem valores. Cada fornecedor começa em nova página. Os filtros da tabela não limitam essa impressão. Excluir solicitação inteira exige confirmação com a quantidade total de itens e o valor retirado dos indicadores; remove também o histórico de compra desses itens, preservando outros lotes e cadastros. Registros antigos sem origem identificada continuam com exclusão individual. A numeração dos lotes não é reutilizada após exclusão.
-Validação: 84 testes automatizados, teste de interface em Chrome isolado e npm run build concluídos.
+Validação histórica com 84 testes automatizados, teste de interface em Chrome isolado e npm run build concluídos.
 
 Equivalência permanente de demanda: descrições de toner/cartucho TN2340, completas (TN2340/TN2370/TN630/TN660 2.6K) ou curtas, com C/ ou P/, hífens ou diferenças de caixa, são somadas no ranking de itens mais comprados. A regra fica no código purchaseReports.js e se aplica automaticamente a compras antigas e futuras, sem modificar registros originais. Chips e fotocondutores continuam separados.
 
@@ -180,14 +190,15 @@ Contas de vendedor continuam sendo provisionadas no Supabase Auth e em `user_pro
 
 O XML é validado no servidor contra o CNPJ ativo da empresa selecionada, tanto na importação quanto antes de finalizar. Não configure CNPJ em variável de ambiente nem no código. Registros antigos sem empresa permanecem sem associação inferida e ficam no fluxo legado.
 
-Há um único projeto Supabase conectado (`fqippqnarynmtxwbkurx`). O usuário autorizou usá-lo até existir um ambiente próprio de produção. As migrations locais até `20261130150000` estão aplicadas e sincronizadas com esse banco. Os testes transacionais `workflow.sql`, `company_lot_workflow.sql`, `master_login.sql` e `sefaz_automation.sql` passaram em 2026-11-30. O projeto aparece como `production` no CLI, mas não é um ambiente de produção operacional separado.
+Há um único projeto Supabase conectado (`fqippqnarynmtxwbkurx`). O usuário autorizou usá-lo até existir um ambiente próprio de produção. As 37 versões locais até `20261217152000` estão aplicadas e sincronizadas com esse banco. Os testes transacionais `workflow.sql`, `company_lot_workflow.sql`, `master_login.sql` e `sefaz_automation.sql` passaram em 2026-11-30. O projeto aparece como `production` no CLI, mas não é um ambiente de produção operacional separado.
+
 ## Automação SEFAZ e certificado A1
 
 O fluxo começa pela leitura/digitação da chave na **Nova conferência**. Uma chave nova cria consulta persistida por empresa e chave; a tela acompanha status e mantém **Importar XML** disponível. Um XML recuperado só entra no recebimento depois das validações fiscais e do CNPJ da empresa. A Ciência da Emissão requer configuração e autorização fiscal. A Confirmação exige recebimento finalizado e aprovação administrativa explícita com justificativa. Eventos de produção iniciam desligados.
 
 ### Implantação
 
-1. Mantenha as migrations em `supabase/migrations` aplicadas e sincronizadas no projeto único atual. A última migration aplicada é `20261130150000_import_laser_buyer_snapshot_purchase_semantics.sql`; confira o histórico antes de novas alterações. Não há ambiente separado de produção nesta etapa.
+1. Mantenha as migrations em `supabase/migrations` aplicadas e sincronizadas no projeto único atual. A última migration aplicada é `20261217152000_request_codes.sql`; confira o histórico antes de novas alterações. Não há ambiente separado de produção nesta etapa.
 2. Implante as funções `sefaz-management` e `sefaz-lookup`. Configure `SEFAZ_CONNECTOR_URL` e `SEFAZ_INTERNAL_TOKEN` como segredos das Edge Functions. `SUPABASE_URL` e `SUPABASE_ANON_KEY` são variáveis padrão. Não use service-role key no navegador.
 3. Prepare Node 22 em `services/sefaz-connector`. Copie `.env.example` para configuração fora do Git, use token aleatório forte compartilhado com Edge Functions, instale dependências e execute `npm start` sob supervisor.
 4. Configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SEFAZ_INTERNAL_TOKEN`, endpoints oficiais distribuição/evento e `SEFAZ_NFE_ENVIRONMENT=homologation` no conector. Mantenha-o atrás de HTTPS/reverse proxy com autenticação e restrição de rede; nunca exponha rota sem autenticação. Não registre bodies, PFX, senha, PEM, Authorization header ou XML integral.

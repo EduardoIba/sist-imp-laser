@@ -1,0 +1,296 @@
+// Install playwright-core under .specs/tools. Every external request is intercepted.
+import { createServer } from 'vite';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
+const { chromium } = createRequire(resolve('.specs/tools/package.json'))('playwright-core');
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 5187 },
+  define: {
+    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://example.invalid'),
+    'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify('fake'),
+  },
+});
+await server.listen();
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+page.setDefaultTimeout(6500);
+page.on('pageerror', (e) => console.error(e.message));
+const base = server.resolvedUrls.local[0];
+const item = {
+  id: 'req',
+  description: 'Cartucho 122XL Black',
+  customer_name: 'Zé da Manga',
+  quantity: 12,
+  purchased_quantity: 0,
+  status: 'open',
+  batch_id: 'batch1234',
+  batch_status: 'confirmed',
+  batch_sequence: 1,
+  supplier_id: 's',
+  supplier_name: 'Potencial',
+  created_at: '2026-12-01',
+};
+const pending = ['A', 'B', 'C'].map((id) => ({
+  ...item,
+  id,
+  description: 'Produto ' + id,
+  batch_id: null,
+  batch_status: null,
+  supplier_id: null,
+  supplier_name: null,
+  suggested_supplier_id: 's',
+  suggested_supplier_name: 'Potencial',
+  submission_id: 'group',
+}));
+const entries = [];
+let fail = true,
+  readDenied = false;
+const budget = {
+  id: 'doc',
+  batch_id: item.batch_id,
+  supplier_id: 's',
+  supplier_name: 'Potencial',
+  created_at: item.created_at,
+  original_filename: 'cores.pdf',
+  storage_path: 'mock',
+  items: [],
+};
+const colors = ['Yellow', 'Magenta'].map((color, i) => ({
+  ...item,
+  id: 'ink' + i,
+  description: 'Tinta Universal ' + color + ' 100ml',
+  quantity: 10,
+}));
+const text = page.getByText.bind(page);
+const button = (name) => page.getByRole('button', { name, exact: true });
+const goto = (path) => page.goto(base + path);
+try {
+  await page.addInitScript(() =>
+    sessionStorage.setItem(
+      'importlaser-supabase-session',
+      JSON.stringify({ user: { id: 'buyer' }, access_token: 'test' }),
+    ),
+  );
+  await page.route('**/*', async (route) => {
+    const req = route.request();
+    if (req.url().startsWith(base)) return route.continue();
+    const path = new URL(req.url()).pathname;
+    const name = path.split('/').at(-1);
+    const body = req.postDataJSON?.() || {};
+    const reply = (json, status = 200) => route.fulfill({ json, status });
+    if (name === 'current_profile_role') return reply('comprador');
+    if (name === 'list_accessible_companies')
+      return reply([
+        { company_id: 'a', legal_name: 'Teste', is_active: true, is_default: true },
+        { company_id: 'b', legal_name: 'Outra', is_active: true },
+      ]);
+    if (name === 'load_buyer_workspace')
+      return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
+    if (name === 'suppliers') return reply([{ id: 's', legal_name: 'Potencial' }]);
+    if (name === 'seller_request_details') return reply([item, ...pending, ...colors]);
+    if (name === 'mock') return reply({ signedURL: '/storage/v1/cores.pdf' });
+    if (name === 'cores.pdf') {
+      const stream = 'BT /F1 12 Tf 10 700 Td (Yellow Magenta) Tj ET';
+      const pdf = [
+        '%PDF-1.4',
+        '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+        '2 0 obj << /Type /Pages /Count 1 /Kids [3 0 R] >> endobj',
+        '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents 4 0 R >> endobj',
+        '4 0 obj << /Length ' + stream.length + ' >> stream',
+        stream,
+        'endstream',
+        'endobj',
+        'trailer << /Root 1 0 R /Size 5 >>',
+        '%%EOF',
+      ].join('\n');
+      return route.fulfill({ contentType: 'application/pdf', body: pdf });
+    }
+    if (name === 'list_supplier_budgets') return reply([budget]);
+    if (name === 'classify_seller_request' || name === 'classify_seller_requests') {
+      const ids = body.targets ?? [body.target];
+      for (const row of pending)
+        if (ids.includes(row.id))
+          Object.assign(row, {
+            batch_id: 'new',
+            batch_status: 'open',
+            supplier_id: body.target_supplier,
+            supplier_name: 'Potencial',
+          });
+      return reply({ classified_count: ids.length });
+    }
+    if (name === 'record_company_purchase') {
+      if (fail) {
+        fail = false;
+        return reply({ code: 'P0001', message: 'Falha simulada' }, 400);
+      }
+      const qty = Number(body.purchased_quantity);
+      item.purchased_quantity += qty;
+      entries.unshift({
+        id: body.operation_id,
+        product: item.description,
+        quantity: qty,
+        price: body.paid_unit_price,
+        total: (qty * Number(body.paid_unit_price)).toFixed(2),
+        supplier: 'Potencial',
+        customer: item.customer_name,
+      });
+      return reply(body.operation_id);
+    }
+    if (name === 'list_company_purchases')
+      return readDenied
+        ? reply({ code: '42501' }, 403)
+        : reply(body.target_company === 'a' ? entries : []);
+    return reply([]);
+  });
+  await goto('solicitacoes-recebidas');
+  await page.locator('summary').filter({ hasText: 'Zé' }).first().click();
+  await button('Confirmar fornecedor').first().click();
+  await text(/1 item classificado para Potencial/)
+    .first()
+    .waitFor();
+  assert.deepEqual(
+    pending.map((r) => r.supplier_id),
+    ['s', null, null],
+  );
+  await page
+    .locator('li')
+    .filter({ hasText: 'Produto B' })
+    .locator('input[type=checkbox]')
+    .first()
+    .check();
+  await page.getByRole('combobox', { name: 'Fornecedor efetivo para itens selecionados' }).click();
+  await page.getByRole('option', { name: 'Potencial' }).click();
+  await button('Classificar selecionados').click();
+  await page.waitForFunction(() => document.body.innerText.includes('1 selecionado(s)') === false);
+  assert.deepEqual(
+    pending.map((r) => r.supplier_id),
+    ['s', 's', null],
+  );
+  await page.reload();
+  await text(/1 itens? aguardando fornecedor/)
+    .first()
+    .waitFor();
+  console.log('LOT-01 LOT-02 classificação individual e em massa OK');
+  await goto('lotes-de-compra');
+  await text('Lotes abertos', { exact: true }).first().click();
+  await page.getByRole('option', { name: 'Lotes fechados' }).click();
+  await page.locator('summary').filter({ hasText: 'Fechado' }).first().click();
+  const form = page.locator('form').filter({ hasText: 'Quantidade comprada' }).first();
+  const qty = form.locator('input').first();
+  const price = form.locator('input').last();
+  const submit = () => form.getByRole('button').click();
+  await qty.fill('1.5');
+  await price.fill('51');
+  await submit();
+  await text(/quantidade inteira/)
+    .first()
+    .waitFor();
+  await qty.fill('5');
+  await submit();
+  await button('Cancelar').click();
+  assert.equal(entries.length, 0);
+  await submit();
+  await button('Confirmar').click();
+  await text('Falha simulada').first().waitFor();
+  assert.equal(await qty.inputValue(), '5');
+  await submit();
+  await button('Confirmar').click();
+  await text(/Compradas: 5 · A comprar: 7/)
+    .first()
+    .waitFor();
+  assert.equal(await qty.inputValue(), '');
+  await qty.fill('7');
+  await price.fill('51');
+  await submit();
+  await button('Confirmar').click();
+  await text(/Compradas: 12 · A comprar: 0/).waitFor();
+  console.log('BUY-03 BUY-05 BUY-09 cancelamento, falha e parcelas OK');
+  await goto('solicitacoes');
+  const tab = page.getByRole('tab', { name: 'Compras efetivadas' });
+  await tab.click();
+  await text('R$ 357,00', { exact: true }).waitFor();
+  assert.equal(await page.locator('tbody tr').count(), 2);
+  const change = async (name) => {
+    await page.getByRole('combobox', { name: /Selecionar empresa ativa/ }).click();
+    await page.getByRole('option', { name }).click();
+  };
+  await change(/Outra/);
+  await text('Nenhuma compra efetivada.').waitFor();
+  assert.equal(await text('R$ 357,00', { exact: true }).count(), 0);
+  await change(/Teste/);
+  await text('R$ 357,00', { exact: true }).waitFor();
+  readDenied = true;
+  await page.getByRole('tab', { name: 'Histórico de solicitações' }).click();
+  await tab.click();
+  await text(/Acesso negado a esta empresa/).waitFor();
+  assert.equal(await text('R$ 357,00', { exact: true }).count(), 0);
+  console.log('HIST-01 HIST-03 HIST-04 parcelas e acesso negado OK');
+  await goto('orcamentos');
+  const missing = page.getByRole('region', { name: 'Solicitações com quantidade faltante' });
+  await missing.getByText(/Tinta Universal Yellow/).waitFor();
+  budget.items = colors.map((r, i) => ({
+    id: 'line' + i,
+    line_number: i + 1,
+    description: r.description,
+    matched_request_id: r.id,
+    quantity: 10,
+    decision: 'accepted',
+    unit_price: 2,
+    line_total: 20,
+  }));
+  await button('Reler PDF original').click();
+  await text(/Quantidade ainda não cotada .1./).waitFor({ timeout: 15000 });
+  assert.equal(await missing.getByText(/Yellow|Magenta/).count(), 0);
+  await button('Reler PDF original').click();
+  await button('Reler PDF original').evaluate((el) => {
+    if (el.disabled)
+      return new Promise((resolve) => {
+        const timer = setInterval(() => {
+          if (!el.disabled) {
+            clearInterval(timer);
+            resolve();
+          }
+        }, 50);
+      });
+  });
+  assert.equal(await missing.getByText(/Yellow|Magenta/).count(), 0);
+  assert.equal(
+    await page
+      .getByRole('region', { name: 'Linhas salvas do orçamento' })
+      .locator('article')
+      .count(),
+    2,
+  );
+  console.log('PDF-03 releitura e vínculos OK');
+  budget.items.push({
+    id: 'edit',
+    line_number: 3,
+    description: 'Cartucho 667XL Preto',
+    decision: 'pending',
+    matched_request_id: item.id,
+    quantity: 1,
+    unit_price: 10,
+    line_total: 10,
+  });
+  item.description = 'Cartucho 667XL Preto';
+  await page.reload();
+  const review = page.getByRole('region', { name: 'Linhas salvas do orçamento' }).locator('form');
+  await review.locator('summary').filter({ hasText: 'Revisar ou corrigir dados' }).click();
+  const confirmLine = review.getByRole('button', { name: 'Confirmar', exact: true });
+  assert.equal(await confirmLine.isEnabled(), true);
+  await review.getByLabel('Descrição', { exact: true }).fill('Cartucho LD60007XL Magenta');
+  assert.equal(await confirmLine.isDisabled(), true);
+  await review.getByRole('combobox').click();
+  await page.getByRole('option', { name: /667XL/ }).click();
+  assert.equal(await confirmLine.isEnabled(), true);
+  await review.getByLabel('Código do fornecedor', { exact: true }).fill('LD60007XL');
+  assert.equal(await confirmLine.isDisabled(), true);
+  console.log('PDF-02 edição exige nova escolha OK');
+} catch (e) {
+  console.error((await page.locator('body').innerText()).slice(-800));
+  throw e;
+} finally {
+  await browser.close();
+  await server.close();
+}

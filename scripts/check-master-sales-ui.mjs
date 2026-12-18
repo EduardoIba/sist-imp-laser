@@ -1,0 +1,226 @@
+// Install playwright-core under .specs/tools. Every external request is intercepted.
+import { createServer } from 'vite';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
+const { chromium } = createRequire(resolve('.specs/tools/package.json'))('playwright-core');
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 5187 },
+  define: {
+    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://example.invalid'),
+    'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify('fake'),
+  },
+});
+await server.listen();
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+page.setDefaultTimeout(6500);
+page.on('pageerror', (e) => console.error(e.message));
+const base = server.resolvedUrls.local[0];
+const requests = [];
+let activeCompany = 'a';
+const button = (name) => page.getByRole('button', { name, exact: true });
+try {
+  await page.addInitScript(() =>
+    sessionStorage.setItem(
+      'importlaser-supabase-session',
+      JSON.stringify({ user: { id: 'buyer' }, access_token: 'test' }),
+    ),
+  );
+  await page.route('**/*', async (route) => {
+    const req = route.request();
+    if (req.url().startsWith(base)) return route.continue();
+    const path = new URL(req.url()).pathname;
+    const name = path.split('/').at(-1);
+    const body = req.postDataJSON?.() || {};
+    const reply = (json, status = 200) => route.fulfill({ json, status });
+    if (name === 'current_profile_role') return reply('administrador');
+    if (name === 'list_accessible_companies')
+      return reply([
+        { company_id: 'a', legal_name: 'Teste', is_active: true, is_default: true },
+        { company_id: 'b', legal_name: 'Outra', is_active: true },
+      ]);
+    if (name === 'load_buyer_workspace')
+      return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
+    if (name === 'suppliers') return reply([{ id: 's', legal_name: 'Potencial' }]);
+
+    if (name === 'classify_seller_request' || name === 'classify_seller_requests') {
+      const ids = body.targets ?? [body.target];
+      for (const r of requests)
+        if (ids.includes(r.id))
+          Object.assign(r, { supplier_id: 's', batch_id: 'batch', batch_status: 'open' });
+      return reply({ classified_count: ids.length });
+    }
+    if (name === 'list_supplier_budgets')
+      return reply([
+        {
+          id: 'master',
+          batch_id: 'batch',
+          supplier_id: 's',
+          supplier_name: 'Master',
+          original_filename: 'master.pdf',
+          created_at: '2026-12-17',
+          items: [
+            {
+              id: 'row',
+              supplier_code: '226040072',
+              description: 'Master',
+              line_number: 1,
+              quantity: 336,
+              unit_price: '2.78',
+              line_total: '934.42',
+              decision: 'accepted',
+            },
+          ],
+        },
+      ]);
+    if (name === 'list_company_purchases')
+      return reply(
+        [1, 2].map((n) => ({
+          id: n,
+          product: 'Cartucho',
+          request: 'id-interno',
+          request_code: 'SOL-000123',
+          quantity: n,
+          total: '51.00',
+          price: '51.00',
+        })),
+      );
+    if (name === 'user_profiles') return reply([{ full_name: 'Master' }]);
+    if (name === 'seller_request_details')
+      return reply(requests.filter((r) => r.company_id === body.target_company));
+    if (name === 'cancel_seller_submission' || name === 'cancel_seller_request') {
+      assert.equal(body.target_company, 'a');
+      for (const row of requests)
+        if (body.target === row.id || body.submission === row.submission_id)
+          row.status = 'cancelled';
+      return reply(null);
+    }
+    if (name === 'save_seller_submission') {
+      if (body.submission) {
+        for (const item of body.items)
+          Object.assign(
+            requests.find((r) => r.id === item.id),
+            item,
+          );
+        return reply(body.submission);
+      }
+      for (const item of body.items)
+        requests.push({
+          ...item,
+          company_id: body.target_company,
+          id: 'item',
+          author_name: 'Master',
+          status: 'open',
+          customer_name: body.customer_name,
+          quoted_unit_price: item.unitPrice,
+          submission_id: 'group',
+          created_at: '2026-12-17T10:00:00Z',
+        });
+      return reply('group');
+    }
+    return reply([]);
+  });
+  await page.goto(base + 'vendas/nova-solicitacao');
+  await page.getByLabel('Cliente', { exact: true }).fill('Cliente teste');
+  await page.getByLabel('Produto / descrição', { exact: true }).fill('Cartucho');
+  await page.getByLabel('Valor unitário (R$)', { exact: true }).fill('5');
+  await button('Cadastrar solicitação').click();
+  await page.getByText('Solicitação cadastrada.').waitFor();
+  await button('Histórico').click();
+  await page.locator('summary').filter({ hasText: 'Cliente teste' }).click();
+  await page.getByText('Cartucho', { exact: true }).waitFor();
+  await page.getByText('Autor: Master').waitFor();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].company_id, activeCompany);
+  await button('Compras').click();
+  await button('Lotes de compra').click();
+  await page.waitForURL('**/lotes-de-compra');
+  await button('Vendas').click();
+  await button('Histórico').click();
+  await page.waitForURL('**/minhas-solicitacoes');
+  console.log('VEN-01 VEN-03 cadastro Master e navegação OK');
+  await page.locator('summary').filter({ hasText: 'Cliente teste' }).click();
+  await button('Editar solicitação').click();
+  await page.getByLabel('Produto / descrição', { exact: true }).fill('Alterado');
+  await button('Salvar alterações').click();
+  await page.getByText('Alterações salvas.').waitFor();
+  await button('Histórico').click();
+  await page.locator('summary').filter({ hasText: 'Cliente teste' }).click();
+  await page.getByText('Alterado', { exact: true }).waitFor();
+  await button('Cancelar solicitação').click();
+  await button('Cancelar').click();
+  assert.equal(requests[0].status, 'open');
+  await button('Cancelar solicitação').click();
+  await button('Confirmar').click();
+  await page.locator('li').getByText('Cancelada', { exact: true }).waitFor();
+  requests.push(
+    { ...requests[0], id: 'blocked', status: 'open', sales_locked: true },
+    { ...requests[0], id: 'free', status: 'open' },
+  );
+  await page.reload();
+  await page.locator('summary').filter({ hasText: 'Cliente teste' }).click();
+  assert.equal(await button('Cancelar solicitação').isDisabled(), true);
+  assert.equal(await button('Cancelar produto').count(), 1);
+  await button('Cancelar produto').click();
+  await page.getByText('Produto cancelado.').waitFor();
+  assert.equal(requests[1].status, 'open');
+  assert.equal(requests[2].status, 'cancelled');
+  console.log('VEN-04 VEN-05 VEN-06 edição e cancelamentos OK');
+  await page.goto(base + 'solicitacoes');
+  await page.getByRole('tab', { name: 'Compras efetivadas' }).click();
+  await page.getByText('SOL-000123', { exact: true }).nth(1).waitFor();
+  assert.equal(await page.getByText('id-interno').count(), 0);
+  console.log('SOL-01 código exibido em ambas as parcelas');
+  const products = ['A', 'B', 'C'].map((id) => ({
+    ...requests[0],
+    id,
+    description: 'Produto ' + id,
+    status: 'open',
+    suggested_supplier_id: 's',
+  }));
+  requests.splice(0, requests.length, ...products);
+  await page.goto(base + 'solicitacoes-recebidas');
+  await page.locator('summary').filter({ hasText: 'Cliente teste' }).click();
+  await button('Confirmar fornecedor').first().click();
+  await page
+    .getByText('1 item classificado para Potencial. Agora aparece em Lotes de compra.', {
+      exact: true,
+    })
+    .first()
+    .waitFor();
+  for (const suffix of ['B', 'C'])
+    await page
+      .locator('li')
+      .filter({ hasText: 'Produto ' + suffix })
+      .locator('input[type=checkbox]')
+      .check();
+  await page.getByRole('combobox', { name: 'Fornecedor efetivo para itens selecionados' }).click();
+  await page.getByRole('option', { name: 'Potencial' }).click();
+  await button('Classificar selecionados').click();
+  await page
+    .getByText('2 itens classificados para Potencial. Agora aparecem em Lotes de compra.', {
+      exact: true,
+    })
+    .first()
+    .waitFor();
+  console.log('CHECK-01 quantidade, fornecedor e destino OK');
+  await page.goto(base + 'orcamentos');
+  const article = page.locator('article').filter({ hasText: '226040072' });
+  const content = (await article.innerText()).replace(/\s+/g, ' ');
+  for (const label of [
+    'Quantidade 336',
+    'Valor unitário R$ 2,78',
+    'Total no PDF R$ 934,42',
+    'Total calculado R$ 934,08',
+    'difere do total calculado em R$ 0,34',
+  ])
+    assert.ok(content.includes(label), label);
+  console.log('CHECK-02 Master 226040072 diferença de R$ 0,34 OK');
+} catch (e) {
+  console.error((await page.locator('body').innerText()).slice(-700));
+  throw e;
+} finally {
+  await browser.close();
+  await server.close();
+}
