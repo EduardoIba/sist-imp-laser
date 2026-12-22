@@ -32,6 +32,7 @@ export function useBuyerBudgets(api, companyId) {
     setExtractedLines([]);
     setExtractMessage('');
     setExtractionBudgetId('');
+    setFile(null);
     setActiveBudget(id);
   }
   async function previewPdf(getFile, budgetId = '') {
@@ -50,11 +51,16 @@ export function useBuyerBudgets(api, companyId) {
       if (version !== previewVersion.current) return;
       if (budgetId) await load(budgetId);
       if (version !== previewVersion.current) return;
+      const seen = new Map();
       setExtractedLines(
-        lines.map((row, index) => ({
-          ...row,
-          sourceKey: `${row.pageNumber ?? 1}:${index}:${row.sourceTextBeforeContinuation ?? row.rawText}`,
-        })),
+        lines.map((row) => {
+          const source = row.sourceTextBeforeContinuation ?? row.rawText;
+          const prefix = row.pageNumber ?? 1;
+          const key = prefix + ':' + source;
+          const occurrence = (seen.get(key) ?? 0) + 1;
+          seen.set(key, occurrence);
+          return { ...row, sourceKey: 'pdf:' + prefix + ':' + occurrence + ':' + source };
+        }),
       );
       if (!lines.length)
         setExtractMessage(
@@ -101,15 +107,27 @@ export function useBuyerBudgets(api, companyId) {
     setSuppliers(vendors);
     setRequests(rows);
     setBudgets(documents);
-    setActiveBudget(
-      documents.some((row) => row.id === preferredBudget)
-        ? preferredBudget
-        : documents[0]?.id || '',
-    );
+    const doc =
+      documents.find((row) => row.id === preferredBudget) ??
+      (!supplierId && !batchId ? documents[0] : null);
+    if (doc) {
+      setSupplierId(doc.supplier_id);
+      setBatchId(doc.batch_id ?? '');
+      setActiveBudget(doc.id);
+    }
   }
 
   useEffect(() => {
-    load().catch((failure) => setError(failure.message));
+    setBudgets([]);
+    setRequests([]);
+    setActiveBudget('');
+    setSupplierId('');
+    setBatchId('');
+    load('').catch((failure) => setError(failure.message));
+    return () => {
+      loadVersion.current++;
+      previewVersion.current++;
+    };
   }, [api, companyId]);
 
   useEffect(() => {
@@ -119,11 +137,18 @@ export function useBuyerBudgets(api, companyId) {
     setExtractMessage('');
   }, [companyId]);
 
-  const selected = budgets.find((row) => row.id === activeBudget);
+  const scoped = budgets.filter(
+    (row) =>
+      (!row.company_id || row.company_id === companyId) &&
+      row.supplier_id === supplierId &&
+      row.batch_id === batchId,
+  );
+  const selected = file ? null : (scoped.find((row) => row.id === activeBudget) ?? scoped[0]);
   const supplierRequests = requests.filter((row) => row.supplier_id === supplierId && row.batch_id);
   const supplierLots = [...new Map(supplierRequests.map((row) => [row.batch_id, row])).values()];
   const {
     demand: matchedRequests,
+    quoted,
     lines: compared,
     missing,
   } = useMemo(() => compareBudget(selected, requests), [selected, requests]);
@@ -131,7 +156,7 @@ export function useBuyerBudgets(api, companyId) {
     const manualSources = new Map();
     const candidates = compareExtractedBudgetLines(
       extractedLines,
-      matchedRequests,
+      matchedRequests.map((row) => ({ ...row, alreadyQuoted: quoted?.get(row.id) })),
       confirmedBudgetDescriptions(budgets, requests, selected?.supplier_id),
     );
     return {
@@ -197,6 +222,14 @@ export function useBuyerBudgets(api, companyId) {
         target_item: candidate.id || null,
         line_data: {
           ...fields,
+          original: {
+            description: candidate.description,
+            unit: candidate.unit,
+            quantity: candidate.quantity,
+            unitPrice: candidate.unitPrice,
+            lineTotal: candidate.lineTotal,
+            supplierCode: candidate.supplierCode,
+          },
           sourceKey: candidate.sourceKey || null,
           sourceText: candidate.rawText || null,
           extractionConfidence: candidate.confidence || null,
@@ -229,18 +262,24 @@ export function useBuyerBudgets(api, companyId) {
   return {
     suppliers,
     requests,
-    budgets,
+    budgets: file ? [] : scoped,
     supplierId,
-    setSupplierId,
+    setSupplierId: (id) => {
+      selectBudget('');
+      setSupplierId(id);
+    },
     batchId,
-    setBatchId,
+    setBatchId: (id) => {
+      selectBudget('');
+      setBatchId(id);
+    },
     file,
     preparePdf,
     extractedLines: comparedCandidates,
     extractionBudgetId,
     extractMessage,
     extracting,
-    activeBudget,
+    activeBudget: selected?.id ?? '',
     setActiveBudget: selectBudget,
     error,
     busy,

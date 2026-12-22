@@ -1,5 +1,5 @@
 const endOfItems =
-  /^(?:sub[- ]?total|totais|total(?:\s+(?:geral|do\s+pedido|dos\s+produtos))?|valor\s+total|quantidade\s+de\s+itens|frete|observa[cç][oõ]es|condi[cç][oõ]es\s+de\s+pagamento)\b/i;
+  /^(?:\d+\s+itens|sub[- ]?total|totais|total(?:\s+(?:geral|do\s+pedido|dos\s+produtos))?|valor\s+total|quantidade\s+de\s+itens|frete|observa[cç][oõ]es|condi[cç][oõ]es\s+de\s+pagamento)\b/i;
 const pageMetadata =
   /^(?:pedido\b|or[cç]amento\b|p[aá]gina\b|cliente\b|vendedor\b|cnpj\b|emiss[aã]o\b|validade\b|tributos\b|base\s+(?:de\s+)?icms\b)/i;
 const codeValue = /^[\p{L}\d][\p{L}\d./_+ -]*$/u;
@@ -18,6 +18,7 @@ const headerNames = [
   ['quantity', /^(?:QTD|QTDE|QUANT|QUANTIDADE)(?:\s*(?:PED|PEDIDA|SOLICITADA))?$/],
   ['description', /^(?:DESCRICAO(?:\s+(?:(?:DO|DE)\s+)?(?:PRODUTO|ITEM))?|PRODUTO|MERCADORIA)$/],
   ['supplierCode', /^(?:(?:CODIGO|COD|SKU|REF|REFERENCIA)(?:\s+(?:(?:DO|DE)\s+)?PRODUTO)?)$/],
+  ['unit', /^(?:UN|UNID(?:ADE)?|UND)$/],
   [
     'ignored',
     /^%?(?:ITEM|NCM|CFOP|UN|UNID(?:ADE)?|UND|PEDIDO|DESCONTO|DESC|DSC|ICMS?|ICM\s+ST|IPI|ST|PIS|COFINS|ALIQ(?:UOTA)?|TRIBUTOS|FRETE|CST|CEST|EAN|GTIN|EMBALAGEM)$/,
@@ -79,6 +80,7 @@ function checkedLine(fields, rawText, pageNumber) {
   const result = {
     supplierCode: fields.supplierCode || '',
     description: fields.description,
+    ...(fields.unit && { unit: fields.unit }),
     quantity: quantity === '0' ? '' : quantity,
     unitPrice,
     lineTotal,
@@ -202,6 +204,17 @@ function wordsInHeader(cells) {
 
 function rowFields(cells, columns) {
   const groups = new Map();
+  // Some PDFs center the description heading across a wide column.
+  if (
+    columns[0]?.name === 'supplierCode' &&
+    columns[1]?.name === 'description' &&
+    columns[1].x - columns[0].x > 120 &&
+    cells[1]?.x < columns[1].x &&
+    /^\d+$/.test(cells[0].text) &&
+    /\p{L}/u.test(cells[1].text)
+  ) {
+    columns = columns.map((c, i) => (i === 1 ? { ...c, x: cells[1].x } : c));
+  }
   for (const cell of cells) {
     // A value may be left- or right-aligned against the heading. The start
     // of the next heading bounds the cell; its preceding gutter is shared.

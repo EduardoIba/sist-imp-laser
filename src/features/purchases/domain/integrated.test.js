@@ -22,6 +22,70 @@ const row = (request_id, pending_quantity, batch_sequence = 1) => ({
   product_name: 'Tinta 544 BK',
   batch_sequence,
 });
+import { compareBudget, suggestSplit } from './budgetComparison.js';
+import { extractPositionedBudgetLines } from './budgetPdfParser.js';
+const scoped = { batch_id: 'b', company_id: 'c', supplier_id: 's' };
+const requested = [4, 110, 50].map((quantity, i) => ({
+  ...scoped,
+  id: String(i),
+  quantity,
+  description: 'Tinta 544 BK',
+}));
+test('INT-05 outro lote e outra empresa não participam', () => {
+  assert.deepEqual(
+    compareBudget(scoped, [
+      ...requested,
+      { ...requested[0], batch_id: 'x' },
+      { ...requested[1], company_id: 'y' },
+    ]).demand,
+    requested,
+  );
+});
+test('INT-06 sugere 4+106, preserva saldo individual depois de ajuste', () => {
+  const splits = suggestSplit(110, requested);
+  assert.deepEqual(
+    splits.map((r) => r.quantity),
+    [4, 106, 0],
+  );
+  const result = compareBudget(
+    {
+      ...scoped,
+      items: [
+        {
+          decision: 'accepted',
+          quantity: 110,
+          matched_request_id: '0',
+          splits: splits.slice(0, 2),
+        },
+      ],
+    },
+    requested,
+  );
+  assert.deepEqual(
+    result.missing.map((r) => r.quoted),
+    [106, 0],
+  );
+});
+test('INT-07 cabeçalho centralizado e rodapé sem item fantasma', () => {
+  const cells = (row) =>
+    row.map((text, i) => ({
+      text,
+      x: [39, 235, 499, 539, 576, 648][i],
+      end: [70, 330, 510, 552, 600, 670][i],
+    }));
+  const data = cells(['12761', 'Tinta 544 Black', '110', 'UN', '1,234567', '135,80']);
+  data[1].x = 86;
+  const rows = extractPositionedBudgetLines([
+    [
+      cells(['Código', 'Descrição do produto', 'Qtd', 'UN', 'Vlr unit', 'Vlr total']),
+      data,
+      cells(['8 itens', '352 unidades', '352', '', '', '4407,16']),
+    ],
+  ]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].description, 'Tinta 544 Black');
+  assert.equal(Number(rows[0].unitPrice), 1.234567);
+});
 const demand = [row('B', 4, 2), row('A', 6)];
 test('INT-01 candidatos locais exigem confirmação, unidade e compatibilidade', () => {
   const others = ['Tinta 544 CY', 'Tinta 544 BK 100ML', 'Tinta 664 BK'].map((name) => ({

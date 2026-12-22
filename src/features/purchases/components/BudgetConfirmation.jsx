@@ -1,3 +1,4 @@
+import { suggestSplit } from '../domain/budgetComparison.js';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
@@ -36,6 +37,14 @@ export default function BudgetConfirmation({
     unitPrice: candidate.corrected_unit_price ?? candidate.unitPrice ?? candidate.unit_price ?? '',
     lineTotal: candidate.lineTotal ?? candidate.line_total ?? '',
   });
+  const [custom, setCustom] = useState(null);
+  const splitMode = candidate.alternatives?.length > 1 && chosen === null;
+  const suggested = splitMode ? suggestSplit(fields.quantity, candidate.alternatives) : [];
+  const parts = suggested
+    .map((p) => ({ ...p, quantity: Number(custom?.[p.requestId] ?? p.quantity) }))
+    .filter((p) => p.quantity > 0);
+  const remaining = Number(fields.quantity) - parts.reduce((n, p) => n + p.quantity, 0);
+  const valid = splitMode ? parts.length > 0 && remaining >= 0 : !!requestId;
   const related = requests.find((row) => row.id === requestId);
   const calculatedTotal = calculateBudgetLine(fields.quantity, fields.unitPrice);
   const totalDifference = budgetLineDifference(fields.quantity, fields.unitPrice, fields.lineTotal);
@@ -77,7 +86,9 @@ export default function BudgetConfirmation({
       className="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm [overflow-wrap:anywhere]"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!blocked && related && fields.description.trim())
+        if (!blocked && valid && splitMode && fields.description.trim())
+          onConfirm(candidate, parts[0].requestId, { ...fields, splits: parts });
+        else if (!blocked && related && fields.description.trim())
           onConfirm(candidate, related.id, fields);
       }}
     >
@@ -262,6 +273,43 @@ export default function BudgetConfirmation({
           </label>
         </div>
       </details>
+      {candidate.alternatives?.length === 0 && (
+        <p className="text-sm">Sem solicitação compatível no lote.</p>
+      )}
+      {candidate.alternatives?.length > 1 && (
+        <fieldset className="grid gap-2 text-sm">
+          <legend className="font-semibold">
+            Rateio por prioridade · revise antes de confirmar
+          </legend>
+          {!splitMode ? (
+            <Button type="button" onClick={() => setRequestId(null)}>
+              Usar rateio
+            </Button>
+          ) : (
+            suggested.map((part) => {
+              const row = candidate.alternatives.find((r) => r.id === part.requestId);
+              return (
+                <label key={row.id} className="grid grid-cols-[1fr_6rem] items-center gap-2">
+                  {row.customer_name} · {row.description} · solicitado {row.quantity}
+                  <Input
+                    type="number"
+                    min="0"
+                    max={row.quantity - Number(row.alreadyQuoted ?? 0)}
+                    step="1"
+                    value={custom?.[row.id] ?? part.quantity}
+                    onChange={(e) => setCustom({ ...custom, [row.id]: e.target.value })}
+                  />
+                </label>
+              );
+            })
+          )}
+          {splitMode && (
+            <span>
+              Sem rateio · {remaining} {candidate.unit || 'unidades'}
+            </span>
+          )}
+        </fieldset>
+      )}
       <div className="flex min-w-0 flex-col gap-3 border-t border-slate-200 pt-3 sm:flex-row sm:items-end">
         <div className="grid min-w-0 flex-1 gap-1">
           <span className="text-xs font-semibold text-slate-700">
@@ -281,7 +329,7 @@ export default function BudgetConfirmation({
             ))}
           </SelectField>
         </div>
-        <Button type="submit" disabled={busy || blocked || !related || !fields.description.trim()}>
+        <Button type="submit" disabled={busy || blocked || !valid || !fields.description.trim()}>
           Confirmar
         </Button>
       </div>

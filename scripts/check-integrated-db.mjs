@@ -140,4 +140,36 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
   console.log(
     'INT-04 Vendas → compra parcial → rascunho → finalização concorrente 6 + 2, saldo 2, RLS',
   );
+  const budget = id();
+  await q(
+    "insert into supplier_budgets(id,company_id,supplier_id,batch_id,storage_path,original_filename,uploaded_by) values($1,$2,$3,$4,$5,'teste.pdf',$6)",
+    [budget, company, supplier, batch, company + '/' + id() + '.pdf', buyer],
+  );
+  const parts = [
+    { requestId: requests[0], quantity: 6 },
+    { requestId: requests[1], quantity: 4 },
+  ];
+  const quote = (changes = {}, client = purchases) =>
+    client.query('select confirm_supplier_budget_link($1,$2,$3) id', [
+      budget,
+      requests[0],
+      JSON.stringify({
+        sourceKey: '1:1:test',
+        description: 'Tinta 544 Black',
+        quantity: 10,
+        unitPrice: 1.234567,
+        splits: parts,
+        ...changes,
+      }),
+    ]);
+  await assert.rejects(quote({ description: 'Tinta 544 MG' }), /incompatível/);
+  await assert.rejects(quote({ quantity: 9 }), /rateio/i);
+  await assert.rejects(quote({ splits: [parts[0], { requestId: id(), quantity: 4 }] }), /lote/);
+  await assert.rejects(quote({}, inspector), { code: '42501' });
+  const first = await quote();
+  assert.equal((await quote()).rows[0].id, first.rows[0].id);
+  assert.deepEqual((await q('select splits from supplier_budget_items')).rows, [{ splits: parts }]);
+  await assert.rejects(quote({ sourceKey: 'other' }), /saldo/);
+  assert.equal((await q('select * from purchase_entries')).rowCount, 2);
+  console.log('INT-05 INT-06 INT-07 rateio isolado, incompatibilidade, repetição e saldo');
 }, initialize);

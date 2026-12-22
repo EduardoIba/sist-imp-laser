@@ -143,7 +143,18 @@ export function reconcileBudgetCandidates(candidates, savedItems, manualSources 
   const manual = savedItems.filter(
     (item) => !item.confirmed_source_key && ['accepted', 'corrected'].includes(item.decision),
   );
-  const remaining = candidates.filter((candidate) => !confirmed.has(candidate.sourceKey));
+  const legacy = [...confirmed].filter((key) => /^\d+:\d+:/.test(key));
+  const remaining = candidates.filter((candidate) => {
+    if (confirmed.has(candidate.sourceKey)) return false;
+    const old = legacy.findIndex(
+      (key) =>
+        key.replace(/^\d+:\d+:/, '') ===
+        (candidate.sourceTextBeforeContinuation ?? candidate.rawText),
+    );
+    if (old === -1) return true;
+    legacy.splice(old, 1);
+    return false;
+  });
   return remaining
     .map((candidate) => {
       const requestId = candidate.suggestedRequest?.id;
@@ -213,6 +224,24 @@ export function reconcileBudgetCandidates(candidates, savedItems, manualSources 
     .filter(Boolean);
 }
 
+export function suggestSplit(quantity, requests) {
+  let available = Number(quantity);
+  return [...requests]
+    .sort(
+      (a, b) =>
+        String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) ||
+        String(a.id).localeCompare(String(b.id)),
+    )
+    .map((r) => {
+      const amount = Math.max(
+        0,
+        Math.min(available, Number(r.quantity) - Number(r.alreadyQuoted ?? 0)),
+      );
+      available -= amount;
+      return { requestId: r.id, quantity: amount };
+    });
+}
+
 export function compareBudget(budget, requests) {
   if (!budget) return { demand: [], lines: [], missing: [] };
   const demand = requests.filter(
@@ -220,7 +249,8 @@ export function compareBudget(budget, requests) {
       budget.batch_id &&
       row.batch_id === budget.batch_id &&
       row.supplier_id === budget.supplier_id &&
-      row.status !== 'cancelled',
+      (!budget.company_id || !row.company_id || row.company_id === budget.company_id) &&
+      (!row.status || row.status === 'open'),
   );
   const byId = new Map(demand.map((row) => [row.id, row]));
   const quotedLines = new Map();
@@ -238,9 +268,12 @@ export function compareBudget(budget, requests) {
       const description = item.corrected_description || item.description;
       const price = item.corrected_unit_price ?? item.unit_price;
       if (request && ['accepted', 'corrected'].includes(item.decision) && quantity != null) {
-        const items = quotedLines.get(request.id) ?? [];
-        items.push(quantity);
-        quotedLines.set(request.id, items);
+        for (const split of item.splits ?? [{ requestId: request.id, quantity }]) {
+          if (!byId.has(split.requestId)) continue;
+          const items = quotedLines.get(split.requestId) ?? [];
+          items.push(split.quantity);
+          quotedLines.set(split.requestId, items);
+        }
       }
       const calculatedTotal = calculateBudgetLine(quantity, price);
       const totalDifference = budgetLineDifference(quantity, price, item.line_total);
@@ -264,6 +297,7 @@ export function compareBudget(budget, requests) {
   const quotedQuantity = (id) => quoted.get(id) ?? '0';
   return {
     demand,
+    quoted,
     missing: demand
       .map((request) => ({ request, quoted: Number(quotedQuantity(request.id)) }))
       .filter(

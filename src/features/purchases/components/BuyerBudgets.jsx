@@ -59,6 +59,7 @@ export default function BuyerBudgets({ api, company }) {
           Fornecedor
           <SelectField
             required
+            disabled={busy}
             value={supplierId}
             className="mt-1"
             onChange={(event) => {
@@ -83,6 +84,7 @@ export default function BuyerBudgets({ api, company }) {
         <div className="text-xs font-semibold text-[#53647c]">
           Lote relacionado
           <SelectField
+            disabled={busy}
             value={batchId}
             required
             onChange={(event) => setBatchId(event.target.value)}
@@ -107,6 +109,7 @@ export default function BuyerBudgets({ api, company }) {
           PDF
           <span className="relative mt-1 flex min-h-11 cursor-pointer items-center gap-3 overflow-hidden rounded-[9px] border border-[#d8e0eb] bg-white p-[5px] has-[:focus-visible]:border-[#176fe0] has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[#176fe044] has-[:focus-visible]:outline-offset-1">
             <Input
+              key={supplierId + batchId}
               type="file"
               className="!absolute !inset-0 !z-[1] !m-0 !h-full !w-full !cursor-pointer !border-0 !p-0 !opacity-0"
               accept="application/pdf,.pdf"
@@ -130,7 +133,7 @@ export default function BuyerBudgets({ api, company }) {
         </div>
         <Button
           className="w-1/3 rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2]"
-          disabled={busy || extracting || !supplierId || !file}
+          disabled={busy || extracting || !supplierId || !batchId || !file}
         >
           Anexar orçamento
         </Button>
@@ -202,7 +205,7 @@ export default function BuyerBudgets({ api, company }) {
                   </div>
                   {extractedLines.map((candidate) => (
                     <BudgetConfirmation
-                      key={candidate.sourceKey}
+                      key={selected.id + candidate.sourceKey}
                       candidate={candidate}
                       requests={matchedRequests}
                       busy={busy}
@@ -282,6 +285,15 @@ export default function BuyerBudgets({ api, company }) {
                                 </span>
                                 <strong className="text-base font-semibold leading-snug text-slate-900">
                                   {item.corrected_description || item.description}
+                                  {item.splits?.map((split) => (
+                                    <small key={split.requestId} className="block font-normal">
+                                      {
+                                        matchedRequests.find((r) => r.id === split.requestId)
+                                          ?.customer_name
+                                      }{' '}
+                                      · {split.quantity} cotadas
+                                    </small>
+                                  ))}
                                 </strong>
                               </div>
                               <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
