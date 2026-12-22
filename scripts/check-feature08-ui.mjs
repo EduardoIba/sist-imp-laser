@@ -211,6 +211,8 @@ try {
   assert.equal(await qty.inputValue(), '10');
   await button('Finalizar conferência').click();
   await page.getByText('Distribuição registrada', { exact: true }).waitFor();
+  // The note becomes read-only before the confirmed allocations finish loading.
+  await page.locator('main[aria-busy=false]').waitFor();
   assert.ok(complete);
   assert.equal(await count('Solicitações atendidas'), '2');
   assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
