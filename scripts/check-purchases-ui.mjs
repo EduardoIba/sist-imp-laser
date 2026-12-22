@@ -44,6 +44,8 @@ const pending = ['A', 'B', 'C'].map((id) => ({
   submission_id: 'group',
 }));
 const entries = [];
+let rateio = false;
+let confirmation;
 let fail = true,
   readDenied = false;
 const budget = {
@@ -88,10 +90,54 @@ try {
     if (name === 'load_buyer_workspace')
       return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
     if (name === 'suppliers') return reply([{ id: 's', legal_name: 'Potencial' }]);
+    if (rateio && name === 'seller_request_details')
+      return reply(
+        [4, 110, 50].map((quantity, index) => ({
+          ...item,
+          description: 'Tinta 544 BK',
+          quantity,
+          id: 'request' + index,
+          customer_name: 'Cliente ' + index,
+        })),
+      );
+    if (name === 'confirm_supplier_budget_link') {
+      confirmation = body;
+      budget.items = [
+        {
+          id: 'fixture',
+          line_number: 1,
+          description: body.line_data.description,
+          quantity: 110,
+          decision: 'accepted',
+          splits: body.line_data.splits,
+          matched_request_id: body.target_request,
+          confirmed_source_key: body.line_data.sourceKey,
+        },
+      ];
+      return reply('fixture');
+    }
     if (name === 'seller_request_details') return reply([item, ...pending, ...colors]);
     if (name === 'mock') return reply({ signedURL: '/storage/v1/cores.pdf' });
     if (name === 'cores.pdf') {
-      const stream = 'BT /F1 12 Tf 10 700 Td (Yellow Magenta) Tj ET';
+      const stream = rateio
+        ? [
+            ['Codigo', 'Descricao do produto', 'Qtd', 'UN', 'Vlr unit', 'Vlr total'],
+            ['12761', 'Tinta 544 BLACK', '110', 'UN', '3,28', '360,80'],
+          ]
+            .flatMap((row, n) =>
+              row.map(
+                (value, i) =>
+                  'BT /F1 9 Tf ' +
+                  [20, n ? 64 : 160, 355, 400, 445, 520][i] +
+                  ' ' +
+                  (710 - n * 25) +
+                  ' Td (' +
+                  value +
+                  ') Tj ET',
+              ),
+            )
+            .join('\n')
+        : 'BT /F1 12 Tf 10 700 Td (Yellow Magenta) Tj ET';
       const pdf = [
         '%PDF-1.4',
         '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
@@ -177,9 +223,11 @@ try {
   await page.getByRole('option', { name: 'Lotes fechados' }).click();
   await page.locator('summary').filter({ hasText: 'Fechado' }).first().click();
   const form = page.locator('form').filter({ hasText: 'Quantidade comprada' }).first();
-  const qty = form.locator('input').first();
-  const price = form.locator('input').last();
-  const submit = () => form.getByRole('button').click();
+  const product = page.locator('li').filter({ hasText: 'Cartucho 122XL Black' }).last();
+  await form.getByText('Editar quantidade ou valor').click();
+  const qty = form.getByLabel('Quantidade comprada');
+  const price = form.getByLabel('Valor unitário pago (R$)');
+  const submit = () => form.getByRole('button', { name: 'Registrar compra' }).click();
   await qty.fill('1.5');
   await price.fill('51');
   await submit();
@@ -196,15 +244,16 @@ try {
   assert.equal(await qty.inputValue(), '5');
   await submit();
   await button('Confirmar').click();
-  await text(/Compradas: 5 · A comprar: 7/)
-    .first()
-    .waitFor();
+  await product.getByText('Compradas: 5', { exact: true }).waitFor();
+  assert.match(await product.innerText(), /Saldo a comprar: 7/);
   assert.equal(await qty.inputValue(), '');
+  await form.getByText('Editar quantidade ou valor').click();
   await qty.fill('7');
   await price.fill('51');
   await submit();
   await button('Confirmar').click();
-  await text(/Compradas: 12 · A comprar: 0/).waitFor();
+  await product.getByText('Compradas: 12', { exact: true }).waitFor();
+  assert.match(await product.innerText(), /Saldo a comprar: 0/);
   console.log('BUY-03 BUY-05 BUY-09 cancelamento, falha e parcelas OK');
   await goto('solicitacoes');
   const tab = page.getByRole('tab', { name: 'Compras efetivadas' });
@@ -287,6 +336,33 @@ try {
   await review.getByLabel('Código do fornecedor', { exact: true }).fill('LD60007XL');
   assert.equal(await confirmLine.isDisabled(), true);
   console.log('PDF-02 edição exige nova escolha OK');
+  rateio = true;
+  budget.items = [];
+  await page.reload();
+  await button('Reler PDF original').click();
+  const split = page.locator('fieldset').filter({ hasText: 'Rateio por prioridade' });
+  await split.waitFor({ timeout: 15000 });
+  const parts = split.locator('input');
+  assert.deepEqual(await parts.evaluateAll((inputs) => inputs.map((i) => i.value)), [
+    '4',
+    '106',
+    '0',
+  ]);
+  await parts.nth(0).fill('3');
+  await parts.nth(1).fill('107');
+  await split
+    .locator('xpath=ancestor::form')
+    .getByRole('button', { name: 'Confirmar', exact: true })
+    .click();
+  await page.getByText('3 cotadas', { exact: false }).first().waitFor();
+  assert.deepEqual(
+    confirmation.line_data.splits.map((p) => p.quantity),
+    [3, 107],
+  );
+  await button('Reler PDF original').click();
+  await page.getByText('3 cotadas', { exact: false }).first().waitFor();
+  assert.equal(await split.count(), 0);
+  console.log('INT-06 INT-07 PDF sintético, rateio ajustado e releitura');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(-800));
   throw e;

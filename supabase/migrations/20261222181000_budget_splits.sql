@@ -28,7 +28,7 @@ begin
    and batch_id=doc.batch_id and supplier_id=doc.supplier_id and status='open' for share;
   if not found then raise exception 'Solicitação fora do lote'; end if;
   if upper(coalesce(new.source_values->>'unit','UN')) not in ('UN','UND','UNID','UNIDADE')
-   or not public.compatible_purchase(coalesce(new.corrected_description,new.description)||' '||coalesce(new.supplier_code,''),request.original_product_description)
+   or not public.compatible_purchase(coalesce(new.corrected_description,new.description),request.original_product_description,new.supplier_code)
    then raise exception 'Produto incompatível com a solicitação'; end if;
   if part.n<>1 or part.amount is null or part.amount<=0 or scale(part.amount)>4 or part.amount::text='NaN'
    then raise exception 'Rateio inválido'; end if;

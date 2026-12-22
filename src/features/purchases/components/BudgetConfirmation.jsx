@@ -181,7 +181,9 @@ export default function BudgetConfirmation({
       {(candidate.matchConfidence === 'low' || candidate.ambiguous) && (
         <p className="m-0 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
           {candidate.ambiguous
-            ? 'Selecione a solicitação manualmente.'
+            ? splitMode
+              ? 'Revise o rateio ou selecione uma solicitação.'
+              : 'Selecione a solicitação manualmente.'
             : 'Confira referência, marca ou versão antes de confirmar.'}
         </p>
       )}

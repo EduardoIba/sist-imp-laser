@@ -112,6 +112,24 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
     code: '42501',
   });
   const links = requests.slice(0, 2);
+  await q("update invoice_items set description='Cilindro 544 BK' where id=$1", [line]);
+  await assert.rejects(save(links, 8, true), /incompatível/);
+  assert.equal((await q('select * from receiving_inspections')).rowCount, 0);
+  await q(
+    "update invoice_items set description='Tinta X-Full C/ L504/544 Black 70ml' where id=$1",
+    [line],
+  );
+  for (const [description, requested] of [
+    ['Cilindro 544 BK', 'Tinta 544 BK'],
+    ['Tinta 544 BK 735.2ML', 'Tinta 544 BK 2 ML'],
+    ['Tinta 544 BK 735.2ML', 'Tinta 544 BK 735 ML'],
+    ['Tinta 544 XL BK', 'Tinta 544 BK'],
+  ]) {
+    assert.equal(
+      (await q('select compatible_purchase($1,$2) ok', [description, requested])).rows[0].ok,
+      false,
+    );
+  }
   await save(links, '');
   assert.deepEqual(
     (await inspector.query('select local_links from receiving_inspections')).rows[0].local_links[
@@ -163,9 +181,12 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
       }),
     ]);
   await assert.rejects(quote({ description: 'Tinta 544 MG' }), /incompatível/);
+  await assert.rejects(quote({ description: 'Cilindro 544 BK' }), /incompatível/);
+  await assert.rejects(quote({ original: { unit: 'CX' } }), /incompatível/);
   await assert.rejects(quote({ quantity: 9 }), /rateio/i);
   await assert.rejects(quote({ splits: [parts[0], { requestId: id(), quantity: 4 }] }), /lote/);
   await assert.rejects(quote({}, inspector), { code: '42501' });
+  await assert.rejects(quote({ description: 'Tinta 664 BK', supplierCode: '544' }), /incompatível/);
   const first = await quote();
   assert.equal((await quote()).rows[0].id, first.rows[0].id);
   assert.deepEqual((await q('select splits from supplier_budget_items')).rows, [{ splits: parts }]);

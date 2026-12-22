@@ -47,7 +47,8 @@ function tokens(value) {
       )
       .replace(/([A-Z0-9])-(?=[A-Z0-9])/g, '$1')
       .replace(/(\d)\s+(ML|L|KG|G|XL|XXL)\b/g, '$1$2')
-      .match(/[A-Z0-9]+/g)
+      .replace(/(\d),(\d+)(ML|G|KG)\b/g, '$1.$2$3')
+      .match(/\d+\.\d+(?:ML|G|KG)\b|[A-Z0-9]+/g)
       ?.map((word) => aliases.get(word) ?? word) ?? []
   );
 }
@@ -56,7 +57,7 @@ export function budgetIdentity(description, code) {
   const words = new Set([...tokens(code), ...tokens(description)]);
 
   const pick = (list) => list.filter((word) => words.has(word));
-  const volumes = [...words].filter((word) => /^\d+(ML|L|G|KG)$/.test(word));
+  const volumes = [...words].filter((word) => /^\d+(?:\.\d+)?(ML|L|G|KG)$/.test(word));
   const models = [...words].filter((word) => /\d/.test(word) && !volumes.includes(word));
   return {
     words,

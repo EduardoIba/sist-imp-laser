@@ -44,7 +44,22 @@ try {
     if (name === 'load_buyer_workspace')
       return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
     if (name === 'purchase_followup') {
-      requests.find((r) => r.id === body.target).unavailable = body.reason_text;
+      const row = requests.find((r) => r.id === body.target);
+      if (body.vendor)
+        row.reservations = [
+          {
+            id: 'reserve',
+            supplier_name: 'Alternativo',
+            supplier_id: body.vendor,
+            quantity: Number(body.amount),
+            purchased_quantity: 0,
+            price: body.reference_price,
+            batch_id: 'dest',
+            batch_status: 'open',
+            batch_sequence: 29,
+          },
+        ];
+      else row.unavailable = body.reason_text;
       return reply('recorded');
     }
     if (name === 'record_company_purchase') {
@@ -54,7 +69,11 @@ try {
       );
       return reply('11111111-1111-1111-1111-111111111111');
     }
-    if (name === 'suppliers') return reply([{ id: 's', legal_name: 'Potencial' }]);
+    if (name === 'suppliers')
+      return reply([
+        { id: 's', legal_name: 'Potencial' },
+        { id: 'alt', legal_name: 'Alternativo' },
+      ]);
 
     if (name === 'classify_seller_request' || name === 'classify_seller_requests') {
       const ids = body.targets ?? [body.target];
@@ -384,6 +403,23 @@ try {
   await page.goto(base + 'pendencias-compras');
   await page.getByText(/Saldo total a comprar 2/).waitFor();
   assert.equal(await page.getByText('Produto B', { exact: true }).count(), 0);
+  await rowA.getByText('Reservar saldo em outro fornecedor').click();
+  await rowA.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'Alternativo' }).click();
+  await rowA.getByLabel('Quantidade a reservar').fill('1');
+  await rowA.getByLabel('Preço unitário previsto').fill('5,40');
+  await rowA.getByText('Reservar no lote aberto').click();
+  await button('Confirmar').click();
+  await rowA.getByText('Saldo a comprar: 1').waitFor();
+  await rowA.getByText(/Lote 29 · Alternativo · aguarda fechamento/).waitFor();
+  await quick.check();
+  await rowA.getByText('Registrar compra').click();
+  await button('Confirmar').click();
+  await rowA.getByText('Saldo a comprar: 0').waitFor();
+  assert.equal(purchases.length, 2);
+  assert.equal(purchases[1].purchased_quantity, '1');
+  assert.equal(purchases[1].paid_unit_price, '2.78');
+  console.log('INT-09 INT-10 reserva parcial e compra integral do saldo livre');
   requests.push({
     ...requests[0],
     id: 'other',

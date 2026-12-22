@@ -6,31 +6,49 @@ alter table public.allocations alter column product_id drop not null,
  add constraint allocation_identity check(local_link=(product_id is null));
 
 -- Reject explicit conflicts even for a forged manual selection.
-create function public.compatible_purchase(source_text text, requested text)
+create function public.compatible_purchase(source_text text, requested text, supplier_code text default null)
 returns boolean language plpgsql immutable set search_path='' as $$
 declare
  a text:=upper(regexp_replace(source_text,'\m[Cc]/',' ','g'));
- b text:=upper(requested);
+ b text:=upper(regexp_replace(requested,'\m[Cc]/',' ','g'));
+ families constant text:='\m(CARTUCHO|ROLO|TONER|SOLUCAO|CILINDRO|PELICULA|FUSOR|TINTA)\M';
+ source_family text;
+ requested_family text;
  attribute text;
  colors text[]:=array['BLACK|PRETO|BK|K','CYAN|CIANO|CY|C','MAGENTA|MG|M','YELLOW|AMARELO|YL|Y'];
  model text;
 begin
  if nullif(btrim(a),'') is null or nullif(btrim(b),'') is null then return false; end if;
+ a:=translate(a,'ÁÃÇÍÉ','AACIE');
+ b:=translate(b,'ÁÃÇÍÉ','AACIE');
+ a:=regexp_replace(regexp_replace(a,'\mCART\M','CARTUCHO','g'),'\mROLLER\M','ROLO','g');
+ b:=regexp_replace(regexp_replace(b,'\mCART\M','CARTUCHO','g'),'\mROLLER\M','ROLO','g');
+ source_family:=substring(a from families);
+ requested_family:=substring(b from families);
+ if requested_family is not null and source_family is not null and source_family<>requested_family then return false; end if;
+ foreach attribute in array array['XL','XXL','PRO','PLUS','MAX'] loop
+  if (a ~ ('\m'||attribute||'\M'))<>(b ~ ('\m'||attribute||'\M')) then return false; end if;
+ end loop;
+ a:=replace(regexp_replace(a,'([0-9]) +(ML|KG|G|L)\M','\1\2','g'),',','.');
+ b:=replace(regexp_replace(b,'([0-9]) +(ML|KG|G|L)\M','\1\2','g'),',','.');
  foreach attribute in array colors loop
   if b ~ ('\m('||attribute||')\M') and a !~ ('\m('||attribute||')\M') then return false; end if;
  end loop;
- if (a ~ '\mTONER\M' and b ~ '\mTINTA\M') or (b ~ '\mTONER\M' and a ~ '\mTINTA\M')
- or (a ~ '\mCORANTE\M' and b ~ '\mPIGMENT(ADA|O)?\M') or (b ~ '\mCORANTE\M' and a ~ '\mPIGMENT(ADA|O)?\M')
+ if (a ~ '\mCORANTE\M' and b ~ '\mPIGMENT(ADA|O)?\M') or (b ~ '\mCORANTE\M' and a ~ '\mPIGMENT(ADA|O)?\M')
  or (a ~ '\mORIGINAL\M' and b ~ '\mCOMPAT[IÍ]VEL\M') or (b ~ '\mORIGINAL\M' and a ~ '\mCOMPAT[IÍ]VEL\M') then return false; end if;
+ -- A numeric SKU can supply a missing reference, never override a different model.
+ if regexp_replace(a,'\m[0-9]+([.][0-9]+)?(ML|KG|G|L)\M','','g') !~ '[0-9]' then
+  a:=a||' '||upper(coalesce(supplier_code,''));
+ end if;
  for model in select m[1] from regexp_matches(b,'\m([A-Z]*[0-9]+([.,][0-9]+)?[A-Z0-9]*)\M','g') m loop
   if model ~ '(ML|KG|G|L)$' then
-   if position(' '||replace(model,',','.')||' ' in ' '||replace(regexp_replace(a,'([0-9]) +(ML|KG|G|L)\M','\1\2','g'),',','.')||' ')=0 then return false; end if;
+   if a !~ ('(^|[^A-Z0-9.])'||replace(model,'.','[.]')||'\M') then return false; end if;
   elsif a !~ ('\m'||case when model ~ '^[0-9]{3,}$' then '[A-Z]*' else '' end||replace(model,'.','[.,]')||'\M') then return false;
   end if;
  end loop;
  return true;
 end $$;
-revoke all on function public.compatible_purchase(text,text) from public,anon,authenticated;
+revoke all on function public.compatible_purchase(text,text,text) from public,anon,authenticated;
 
 -- Bound both the supplier's receipts and the original customer's demand.
 create view public.receivable_purchases with (security_invoker=true) as
@@ -38,8 +56,8 @@ select r.id,r.company_id,r.customer_id,r.product_id,r.batch_id,e.supplier_id,
  least(r.pending_quantity,e.bought-coalesce(d.delivered,0)) pending_quantity
 from public.purchase_requests r
 join public.purchase_batches b on b.id=r.batch_id and b.status='confirmed' and b.company_id=r.company_id
-join (select purchase_request_id,supplier_id,sum(quantity) bought from public.purchase_entries
- where status='active' group by purchase_request_id,supplier_id) e on e.purchase_request_id=r.id
+join (select purchase_request_id,supplier_id,product_id,sum(quantity) bought from public.purchase_entries
+ where status='active' group by purchase_request_id,supplier_id,product_id) e on e.purchase_request_id=r.id and e.product_id is not distinct from r.product_id
 left join (select a.purchase_request_id,n.supplier_id,sum(a.allocated_quantity) delivered
  from public.allocations a join public.invoice_items x on x.id=a.invoice_item_id
  join public.invoices n on n.id=x.invoice_id group by a.purchase_request_id,n.supplier_id) d
@@ -124,11 +142,16 @@ begin
    or exists(select 1 from jsonb_array_elements_text(links) l(k) where not exists(
     select from public.receivable_purchases v join public.purchase_requests r on r.id=v.id
     where v.id=l.k::uuid and v.company_id=note.company_id and v.supplier_id=note.supplier_id
-     and v.product_id is null and public.compatible_purchase(original.description||' '||original.supplier_product_code,r.original_product_description)
+     and v.product_id is null and public.compatible_purchase(original.description,r.original_product_description,original.supplier_product_code)
    )))) then raise exception 'Vínculo incompatível ou compra sem saldo disponível'; end if;
   update public.receiving_inspections set local_links=case when links='[]' then local_links-original.id::text
     else jsonb_set(local_links,array[original.id::text],links) end where id=target.id;
-  if entry->>'received'='' and not complete then continue; end if;
+  if entry->>'received'='' and not complete then
+   if exists(select from public.inspection_items i where i.inspection_id=target.id and i.invoice_item_id=original.id)
+    then raise exception 'Informe a quantidade já conferida'; end if;
+   continue;
+  end if;
+  if (entry->>'received')::numeric='NaN'::numeric then raise exception 'Quantidade inválida'; end if;
   product_key := nullif(entry->>'productId','')::uuid;
   match_state := case when product_key is null then 'unmatched'
    when product_key=original.product_id then 'matched' else 'substitution' end;

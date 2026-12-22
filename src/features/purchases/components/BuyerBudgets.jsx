@@ -292,6 +292,8 @@ export default function BuyerBudgets({ api, company }) {
                                           ?.customer_name
                                       }{' '}
                                       · {split.quantity} cotadas
+                                      {split.priceDifference && ' · preço diferente de Vendas'}
+                                      {split.descriptionDifference && ' · descrição diferente'}
                                     </small>
                                   ))}
                                 </strong>

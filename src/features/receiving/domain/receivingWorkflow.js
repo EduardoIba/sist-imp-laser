@@ -2,6 +2,7 @@ import { budgetIdentity, budgetAffinity } from '../../purchases/domain/budgetIde
 
 export function localCandidates(item, pending, supplier) {
   if (item.product_id || item.productId || item.unit?.trim().toUpperCase() !== 'UN') return [];
+  const described = budgetIdentity(item.description);
   const fiscal = budgetIdentity(item.description, item.supplier_product_code);
   return pending.filter(
     (row) =>
@@ -9,6 +10,10 @@ export function localCandidates(item, pending, supplier) {
       !row.product_id &&
       Number(row.pending_quantity) > 0 &&
       (item.company_id == null || row.company_id === item.company_id) &&
+      !(
+        described.models.length &&
+        budgetAffinity(described, budgetIdentity(row.product_name)) === 'conflict'
+      ) &&
       (['model', 'attributes'].includes(budgetAffinity(fiscal, budgetIdentity(row.product_name))) ||
         item.description.trim().toUpperCase() === row.product_name?.trim().toUpperCase()),
   );

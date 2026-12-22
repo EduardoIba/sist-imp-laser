@@ -5,6 +5,7 @@
 - Conferência permite associar itens da nota às compras elegíveis sem cadastro global. A distribuição por prioridade respeita parcelas ativas, quantidade física e demanda. O rascunho mantém os vínculos locais.
 - Orçamentos acompanham o lote e o fornecedor selecionados. Corrigida a leitura das oito linhas do PDF da Potencial. O rateio por cliente pode ser ajustado antes da confirmação.
 - Compras ganhou Pendências, motivo de indisponibilidade e reserva parcial em outro fornecedor com fechamento obrigatório. A confirmação rápida sugere saldo e preço, permite edição e exige confirmação explícita. A solicitação de orçamento copia os saldos por fornecedor com preços opcionais.
+- A revisão independente identificou dois casos corrigidos. Banco e interface rejeitam famílias incompatíveis mesmo com modelo e cor iguais. O rateio compara o preço com a referência de cada cliente. Capacidades fracionárias preservam o valor completo.
 - PostgreSQL local reproduziu o cenário da NF-e 361338 com 122 distribuídas, 230 sem destino e 70 a comprar. A nota real foi usada somente para diagnóstico. As três migrations e o frontend aguardam autorização de implantação. Veja o [roteiro e as evidências](homologacao-integrada.md).
 
 ## 22/12/2026 · Melhorias de homologação implementadas localmente

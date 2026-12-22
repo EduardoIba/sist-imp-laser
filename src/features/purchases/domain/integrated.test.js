@@ -1,3 +1,5 @@
+import { compareBudget, suggestSplit } from './budgetComparison.js';
+import { extractPositionedBudgetLines } from './budgetPdfParser.js';
 import { quoteMessage } from './quoteMessage.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,6 +8,14 @@ import {
   previewDistribution,
   physicalBalance,
 } from '../../receiving/domain/receivingWorkflow.js';
+
+const scoped = { batch_id: 'b', company_id: 'c', supplier_id: 's' };
+const requested = [4, 110, 50].map((quantity, i) => ({
+  ...scoped,
+  id: String(i),
+  quantity,
+  description: 'Tinta 544 BK',
+}));
 const item = {
   id: 'line',
   supplier_product_code: '12761',
@@ -23,15 +33,39 @@ const row = (request_id, pending_quantity, batch_sequence = 1) => ({
   product_name: 'Tinta 544 BK',
   batch_sequence,
 });
-import { compareBudget, suggestSplit } from './budgetComparison.js';
-import { extractPositionedBudgetLines } from './budgetPdfParser.js';
-const scoped = { batch_id: 'b', company_id: 'c', supplier_id: 's' };
-const requested = [4, 110, 50].map((quantity, i) => ({
-  ...scoped,
-  id: String(i),
-  quantity,
-  description: 'Tinta 544 BK',
-}));
+test('INT-07 divergências de preço e quantidade no segundo cliente do rateio', () => {
+  const rows = [
+    { ...requested[0], quoted_unit_price: 5 },
+    { ...requested[1], quoted_unit_price: 7 },
+  ];
+  const items = [
+    {
+      description: 'Tinta 544 BK',
+      unit_price: 5,
+      quantity: 110,
+      decision: 'accepted',
+      matched_request_id: '0',
+      splits: suggestSplit(110, rows),
+    },
+  ];
+  const [line] = compareBudget({ ...scoped, items }, rows).lines;
+  assert.equal(line.priceDifference, true);
+  assert.equal(line.commercialDifference, true);
+  assert.deepEqual(
+    line.splits.map((p) => p.priceDifference),
+    [false, true],
+  );
+});
+test('INT-01 INT-06 capacidade fracionária e família divergente impedem sugestões', () => {
+  const fiscal = { ...item, description: 'Tinta T974220 CY 735.2ML' };
+  const rows = ['Tinta T974220 CY 2ML', 'Cilindro T974220 CY', 'Tinta T974220 CY 735,2ML'].map(
+    (product_name, i) => ({ ...row(i, 1), product_name }),
+  );
+  assert.deepEqual(
+    localCandidates(fiscal, rows, 's').map((r) => r.request_id),
+    [2],
+  );
+});
 test('INT-05 outro lote e outra empresa não participam', () => {
   assert.deepEqual(
     compareBudget(scoped, [
@@ -184,4 +218,15 @@ test('INT-12 mensagem consolida saldo por escopo, características e preço', ()
   assert.match(priced, /BK — 8 un.*2,123456/);
   assert.equal(priced.split('\n- ').length, 5);
   assert.deepEqual(rows, before);
+});
+
+test('INT-01 código igual ao modelo não encobre outro modelo na descrição', () => {
+  assert.deepEqual(
+    localCandidates(
+      { ...item, supplier_product_code: '544', description: 'Tinta 664 BK' },
+      demand,
+      's',
+    ),
+    [],
+  );
 });

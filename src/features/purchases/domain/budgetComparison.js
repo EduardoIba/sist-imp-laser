@@ -275,6 +275,21 @@ export function compareBudget(budget, requests) {
           quotedLines.set(split.requestId, items);
         }
       }
+      function differences(row) {
+        return {
+          priceDifference:
+            row?.quoted_unit_price != null &&
+            price != null &&
+            !exactDecimalEqual(price, row.quoted_unit_price),
+          descriptionDifference:
+            !!row && budgetDescriptionDiffers(description, row.description, item.supplier_code),
+        };
+      }
+      const splits = item.splits?.map((part) => ({
+        ...part,
+        ...differences(byId.get(part.requestId)),
+      }));
+      const comparisons = splits ?? [differences(request)];
       const calculatedTotal = calculateBudgetLine(quantity, price);
       const totalDifference = budgetLineDifference(quantity, price, item.line_total);
       return {
@@ -283,12 +298,9 @@ export function compareBudget(budget, requests) {
         calculatedTotal,
         totalDifference,
         pdfTotalDifference: totalDifference != null && totalDifference !== '0.00',
-        priceDifference:
-          request?.quoted_unit_price != null &&
-          price != null &&
-          !exactDecimalEqual(price, request.quoted_unit_price),
-        descriptionDifference:
-          request && budgetDescriptionDiffers(description, request.description, item.supplier_code),
+        ...(splits && { splits }),
+        priceDifference: comparisons.some((c) => c.priceDifference),
+        descriptionDifference: comparisons.some((c) => c.descriptionDifference),
       };
     });
   const quoted = new Map(
@@ -307,8 +319,12 @@ export function compareBudget(budget, requests) {
       ),
     lines: lines.map((line) => ({
       ...line,
-      commercialDifference:
-        line.request && quantityDifference(quotedQuantity(line.request.id), line.request.quantity),
+      commercialDifference: (line.splits ?? [{ requestId: line.request?.id }]).some(
+        ({ requestId }) => {
+          const row = byId.get(requestId);
+          return row && quantityDifference(quotedQuantity(requestId), row.quantity);
+        },
+      ),
     })),
   };
 }
