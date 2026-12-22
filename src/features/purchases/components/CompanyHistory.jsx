@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { history } from '../domain/companyHistory.js';
-export default function CompanyHistory({ api, company }) {
+export default function CompanyHistory({ api, company, request }) {
   const [state, set] = useState({});
   useEffect(() => {
     if (!api || !company) return;
@@ -27,8 +27,11 @@ export default function CompanyHistory({ api, company }) {
       </p>
     );
   if (!state.rows) return <p role="status">Carregando compras…</p>;
-  if (!state.rows.length) return <p>Nenhuma compra efetivada.</p>;
-  return <HistoryTable rows={state.rows} />;
+  if (!state.rows.length && request === undefined) return <p>Nenhuma compra efetivada.</p>;
+  const rows =
+    request === undefined ? state.rows : state.rows.filter((row) => row.request === request);
+  if (!rows.length) return <p>Nenhuma compra para este item.</p>;
+  return <HistoryTable rows={rows} />;
 }
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', {

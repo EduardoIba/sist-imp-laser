@@ -3,6 +3,7 @@ import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
 import { useConfirm } from '@/components/ui/confirm-provider.jsx';
 import { normalizeProductText, productRecognitionLabel } from '@/shared/domain/productIdentity.js';
+import CompanyHistory from './CompanyHistory.jsx';
 import React, { useEffect, useState, useRef } from 'react';
 import { useBuyerLots } from '../hooks/use-buyer-lots.js';
 import { formatSellerMoney, groupSellerRequests } from '../domain/sellerSubmissions.js';
@@ -113,6 +114,10 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
   const confirm = useConfirm();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(mode === 'lots' ? 'open' : 'pending');
+  const [historyId, setHistoryId] = useState(null);
+  useEffect(() => {
+    if (model.busy) setHistoryId(null);
+  }, [model.busy]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkSupplierId, setBulkSupplierId] = useState('');
   useEffect(() => {
@@ -277,7 +282,14 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                 {isLots
                   ? `Lote ${group.rows[0]?.batch_sequence ?? group.batchId.slice(0, 8)} · ${group.status === 'open' ? 'Aberto' : 'Fechado'} · `
                   : ''}
-                {group.title} · {group.count} {group.count === 1 ? 'item' : 'itens'}
+                {isLots ? (
+                  <span className="mr-1 rounded-md bg-blue-50 px-2 py-1 text-blue-900">
+                    {group.title || 'Fornecedor não informado'}
+                  </span>
+                ) : (
+                  group.title
+                )}{' '}
+                · {group.count} {group.count === 1 ? 'item' : 'itens'}
               </summary>
               {isLots && group.status === 'open' && (
                 <Button
@@ -394,9 +406,12 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                       )}
                       {row.status === 'open' && row.batch_status === 'confirmed' && (
                         <>
-                          <p>
-                            Compradas: {purchased} · A comprar: {remaining}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-3 text-sm">
+                            <span>Compradas: {purchased}</span>
+                            <strong className="rounded-md bg-white px-3 py-2 text-blue-900">
+                              Saldo a comprar: {remaining}
+                            </strong>
+                          </div>
                           {isLots && (remaining > 0 || storedPurchase(storageKey)) && (
                             <PurchaseEntryForm
                               row={row}
@@ -407,6 +422,28 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                             />
                           )}
                         </>
+                      )}
+                      {row.id && (
+                        <div className="min-w-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={model.busy}
+                            aria-expanded={historyId === row.id}
+                            aria-label={'Histórico de compras de ' + row.description}
+                            onClick={() => setHistoryId(historyId === row.id ? null : row.id)}
+                          >
+                            {historyId === row.id ? 'Ocultar histórico' : 'Histórico de compras'}
+                          </Button>
+                          {historyId === row.id && !model.busy && (
+                            <CompanyHistory
+                              key={JSON.stringify([company.company_id, row.id])}
+                              api={api}
+                              company={company.company_id}
+                              request={row.id}
+                            />
+                          )}
+                        </div>
                       )}
                     </li>
                   );

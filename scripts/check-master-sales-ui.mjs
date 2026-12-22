@@ -74,6 +74,22 @@ try {
           ],
         },
       ]);
+    if (name === 'list_company_purchases' && requests.some((r) => r.id === 'A')) {
+      assert.equal(body.target_company, 'a');
+      return reply(
+        ['A', 'A', 'C'].map((request, i) => ({
+          id: i,
+          request,
+          request_code: 'SOL-000123',
+          supplier: 'Potencial',
+          product: 'Produto ' + request,
+          quantity: 1,
+          price: '2.780001',
+          total: '2.78',
+          date: '2026-12-22',
+        })),
+      );
+    }
     if (name === 'list_company_purchases')
       return reply(
         [1, 2].map((n) => ({
@@ -205,6 +221,35 @@ try {
     .first()
     .waitFor();
   console.log('CHECK-01 quantidade, fornecedor e destino OK');
+  for (const row of requests)
+    Object.assign(row, {
+      supplier_name: 'Potencial',
+      batch_status: 'confirmed',
+      batch_sequence: 27,
+      quantity: 5,
+      purchased_quantity: row.id === 'A' ? 2 : 0,
+    });
+  await page.goto(base + 'lotes-de-compra');
+  await page.getByText('Lotes abertos', { exact: true }).first().click();
+  await page.getByRole('option', { name: 'Lotes fechados' }).click();
+  await page.getByPlaceholder('Cliente, produto, vendedor ou fornecedor').fill('Potencial');
+  await page.locator('summary').filter({ hasText: 'Potencial' }).click();
+  const rowA = page.locator('li').filter({ hasText: 'Produto A' }).last();
+  assert.match(await rowA.innerText(), /Saldo a comprar: 3/);
+  assert.ok(await rowA.getByRole('button', { name: 'Registrar compra' }).isEnabled());
+  console.log('HOM-05 lote fechado filtrado com fornecedor, saldo e ação');
+  await button('Histórico de compras de Produto A').click();
+  const table = page.locator('table');
+  await table.waitFor();
+  assert.equal(await table.locator('tbody tr').count(), 2);
+  assert.doesNotMatch(await table.innerText(), /Produto C/);
+  for (const value of ['R$ 2,780001', 'R$ 2,78', '22/12/2026', 'Potencial', 'SOL-000123'])
+    assert.equal(await table.getByText(value, { exact: true }).count(), 2);
+  console.log('HOM-04 parcelas com datas, SOL e preços precisos');
+  await button('Histórico de compras de Produto B').click();
+  await page.getByText('Nenhuma compra para este item.').waitFor();
+  assert.equal(await table.count(), 0);
+  console.log('HOM-03 item da empresa isolado de outro com mesmo SOL');
   await page.goto(base + 'orcamentos');
   const article = page.locator('article').filter({ hasText: '226040072' });
   const content = (await article.innerText()).replace(/\s+/g, ' ');
