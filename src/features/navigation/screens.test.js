@@ -17,6 +17,7 @@ test('cada tela tem caminho estável, único e reversível', () => {
     [SCREEN.BUYER_NEW_REQUEST]: '/nova-solicitacao',
     [SCREEN.BUYER_REQUESTS]: '/solicitacoes',
     [SCREEN.BUYER_INBOX]: '/solicitacoes-recebidas',
+    [SCREEN.BUYER_PENDING]: '/pendencias-compras',
     [SCREEN.BUYER_LOTS]: '/lotes-de-compra',
     [SCREEN.BUYER_SUPPLIERS]: '/fornecedores',
     [SCREEN.BUYER_QUOTES]: '/orcamentos',

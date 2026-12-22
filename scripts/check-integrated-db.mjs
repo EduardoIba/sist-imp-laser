@@ -172,4 +172,55 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
   await assert.rejects(quote({ sourceKey: 'other' }), /saldo/);
   assert.equal((await q('select * from purchase_entries')).rowCount, 2);
   console.log('INT-05 INT-06 INT-07 rateio isolado, incompatibilidade, repetição e saldo');
+  const vendor = id();
+  await q("insert into suppliers(id,legal_name) values($1,'Alternativo')", [vendor]);
+  const mark = (target, reason, client = purchases) =>
+    client.query('select purchase_followup($1,$2)', [target, reason]);
+  await assert.rejects(mark(requests[2], '   '), /motivo/);
+  await assert.rejects(mark(requests[2], 'sem estoque', inspector), { code: '42501' });
+  await mark(requests[2], 'sem estoque');
+  const details = async () =>
+    (await purchases.query('select seller_request_details($1) r', [company])).rows.map((x) => x.r);
+  assert.equal((await details()).find((x) => x.id === requests[2]).unavailable, 'sem estoque');
+  assert.equal((await q('select * from purchase_entries')).rowCount, 2);
+  await buy(requests[2], 6);
+  console.log('INT-08 indisponibilidade sem compra fictícia, nova parcela e perfil');
+  const reserve = (client = purchases) =>
+    client.query('select purchase_followup($1,null,$2,3,3.45) id', [requests[2], vendor]);
+  const parallel = await Promise.allSettled([reserve(), reserve(await connect(buyer))]);
+  assert.equal(parallel.filter((r) => r.status === 'fulfilled').length, 1);
+  const reservation = parallel.find((r) => r.status === 'fulfilled').value.rows[0].id;
+  const source = () => details().then((rows) => rows.find((r) => r.id === requests[2]));
+  const dest = (await source()).reservations[0];
+  assert.equal(dest.quantity, 3);
+  assert.equal(dest.batch_status, 'open');
+  assert.equal((await source()).purchased_quantity, 6);
+  await assert.rejects(buy(requests[2], 2), /saldo/);
+  const op = id();
+  const consume = () =>
+    purchases.query('select record_reserved_purchase($1,3,3.45,$2,$3) id', [
+      requests[2],
+      op,
+      reservation,
+    ]);
+  await assert.rejects(consume(), /fechar/);
+  await purchases.query('select close_purchase_lot($1)', [dest.batch_id]);
+  assert.equal((await consume()).rows[0].id, (await consume()).rows[0].id);
+  assert.equal((await source()).purchased_quantity, 9);
+  assert.equal((await source()).reservations[0].purchased_quantity, 3);
+  const history = (
+    await purchases.query('select list_company_purchases($1) row', [company])
+  ).rows.map((x) => x.row);
+  assert.equal(history.find((x) => x.supplier === 'Alternativo').batch_id, dest.batch_id);
+  assert.deepEqual(
+    (await pending()).rows
+      .filter((r) => r.request_id === requests[2])
+      .map((r) => Number(r.pending_quantity))
+      .sort(),
+    [3, 6],
+  );
+  assert.equal((await source()).quantity, 10);
+  console.log(
+    'INT-09 origem 10, compra 6, reserva 3, compra em lote fechado, saldo 1 e recebimento 0',
+  );
 }, initialize);

@@ -1,3 +1,4 @@
+import { PurchaseFollowup, availableBalance, pendingPurchase } from './PurchaseFollowup.jsx';
 import { useSectorFilter } from '@/features/navigation/use-sector-filter.js';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
@@ -25,7 +26,7 @@ function PurchaseEntryForm({ row, pending, busy, register, storageKey }) {
   const [sending, setSending] = useState(false);
 
   const [quantity, setQuantity] = useState(retry?.purchased_quantity ?? '');
-  const [price, setPrice] = useState(retry?.paid_unit_price ?? '');
+  const [price, setPrice] = useState(retry?.paid_unit_price ?? row.reservation_price ?? '');
 
   const confirm = useConfirm();
   const [error, setError] = useState('');
@@ -54,6 +55,7 @@ function PurchaseEntryForm({ row, pending, busy, register, storageKey }) {
           if (!approved) return;
           const payload = retry ?? {
             target: row.id,
+            ...(row.reservation ? { reservation: row.reservation } : {}),
             purchased_quantity: quantity,
             paid_unit_price: paid,
             operation_id: crypto.randomUUID(),
@@ -129,7 +131,8 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
     setBulkSupplierId('');
   }, [company.company_id]);
   const query = normalizeProductText(search);
-  const isLots = mode === 'lots';
+  const isPending = mode === 'pending';
+  const isLots = mode === 'lots' || isPending;
   const active = model.requests.filter((item) => item.status === 'open');
   const pending = active.filter((item) => !item.batch_id);
   const openLots = model.groups.filter((group) => group.batchId && group.status === 'open');
@@ -144,15 +147,27 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
       ].join(' '),
     ).includes(query);
   const groups = isLots
-    ? model.groups
-        .filter((group) => group.batchId && (status === 'all' || group.status === status))
-        .map((group) => ({
-          ...group,
-          id: group.batchId,
-          title: group.supplier,
-          count: group.rows.length,
-        }))
-        .filter((group) => group.rows.some(includesSearch))
+    ? isPending
+      ? model.groups
+          .map((group) => ({
+            ...group,
+            id: group.batchId,
+            title: group.supplier,
+            rows: group.rows.filter(
+              (r) => !r.reservation && pendingPurchase(r) && includesSearch(r),
+            ),
+          }))
+          .filter((group) => group.rows.length)
+          .map((group) => ({ ...group, count: group.rows.length }))
+      : model.groups
+          .filter((group) => group.batchId && (status === 'all' || group.status === status))
+          .map((group) => ({
+            ...group,
+            id: group.batchId,
+            title: group.supplier,
+            count: group.rows.length,
+          }))
+          .filter((group) => group.rows.some(includesSearch))
     : groupSellerRequests(model.requests)
         .filter((group) =>
           group.rows.some(
@@ -163,20 +178,23 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
         .map((group) => ({ ...group, title: group.customer, count: group.rows.length }));
   const selectedRows = model.requests.filter((row) => selectedIds.includes(row.id));
   const bulkEligible = (row) =>
+    !row.reservation &&
     row.status === 'open' &&
     (!row.batch_id || row.batch_status === 'open') &&
     Number(row.purchased_quantity || 0) === 0 &&
     Number(row.allocated_quantity || 0) === 0;
-  const statusOptions = isLots
-    ? [
-        ['open', 'Lotes abertos'],
-        ['confirmed', 'Lotes fechados'],
-        ['all', 'Todos os lotes'],
-      ]
-    : [
-        ['pending', 'Aguardando fornecedor'],
-        ['all', 'Todas as solicitações'],
-      ];
+  const statusOptions = isPending
+    ? [['pending', 'Saldos a comprar']]
+    : isLots
+      ? [
+          ['open', 'Lotes abertos'],
+          ['confirmed', 'Lotes fechados'],
+          ['all', 'Todos os lotes'],
+        ]
+      : [
+          ['pending', 'Aguardando fornecedor'],
+          ['all', 'Todas as solicitações'],
+        ];
 
   return (
     <section className="panel grid w-full min-w-0 gap-4">
@@ -281,6 +299,7 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
             <details
               className="min-w-0 rounded-lg border border-[#dce5f2] p-3 [overflow-wrap:anywhere]"
               key={group.id}
+              open={isPending || undefined}
             >
               <summary className="cursor-pointer font-semibold">
                 {isLots
@@ -321,13 +340,14 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                     buyerId,
                     company.company_id,
                     row.id,
+                    ...(row.reservation ? [row.reservation] : []),
                   ]);
-                  const remaining = Math.max(
-                    0,
-                    Math.round((Number(row.quantity) - purchased) * 10000) / 10000,
-                  );
+                  const remaining = availableBalance(row);
                   return (
-                    <li key={row.id} className="grid min-w-0 gap-2 rounded-lg bg-[#f4f7fb] p-3">
+                    <li
+                      key={row.reservation || row.id}
+                      className="grid min-w-0 gap-2 rounded-lg bg-[#f4f7fb] p-3"
+                    >
                       {bulkEligible(row) && (
                         <label className="flex items-center gap-2">
                           <input
@@ -358,6 +378,27 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                         {row.customer_name} · {row.salesperson_name || 'Vendedor não identificado'}{' '}
                         · {new Date(row.created_at).toLocaleString('pt-BR')}
                       </p>
+                      <p>
+                        {row.request_code} {row.reservation && ' · Reservado do lote ' + row.origin}
+                      </p>
+                      {row.unavailable && <p>Sem disponibilidade · {row.unavailable}</p>}
+                      {isPending && (
+                        <p>
+                          {Number(row.purchased_quantity) > 0
+                            ? 'Compra parcial'
+                            : 'Aguardando compra'}{' '}
+                          · Saldo total a comprar{' '}
+                          {Number(row.quantity) - Number(row.purchased_quantity || 0)} · Lote de
+                          origem {row.batch_sequence}
+                        </p>
+                      )}
+                      {row.reservations?.map((v) => (
+                        <p key={v.id}>
+                          Lote {v.batch_sequence} · {v.supplier_name} ·{' '}
+                          {v.batch_status === 'open' ? 'aguarda fechamento' : 'fechado'} · Reserva
+                          restante {v.quantity - v.purchased_quantity}
+                        </p>
+                      ))}
                       {productRecognitionLabel(row.description) && (
                         <p className="muted">{productRecognitionLabel(row.description)}</p>
                       )}
@@ -374,40 +415,42 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                         )}
                         {row.supplier_name && <> · Efetivo: {row.supplier_name}</>}
                       </p>
-                      {row.status === 'open' && (!row.batch_id || row.batch_status === 'open') && (
-                        <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,16rem)_auto]">
-                          <SelectField
-                            aria-label="Fornecedor efetivo"
-                            className="w-full min-w-0 max-w-full"
-                            value={model.classification(row)}
-                            onChange={(event) =>
-                              model.setClassifications((current) => ({
-                                ...current,
-                                [row.id]: event.target.value,
-                              }))
-                            }
-                          >
-                            <option value="">Selecione fornecedor</option>
-                            {model.suppliers.map((item) => (
-                              <option key={item.id} value={item.id}>
-                                {item.trade_name || item.legal_name}
-                              </option>
-                            ))}
-                          </SelectField>
-                          <Button
-                            type="button"
-                            disabled={
-                              model.busy ||
-                              !model.classification(row) ||
-                              model.classification(row) === row.supplier_id
-                            }
-                            className="w-full sm:w-auto sm:justify-self-start"
-                            onClick={() => model.classify(row)}
-                          >
-                            {row.batch_id ? 'Alterar fornecedor' : 'Confirmar fornecedor'}
-                          </Button>
-                        </div>
-                      )}
+                      {!row.reservation &&
+                        row.status === 'open' &&
+                        (!row.batch_id || row.batch_status === 'open') && (
+                          <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,16rem)_auto]">
+                            <SelectField
+                              aria-label="Fornecedor efetivo"
+                              className="w-full min-w-0 max-w-full"
+                              value={model.classification(row)}
+                              onChange={(event) =>
+                                model.setClassifications((current) => ({
+                                  ...current,
+                                  [row.id]: event.target.value,
+                                }))
+                              }
+                            >
+                              <option value="">Selecione fornecedor</option>
+                              {model.suppliers.map((item) => (
+                                <option key={item.id} value={item.id}>
+                                  {item.trade_name || item.legal_name}
+                                </option>
+                              ))}
+                            </SelectField>
+                            <Button
+                              type="button"
+                              disabled={
+                                model.busy ||
+                                !model.classification(row) ||
+                                model.classification(row) === row.supplier_id
+                              }
+                              className="w-full sm:w-auto sm:justify-self-start"
+                              onClick={() => model.classify(row)}
+                            >
+                              {row.batch_id ? 'Alterar fornecedor' : 'Confirmar fornecedor'}
+                            </Button>
+                          </div>
+                        )}
                       {row.status === 'open' && row.batch_status === 'confirmed' && (
                         <>
                           <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -416,6 +459,9 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                               Saldo a comprar: {remaining}
                             </strong>
                           </div>
+                          {isLots && (
+                            <PurchaseFollowup row={row} model={model} allowReserve={isPending} />
+                          )}
                           {isLots && (remaining > 0 || storedPurchase(storageKey)) && (
                             <PurchaseEntryForm
                               row={row}

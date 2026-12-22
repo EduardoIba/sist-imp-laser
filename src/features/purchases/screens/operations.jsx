@@ -43,3 +43,7 @@ export function BuyerSuppliersScreen() {
     </PurchaseLayout>
   );
 }
+
+export function BuyerPendingScreen() {
+  return <Operations mode="pending" title="Pendências de Compras" />;
+}

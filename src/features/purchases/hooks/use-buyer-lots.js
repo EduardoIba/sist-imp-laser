@@ -114,7 +114,11 @@ export function useBuyerLots(api, companyId) {
     try {
       const result = await submitPurchase(
         lock,
-        () => api.rpc('record_company_purchase', payload),
+        () =>
+          api.rpc(
+            payload.reservation ? 'record_reserved_purchase' : 'record_company_purchase',
+            payload,
+          ),
         load,
       );
       if (result.saved) {
@@ -129,17 +133,47 @@ export function useBuyerLots(api, companyId) {
   }
   const groups = useMemo(() => {
     const grouped = new Map();
-    requests.forEach((row) => {
-      const key = row.batch_id || `unassigned-${row.submission_id || row.id}`;
-      if (!grouped.has(key))
-        grouped.set(key, {
-          batchId: row.batch_id,
-          status: row.batch_status,
-          supplier: row.supplier_name,
-          rows: [],
-        });
-      grouped.get(key).rows.push(row);
-    });
+    requests
+      .flatMap((row) => [
+        row,
+        ...(row.reservations ?? []).map(
+          ({
+            id,
+            quantity,
+            purchased_quantity,
+            batch_id,
+            batch_sequence,
+            batch_status,
+            supplier_id,
+            supplier_name,
+            price,
+          }) => ({
+            ...row,
+            reservation: id,
+            quantity,
+            purchased_quantity,
+            batch_id,
+            batch_sequence,
+            batch_status,
+            supplier_id,
+            supplier_name,
+            reservations: [],
+            reservation_price: price,
+            origin: row.batch_sequence,
+          }),
+        ),
+      ])
+      .forEach((row) => {
+        const key = row.batch_id || `unassigned-${row.submission_id || row.id}`;
+        if (!grouped.has(key))
+          grouped.set(key, {
+            batchId: row.batch_id,
+            status: row.batch_status,
+            supplier: row.supplier_name,
+            rows: [],
+          });
+        grouped.get(key).rows.push(row);
+      });
     return [...grouped.values()];
   }, [requests]);
 
@@ -158,6 +192,7 @@ export function useBuyerLots(api, companyId) {
     classifyMany,
     close,
     stale,
+    followup: (payload) => runMutation(() => api.rpc('purchase_followup', payload)),
     registerPurchase,
   };
 }
