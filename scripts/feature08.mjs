@@ -99,6 +99,7 @@ test('Feature 08 PostgreSQL', async (t) =>
     );
     await q(migration('20261210120000'));
     await q(migration('20261222150000'));
+    await q(migration('20261222151000'));
     const one = async (sql, args) => (await q(sql, args)).rows[0];
     const ingest = async (source, k = key) =>
       (await one('select import_meudanfe_xml($1,$2,$3) id', [source, company, k])).id;
@@ -224,5 +225,53 @@ test('Feature 08 PostgreSQL', async (t) =>
         await assert.rejects(ingest(xml()), { code });
       });
     }
+    const reserve = async () =>
+      (await one('select reserve_meudanfe_lookup($1,$2) result', [company, key])).result;
+    const replay = async (source = null) =>
+      (await one('select reprocess_meudanfe($1,$2,$3) result', [company, key, source])).result;
+    const submit = async (source) =>
+      (await one('select submit_invoice_xml($1,$2) result', [source, company])).result;
+    await check('FIS-01 nota existente evita reserva', async () => {
+      const id = await ingest(xml());
+      assert.equal((await reserve()).invoice_id, id);
+      assert.equal((await one('select count(*)::int n from sefaz_private.meudanfe_attempts')).n, 0);
+    });
+    await check('FIS-08 falha manual sem gravação parcial e com auditoria', async () => {
+      const result = await submit(xml(item()));
+      assert.equal(result.code, 'F0812');
+      assert.deepEqual(
+        await one(
+          "select result,cost from sefaz_private.fiscal_events where operation_id=$1 and stage='import' order by id desc limit 1",
+          [result.reference],
+        ),
+        { result: 'F0812', cost: 'none' },
+      );
+      assert.equal((await one('select count(*)::int n from invoices')).n, 0);
+      assert.ok((await submit(xml())).invoice_id);
+    });
+    await check('FIS-02 cache privado permite corrigir cadastro sem reserva', async () => {
+      await q(
+        "insert into sefaz_private.meudanfe_state(access_key,company_id,phase,source,expires_at,received_at) values($1,$2,'received',$3,now()+interval '1 hour',now())",
+        [key, company, xml()],
+      );
+      await q('update suppliers set is_active=false');
+      assert.equal((await replay()).code, 'F0803');
+      await q('update suppliers set is_active=true');
+      assert.ok((await replay()).invoice_id);
+      assert.equal((await one('select origin from invoice_xml_sources')).origin, 'edge');
+      assert.equal(
+        (await one('select source is null cleared from sefaz_private.meudanfe_state')).cleared,
+        true,
+      );
+      assert.equal((await one('select count(*)::int n from sefaz_private.meudanfe_attempts')).n, 0);
+    });
+    await check('FIS-02 cópia vencida ou texto forjado não autoriza importação', async () => {
+      await q(
+        "insert into sefaz_private.meudanfe_state(access_key,company_id,phase,source,expires_at) values($1,$2,'received',$3,now()-interval '1 hour')",
+        [key, company, xml()],
+      );
+      assert.equal((await replay()).status, 'miss');
+      await assert.rejects(replay(xml()), { code: '42501' });
+    });
     // More cases
   }));

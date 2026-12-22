@@ -105,8 +105,8 @@ export function useNewReceiving({ api, company, data, loadLists, run, open, setF
         if (info?.getAttribute('Id') !== 'NFe' + accessKey(key))
           throw new Error('O XML deve corresponder à chave consultada.');
       }
-      const id = await fiscalRequest(() =>
-        apiRef.current.rpc('import_invoice_xml', {
+      const { invoice_id: id } = await fiscalRequest(() =>
+        apiRef.current.rpc('submit_invoice_xml', {
           source,
           target_company: company.company_id,
         }),

@@ -55,6 +55,11 @@ Deno.serve(async (request) => {
   if (!apiKey) return failure({ code: 'config' }, 503);
   const params = { target_company: companyId, target_access_key: accessKey };
   try {
+    const cached = await rpc('reprocess_meudanfe', params);
+    const hit = await cached.json();
+    if (!cached.ok || hit.code) return failure(hit, cached.status === 403 ? 403 : 422);
+    if (hit.invoice_id) return respond(hit);
+    if (hit.status !== 'miss') return failure(null, 500);
     const reservation = await rpc('reserve_meudanfe_lookup', params);
     if (!reservation.ok) return failure(await reservation.json(), reservation.status);
     const result = await reservation.json();
