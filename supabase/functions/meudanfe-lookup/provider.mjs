@@ -28,6 +28,7 @@ export async function fetchInvoiceXml(
   apiKey,
   fetchRequest = fetch,
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  authorizeSend = async () => false,
 ) {
   const signal = AbortSignal.timeout(18000);
   async function call(method, path) {
@@ -42,20 +43,26 @@ export async function fetchInvoiceXml(
       if (method === 'GET' && response.status === 404) return null;
       throw new Error('MeuDanfe indisponível.');
     }
-    return readJson(response);
+    const json = await readJson(response);
+    if (!json) throw new Error('Resposta indisponível.');
+    return json;
   }
 
   let document = await call('GET', '/fd/get/xml/');
-  if (!document) {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (attempt) await wait(2000);
-      const result = await call('PUT', '/fd/add/');
-      if (result.value !== key || result.type !== 'NFE') break;
-      if (result.status === 'OK') {
-        document = await call('GET', '/fd/get/xml/');
-        break;
-      }
-      if (!['WAITING', 'SEARCHING'].includes(result.status)) break;
+  if (document === null) {
+    if (!(await authorizeSend())) throw new Error('Consulta indisponível para reenvio.');
+    signal.throwIfAborted();
+    const result = await call('PUT', '/fd/add/');
+    if (
+      result.value !== key ||
+      result.type !== 'NFE' ||
+      !['OK', 'WAITING', 'SEARCHING'].includes(result.status)
+    )
+      throw new Error('Resultado indisponível.');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt || result.status !== 'OK') await wait(2000);
+      document = await call('GET', '/fd/get/xml/');
+      if (document !== null) break;
     }
   }
 

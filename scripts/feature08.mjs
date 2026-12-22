@@ -100,6 +100,16 @@ test('Feature 08 PostgreSQL', async (t) =>
     await q(migration('20261210120000'));
     await q(migration('20261222150000'));
     await q(migration('20261222151000'));
+    await q(migration('20261222152000'));
+    await t.test('FIS-09 regressão de permissões e protocolo da suíte SQL existente', async () => {
+      await q(`alter table auth.users add column email text;
+       alter table companies alter column id set default gen_random_uuid();
+       alter table companies add column legal_name text,add column created_by uuid;
+       alter table company_memberships add column is_default boolean, add column granted_by uuid`);
+      const { readFileSync } = await import('node:fs');
+      const results = await q(readFileSync('supabase/tests/meudanfe_lookup.sql', 'utf8'));
+      assert.equal(results.at(-1).rows[0].result, 'meudanfe_lookup_ok');
+    });
     const one = async (sql, args) => (await q(sql, args)).rows[0];
     const ingest = async (source, k = key) =>
       (await one('select import_meudanfe_xml($1,$2,$3) id', [source, company, k])).id;
@@ -273,5 +283,152 @@ test('Feature 08 PostgreSQL', async (t) =>
       assert.equal((await replay()).status, 'miss');
       await assert.rejects(replay(xml()), { code: '42501' });
     });
-    // More cases
+    const advance = async (r, event, source = null) =>
+      (
+        await one('select advance_meudanfe($1,$2,$3,$4,$5) result', [
+          r.attempt_id,
+          r.owner,
+          r.version,
+          event,
+          source,
+        ])
+      ).result;
+    await check('FIS-03 disputa entre duas conexões e reserva duplicada', async () => {
+      const first = await reserve();
+      assert.equal(first.status, 'reserved');
+      const other = await connect(actor);
+      await other.query("begin;set local lock_timeout='200ms'");
+      try {
+        await assert.rejects(other.query('select reserve_meudanfe_lookup($1,$2)', [company, key]), {
+          code: '55P03',
+        });
+      } finally {
+        await other.query('rollback');
+      }
+      assert.equal((await reserve()).status, 'cooldown');
+      assert.equal((await advance(first, 'send')).phase, 'sent');
+      assert.equal((await advance(first, 'send')).phase, 'stale');
+      assert.equal(
+        (await one("select count(*)::int n from sefaz_private.fiscal_events where cost='possible'"))
+          .n,
+        1,
+      );
+    });
+    await check('FIS-04 timeout após envio e expiração permitem apenas leitura', async () => {
+      const first = await reserve();
+      const sent = await advance(first, 'send');
+      assert.equal((await advance({ ...first, ...sent }, 'failed')).phase, 'failed');
+      await q("update sefaz_private.meudanfe_attempts set started_at=now()-interval '6 minutes'");
+      const second = await reserve();
+      assert.equal(second.mode, 'read');
+      assert.equal((await advance(second, 'send')).phase, 'stale');
+      assert.equal((await advance(second, 'received', xml())).phase, 'received');
+      assert.ok((await replay(xml())).invoice_id);
+      assert.equal(
+        (await one("select count(*)::int n from sefaz_private.fiscal_events where cost='possible'"))
+          .n,
+        1,
+      );
+    });
+    await check('FIS-10 aquisição simulada por acervo sem custo ou PUT', async () => {
+      const r = await reserve();
+      await q(
+        'create or replace function sefaz_private.cache_enabled() returns boolean language sql as $$select true$$',
+      );
+      assert.equal((await advance(r, 'received', xml())).phase, 'received');
+      await q('update suppliers set is_active=false');
+      assert.equal((await replay()).code, 'F0803');
+      await q('update suppliers set is_active=true');
+      assert.ok((await replay()).invoice_id);
+      assert.equal(
+        (await one("select count(*)::int n from sefaz_private.fiscal_events where cost<>'none'")).n,
+        0,
+      );
+    });
+    await check('FIS-04 marcador permanece após expiração de XML sem PUT', async () => {
+      const r = await reserve();
+      await advance(r, 'received', xml());
+      await q(
+        "update sefaz_private.meudanfe_attempts set started_at=now()-interval '6 minutes';update sefaz_private.meudanfe_state set lease_until=now()-interval '1 minute',source=null",
+      );
+      const retry = await reserve();
+      assert.equal(retry.mode, 'read');
+      assert.equal((await advance(retry, 'send')).phase, 'stale');
+    });
+    await check(
+      'FIS-04 Edge com PostgreSQL, timeout pós-envio e recuperação sem segundo PUT',
+      async () => {
+        let handler;
+        const originalFetch = globalThis.fetch;
+        const methods = [];
+        let inArchive = false;
+        globalThis.Deno = {
+          serve(fn) {
+            handler = fn;
+          },
+          env: { get: (k) => (k === 'SUPABASE_URL' ? 'https://test.invalid' : 'mock') },
+        };
+        globalThis.fetch = async (url, { method, body }) => {
+          if (url.startsWith('https://api.meudanfe.com.br/')) {
+            methods.push(method);
+            if (method === 'PUT') throw new DOMException('timeout', 'TimeoutError');
+            return inArchive
+              ? Response.json({ type: 'NFE', format: 'XML', data: xml() })
+              : new Response(null, { status: 404 });
+          }
+          assert.ok(url.startsWith('https://test.invalid/rest/v1/rpc/'));
+          const name = url.split('/').at(-1);
+          assert.ok(
+            ['reprocess_meudanfe', 'reserve_meudanfe_lookup', 'advance_meudanfe'].includes(name),
+          );
+          const args = Object.entries(JSON.parse(body));
+          const sql =
+            'select public.' +
+            name +
+            '(' +
+            args.map(([k], i) => k + '=> $' + (i + 1)).join(',') +
+            ') response';
+          return Response.json(
+            (
+              await one(
+                sql,
+                args.map(([, v]) => v),
+              )
+            ).response,
+          );
+        };
+        try {
+          await import('../supabase/functions/meudanfe-lookup/index.ts');
+          const request = () =>
+            handler(
+              new Request('https://test.invalid', {
+                method: 'POST',
+                headers: { Authorization: 'Bearer mock' },
+                body: JSON.stringify({ companyId: company, accessKey: key }),
+              }),
+            );
+          const failed = await request();
+          assert.equal((await failed.json()).code, 'pending');
+          assert.equal((await request()).status, 429);
+          await q(
+            "update sefaz_private.meudanfe_attempts set started_at=now()-interval '6 minutes'",
+          );
+          inArchive = true;
+          const id = (await (await request()).json()).invoice_id;
+          assert.ok(id);
+          assert.equal((await (await request()).json()).invoice_id, id);
+          assert.deepEqual(methods, ['GET', 'PUT', 'GET']);
+          assert.equal((await one('select count(*)::int n from invoice_items')).n, 1);
+        } finally {
+          globalThis.fetch = originalFetch;
+          delete globalThis.Deno;
+        }
+      },
+    );
+    await check('FIS-03 posse vencida não aceita resposta tardia', async () => {
+      const r = await reserve();
+      await q("update sefaz_private.meudanfe_state set lease_until=now()-interval '1 minute'");
+      assert.equal((await advance(r, 'received', xml())).phase, 'stale');
+      assert.equal((await replay()).status, 'miss');
+    });
   }));

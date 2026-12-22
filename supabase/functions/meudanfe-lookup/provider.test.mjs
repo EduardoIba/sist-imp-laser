@@ -27,31 +27,40 @@ test('aguarda os estados pendentes e baixa o XML quando a busca conclui', async 
     async (_, { method }) => {
       methods.push(method);
       if (methods.length === 1) return new Response(null, { status: 404 });
-      if (method === 'GET') return document();
+      if (method === 'GET')
+        return methods.length < 5 ? new Response(null, { status: 404 }) : document();
       return Response.json({ value: key, type: 'NFE', status: statuses.shift() });
     },
     async (ms) => delays.push(ms),
+    async () => true,
   );
   assert.equal(source, xml);
-  assert.deepEqual(methods, ['GET', 'PUT', 'PUT', 'PUT', 'GET']);
-  assert.deepEqual(delays, [2000, 2000]);
+  assert.deepEqual(methods, ['GET', 'PUT', 'GET', 'GET', 'GET']);
+  assert.deepEqual(delays, [2000, 2000, 2000]);
 });
 
 test('interrompe consultas pendentes após três chamadas e rejeita resposta inválida', async () => {
   let calls = 0;
+  let sends = 0;
   await assert.rejects(
     fetchInvoiceXml(
       key,
       'teste',
-      async () =>
-        ++calls === 1
-          ? new Response(null, { status: 404 })
-          : Response.json({ value: key, type: 'NFE', status: 'WAITING' }),
+      async (_, { method }) => {
+        if (method === 'GET') {
+          calls++;
+          return new Response(null, { status: 404 });
+        }
+        sends++;
+        return Response.json({ value: key, type: 'NFE', status: 'WAITING' });
+      },
       async () => {},
+      async () => true,
     ),
     /indisponível/,
   );
   assert.equal(calls, 4);
+  assert.equal(sends, 1);
   await assert.rejects(
     fetchInvoiceXml(key, 'teste', async () =>
       Response.json({ type: 'NFE', format: 'XML', data: 123 }),

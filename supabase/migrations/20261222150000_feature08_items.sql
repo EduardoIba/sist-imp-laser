@@ -119,6 +119,14 @@ language sql security definer set search_path='' as $$
  select sefaz_private.import_checked(source,target_company,null,'upload')
 $$;
 create or replace function public.import_meudanfe_xml(source text,target_company uuid,target_access_key text) returns uuid
-language sql security definer set search_path='' as $$
- select sefaz_private.import_checked(source,target_company,target_access_key,'declared')
-$$;
+language plpgsql security definer set search_path='' as $$
+begin
+ return sefaz_private.import_checked(source,target_company,target_access_key,'declared');
+exception when sqlstate 'F0806' then
+ -- Existing direct callers expect this message for an absent protocol.
+ if not xpath_exists('/n:nfeProc/n:protNFe/n:infProt',xmlparse(document source),
+    array[array['n','http://www.portalfiscal.inf.br/nfe']]) then
+  raise exception 'XML completo com protocolo de autorizacao e chave correspondente exigido';
+ end if;
+ raise;
+end $$;

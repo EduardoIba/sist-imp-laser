@@ -1,17 +1,30 @@
 # MeuDanfe em homologação
 
-A consulta começa pela base da empresa. Se a nota não estiver cadastrada, a função `meudanfe-lookup` consulta o acervo da conta MeuDanfe. Se receber 404, solicita a busca pela chave. A API comercial usa o cabeçalho `Api-Key`, e o download fornece o texto do XML no campo JSON `data`. A consulta de uma chave ausente do acervo custa R$ 0,03 segundo o fornecedor. [Documentação oficial da API v2](https://meudanfe.com.br/documentacao)
+## Feature 08 em ambiente de testes
 
-## Ativação
+Esta versão requer as migrations novas, a Edge e o frontend correspondentes. A implementação local não atualiza a instância remota. O CLI identifica a branch principal como produção. Confirmar o destino e obter autorização específica para implantação.
 
-1. Aplique as migrações versionadas `20261210120000_import_laser_meudanfe_lookup.sql` e `20261210121000_import_laser_budget_lot_scope.sql` no Supabase de testes.
-2. Configure `MEUDANFE_API_KEY` nos segredos da função Edge. Gere a chave na Área do Cliente do MeuDanfe. Mantenha o segredo no backend.
-3. Publique a função `meudanfe-lookup` e o frontend no ambiente de testes. A consulta SEFAZ existente fica disponível por ação explícita e segue as permissões e configurações fiscais da empresa.
-4. Execute `supabase/tests/meudanfe_lookup.sql` em uma base de testes. Para homologar a API externa, use uma NF-e autorizada pela Import Laser para esse fim, com destinatário correspondente à empresa selecionada e fornecedor ativo no cadastro. Verifique a abertura da conferência, a correspondência dos produtos e a reutilização da nota em uma nova leitura.
+1. Em ambiente isolado com a base anterior completa, aplicar em ordem as migrations de prefixos `20261222150000`, `20261222151000` e `20261222152000`. Não reaplicar migrations anteriores. Testar `supabase/tests/meudanfe_lookup.sql` em banco descartável.
+2. Verificar no servidor `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` e `MEUDANFE_API_KEY`. Nunca enviar segredos ao navegador. Manter a verificação JWT. Coordenar a atualização com o tráfego suspenso para evitar a função antiga, que repetia envios.
+3. Após autorização, publicar somente a função `meudanfe-lookup` e a versão correspondente da interface. Antes de liberar, testar com provedor simulado. A rota SEFAZ depende do conector e das funções A1 já configurados.
 
-A reserva é registrada em tabela privada com empresa, chave, usuário e horário. Os limites locais iniciais são de 100 reservas em 24 horas no projeto e cinco minutos entre reservas da mesma chave. A função realiza até três chamadas de busca ou acompanhamento, espaçadas em pelo menos dois segundos dentro da mesma consulta. A reserva acontece antes da chamada externa, inclusive quando o acervo do fornecedor já contém o XML. Os limites locais contam reservas e o fornecedor aplica sua própria tarifação.
+### Roteiro na interface
 
-O importador existente valida destinatário, emitente, dígito verificador e itens e preserva o XML original. A rota do MeuDanfe também exige uma chave correspondente no documento e no protocolo, com situação de autorização. A compatibilidade atual cobre chaves numéricas da NF-e modelo 55. O suporte ao CNPJ alfanumérico exige revisão do esquema fiscal existente.
+- Entrar como conferente vinculado ou administrador. Conferir a empresa ativa pelo CNPJ do destinatário. Confirmar fornecedores ativos.
+- Em **Conferência → Nova conferência** (`/nova-conferencia`), clicar em **Importar XML**, escolher o arquivo descompactado e clicar em **Carregar XML**. Repetir para o segundo arquivo. Não enviar o ZIP.
+- Conferir 14 e 8 linhas, códigos, descrições, unidades, quantidades, preços e totais. Não finalizar recebimento físico. Reler as chaves já importadas e confirmar abertura da mesma nota, sem duplicação no histórico.
+- Em base de testes separada usar fixtures sintéticas com numeração ausente, repetida ou conflitante. Confirmar aviso específico e ausência de gravação parcial. A alternativa **Consultar SEFAZ (A1)** permanece explícita após consulta sem nota local.
+- Para testar a aquisição automática, usar provedor simulado e uma chave ainda ausente da base local. A consulta por código de barras ou **Consultar NF-e** pode gerar custo com provedor real. Exigir autorização operacional prévia para esse teste. Não há confirmação manual a cada leitura.
+
+### Custos e rastreabilidade
+
+A [API v2](https://meudanfe.com.br/api) diferencia acervo e busca por chave. O servidor consulta a nota da empresa, a cópia permitida e o acervo. Apenas 404 inicial em chave sem histórico permite um PUT. Espera com até três GETs de acompanhamento em 18 segundos. Uma reserva bloqueia outra por cinco minutos para a chave, dois segundos no projeto e até 100 reservas por 24 horas. O histórico é por conta única do projeto. Um estado incerto ou reserva histórica impede reenvio automático mesmo após expiração. Se o acervo continuar indisponível, usar upload, A1 ou conciliar com o provedor. Não limpar marcadores para forçar nova busca.
+
+A tabela privada `fiscal_events` registra operação, etapa e custo possível ou incerto. Uma reserva não comprova cobrança. Só o extrato do fornecedor confirma o débito. Com pg_cron ativo na instalação e rotina de limpeza habilitada, a cópia privada pode ser reutilizada por até 24 horas. O consumo exige autorização atual. A limpeza roda a cada cinco minutos. Sem agendamento, o servidor guarda o comprovante de recebimento e reutiliza o acervo via GET. Monitorar a execução do agendamento se habilitado. O XML aceito permanece em `invoice_xml_sources`.
+
+### Evidência local
+
+Usar Node 24, Python 3, Chrome e as ferramentas locais pg, @embedded-postgres/windows-x64 e playwright-core em `.specs/tools`. Definir `FEATURE08_ZIP` para o ZIP privado de homologação fora do Git. Executar `node --test --test-reporter=spec scripts/feature08.mjs supabase/functions/meudanfe-lookup/provider.test.mjs src/shared/api/supabaseApi.test.js` e `node scripts/check-feature08-ui.mjs`. O teste local usa PostgreSQL temporário, autenticação simulada, recorte do esquema e rollback. Nenhuma prova local certifica equivalência entre painel e API, assinatura digital, cobrança real ou integração A1 ao vivo.
 
 ## Contas Eduardo
 

@@ -44,3 +44,12 @@ Com as ferramentas locais da seção anterior, executar `node scripts/check-mast
 - Em solicitação de teste de outro vendedor, editar um item elegível. Conferir autor original e executor no registro de auditoria.
 - Em envio misto, conferir bloqueio do cancelamento integral e permitir apenas o produto elegível. Em envio totalmente aberto, testar o modal de cancelamento e a persistência.
 - Em Compras efetivadas, comparar códigos entre produtos e parcelas. Recarregar e trocar a empresa. Conferir estabilidade e ausência de dados cruzados.
+
+### Dívida técnica de formatação
+
+- Em 22/12/2026, antes da implementação fiscal, `npm.cmd run format:check` apontou 203 arquivos. Com finais de linha automáticos, restaram 34 avisos. Separar diferenças de checkout Windows, arquivos locais gerados e ajustes reais de estilo antes de uma correção dedicada.
+- A exceção de formatação abrange apenas a Feature 08. A configuração global, a compilação e as suítes completas permanecem iguais.
+
+### Backlog de revisão visual
+
+- Padronizar as barras laterais do perfil Master entre módulos, usando Compras como referência visual e de navegação. Preservar as permissões e ações de cada módulo. Implementação adiada.

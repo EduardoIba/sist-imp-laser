@@ -1,5 +1,19 @@
 # Histórico funcional do Import Laser
 
+## 22/12/2026 · Feature 08 · Implementação local
+
+- Importação transacional de itens numerados por atributo ou elemento, com validação de conflitos e preservação do texto recebido. A procedência e a presença de assinatura são registradas separadamente.
+- Os testes isolados importaram 14 itens da Master e 8 da Potencial e compararam os campos e a fonte. A repetição reutilizou a nota. Os testes reverteram as gravações.
+- Consulta automática com verificação da base, reaproveitamento condicionado do XML, registro de tentativas e proteção contra novo envio comercial após resposta incerta. Mensagens públicas distinguem falhas cadastrais, estruturais e de aquisição.
+- [Guia de homologação](entrega-meudanfe.md). Sem implantação ou validação da autenticidade dos documentos.
+
+## 22/12/2026 · Feature 08 · Diagnóstico anterior à implementação
+
+- Os logs confirmaram divergência de destinatário e ausência de fornecedor ativo nas primeiras tentativas. Os cadastros conferidos já estavam corretos na revisão.
+- Nas duas tentativas seguintes, o banco rejeitou número de item nulo. O PostgreSQL isolado reproduziu os três erros com rollback. Nos arquivos do painel, o número vem como elemento filho e o importador lê um atributo.
+- A ausência de assinatura não causou essas rejeições. A origem da diferença estrutural continua em investigação. Faltam as respostas originais da API e os XMLs dos fornecedores.
+- Escopo aprovado para interpretar as duas formas de numeração sem alterar o XML, registrar procedência e situação da assinatura, mostrar erros específicos e evitar reenvios após resultado incerto. A execução local está registrada acima.
+
 Corte de 18/12/2026. O [HANDOVER](HANDOVER.md) detalha execução, evidências e pendências. As entregas anteriores já constavam na base da [PR #7](https://github.com/EduardoIba/sist-imp-laser/pull/7).
 
 ## PR #7 · correções pós-homologação e complementos

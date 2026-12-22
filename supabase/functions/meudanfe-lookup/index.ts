@@ -38,12 +38,12 @@ Deno.serve(async (request) => {
   )
     return failure({ code: 'F0807' }, 400);
 
-  function rpc(name: string, params: Record<string, string>) {
+  function rpc(name: string, params: Record<string, unknown>, service?: string) {
     return fetch(`${baseUrl}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: {
-        authorization: authorization!,
-        apikey: anonKey!,
+        authorization: service ? 'Bearer ' + service : authorization!,
+        apikey: service || anonKey!,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(params),
@@ -51,29 +51,60 @@ Deno.serve(async (request) => {
     });
   }
 
-  const apiKey = Deno.env.get('MEUDANFE_API_KEY');
-  if (!apiKey) return failure({ code: 'config' }, 503);
   const params = { target_company: companyId, target_access_key: accessKey };
+  async function submit(source?: string) {
+    const response = await rpc('reprocess_meudanfe', { ...params, source });
+    const result = await response.json();
+    if (!response.ok || result.code) return failure(result, response.status === 403 ? 403 : 422);
+    if (result.invoice_id) return respond({ invoice_id: result.invoice_id });
+    if (result.status === 'miss' && !source) return null;
+    return failure(null, 500);
+  }
   try {
-    const cached = await rpc('reprocess_meudanfe', params);
-    const hit = await cached.json();
-    if (!cached.ok || hit.code) return failure(hit, cached.status === 403 ? 403 : 422);
-    if (hit.invoice_id) return respond(hit);
-    if (hit.status !== 'miss') return failure(null, 500);
+    const local = await submit();
+    if (local) return local;
+    const apiKey = Deno.env.get('MEUDANFE_API_KEY');
+    const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!apiKey || !service) return failure({ code: 'config' }, 503);
     const reservation = await rpc('reserve_meudanfe_lookup', params);
-    if (!reservation.ok) return failure(await reservation.json(), reservation.status);
     const result = await reservation.json();
-    if (result.invoice_id) return respond(result);
+    if (!reservation.ok) return failure(result, reservation.status);
+    if (result.invoice_id) return respond({ invoice_id: result.invoice_id });
+    if (result.status === 'cached') return (await submit()) ?? failure({ code: 'pending' }, 503);
     if (result.status !== 'reserved') return failure({ code: result.status }, 429);
-    let source;
-    try {
-      source = await fetchInvoiceXml(accessKey, apiKey);
-    } catch {
-      return failure({ code: 'external' }, 503);
+    let version = result.version;
+    async function advance(event: string, payload?: string) {
+      const r = await rpc(
+        'advance_meudanfe',
+        {
+          target_attempt: result.attempt_id,
+          target_owner: result.owner,
+          expected_version: version,
+          event,
+          payload,
+        },
+        service,
+      );
+      if (!r.ok) throw new Error('coordination');
+      const next = await r.json();
+      version = next.version;
+      return next.phase;
     }
-    const imported = await rpc('import_meudanfe_xml', { ...params, source });
-    if (!imported.ok) return failure(await imported.json(), 422);
-    return respond({ invoice_id: await imported.json() });
+    let source: string;
+    let uncertain = result.mode !== 'initial';
+    try {
+      source = await fetchInvoiceXml(accessKey, apiKey, fetch, undefined, async () => {
+        if (uncertain) return false;
+        uncertain = true;
+        return (await advance('send')) === 'sent';
+      });
+    } catch {
+      await advance('failed');
+      return failure({ code: uncertain ? 'pending' : 'external' }, 503);
+    }
+    if ((await advance('received', source)) !== 'received')
+      return failure({ code: 'pending' }, 503);
+    return (await submit(source)) ?? failure(null, 500);
   } catch {
     return failure(null, 500);
   }
