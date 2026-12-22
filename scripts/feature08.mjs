@@ -1,0 +1,158 @@
+// Local integration suite. No network outside the disposable Postgres instance.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { withPurchaseDatabase } from './purchase-test-db.mjs';
+
+const readArchive = () =>
+  JSON.parse(
+    execFileSync(
+      'python',
+      [
+        '-c',
+        `
+from pathlib import Path
+import os,json,zipfile,xml.etree.ElementTree as ET
+out=[]
+with zipfile.ZipFile(os.environ.get('FEATURE08_ZIP',Path.home()/'Downloads/NFE-20261222-104559.zip')) as z:
+ for name in z.namelist():
+  raw=z.read(name)
+  assert len(raw)<=10485760 and b'<!DOCTYPE' not in raw.upper()
+  n=ET.fromstring(raw).find('.//{*}infNFe')
+  rows=[]
+  for i in n.findall('{*}det'):
+   p=i.find('{*}prod')
+   rows.append([int(i.findtext('{*}nItem'))]+[p.findtext('{*}'+k) for k in ['cProd','xProd','uCom','qCom','vUnCom','vProd']])
+  out.append(dict(source=raw.decode('utf8'),key=n.attrib['Id'][3:],dest=n.findtext('{*}dest/{*}CNPJ'),number=n.findtext('{*}ide/{*}nNF'),rows=rows))
+print(json.dumps(out))
+`,
+      ],
+      { encoding: 'utf8' },
+    ),
+  );
+const key = '35261198765432000199550010000001231111111110';
+const company = randomUUID(),
+  actor = randomUUID();
+const item = (a = '', c = '') =>
+  `<det ${a}>${c}<prod><cProd>001</cProd><xProd>Teste</xProd><uCom>UN</uCom><qCom>2</qCom><vUnCom>1.25</vUnCom><vProd>2.50</vProd></prod></det>`;
+const xml = (lines = item('nItem="1"')) =>
+  `<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe${key}"><ide><serie>1</serie><nNF>123</nNF><dhEmi>2026-12-01T12:00:00-03:00</dhEmi></ide><emit><CNPJ>${key.slice(6, 20)}</CNPJ></emit><dest><CNPJ>12345678000195</CNPJ></dest>${lines}</infNFe></NFe><protNFe><infProt><chNFe>${key}</chNFe><cStat>100</cStat></infProt></protNFe></nfeProc>`;
+
+test('Feature 08 PostgreSQL', async (t) =>
+  withPurchaseDatabase(async ({ q, migration, connect }) => {
+    const core = migration('20261119184918');
+    await q(
+      core.slice(
+        core.indexOf('create table public.invoices'),
+        core.indexOf('create table public.receiving_inspections'),
+      ) +
+        `
+ alter table invoices add column company_id uuid;
+ create table invoice_xml_sources(invoice_id uuid primary key references invoices,source text not null);
+ create role service_role;create schema sefaz_private;
+ create function auth.role() returns text language sql as $$ select current_setting('request.jwt.claim.role',true) $$;
+ alter table companies add column cnpj text;
+ insert into auth.users values('${actor}','x');
+ insert into user_profiles(id,full_name,role) values('${actor}','Teste','conferente');
+ insert into companies(id,cnpj) values('${company}','12345678000195');
+ insert into company_memberships values('${actor}','${company}');
+ insert into suppliers(legal_name,cnpj) values('Teste','${key.slice(6, 20)}');
+ set request.jwt.claim.sub='${actor}';`,
+    );
+    const workflows = migration('20261126130000');
+    await q(
+      workflows.slice(
+        workflows.indexOf('create function public.import_invoice_xml'),
+        workflows.indexOf('create or replace function public.receiving_pending_requests'),
+      ),
+    );
+    await q(migration('20261210120000'));
+    await q(migration('20261222150000'));
+    const one = async (sql, args) => (await q(sql, args)).rows[0];
+    const ingest = async (source, k = key) =>
+      (await one('select import_meudanfe_xml($1,$2,$3) id', [source, company, k])).id;
+    async function check(name, run) {
+      await t.test(name, async () => {
+        await q('begin');
+        try {
+          await run();
+        } finally {
+          await q('rollback');
+        }
+        assert.equal((await one('select count(*)::int n from invoices')).n, 0);
+      });
+    }
+    await check('FIS-13 Master 14 e Potencial 8, repetição e fonte integral', async () => {
+      const docs = readArchive();
+      assert.deepEqual(
+        docs.map((d) => d.rows.length).sort((a, b) => a - b),
+        [8, 14],
+      );
+      for (const d of docs) {
+        await q('update companies set cnpj=$1', [d.dest]);
+        await q('insert into suppliers(legal_name,cnpj) values($1,$2)', [
+          d.number,
+          d.key.slice(6, 20),
+        ]);
+        const id = await ingest(d.source, d.key);
+        assert.equal(await ingest(d.source, d.key), id);
+        assert.ok(
+          (
+            await one('select source=$1 exact from invoice_xml_sources where invoice_id=$2', [
+              d.source,
+              id,
+            ])
+          ).exact,
+        );
+        const equal = await one(
+          `select count(*)::int n from invoice_items i join jsonb_array_elements($2::jsonb) r
+    on i.item_number=(r->>0)::int where invoice_id=$1 and supplier_product_code=r->>1 and description=r->>2 and unit=r->>3
+    and invoiced_quantity=(r->>4)::numeric and unit_price=(r->>5)::numeric and total_amount=(r->>6)::numeric`,
+          [id, JSON.stringify(d.rows)],
+        );
+        assert.equal(equal.n, d.rows.length);
+      }
+      assert.equal((await one('select count(*)::int n from invoice_items')).n, 22);
+    });
+    for (const line of [
+      item('nItem="1"'),
+      item('', '<nItem>1</nItem>'),
+      item('nItem="1"', '<nItem>1</nItem>'),
+    ]) {
+      await check('FIS-11 representação equivalente ' + line.slice(0, 30), async () => {
+        await ingest(xml(line));
+        assert.deepEqual(
+          await one(
+            'select item_number,supplier_product_code,invoiced_quantity,total_amount from invoice_items',
+          ),
+          {
+            item_number: 1,
+            supplier_product_code: '001',
+            invoiced_quantity: '2.0000',
+            total_amount: '2.50',
+          },
+        );
+      });
+    }
+    const first = item('nItem="1"');
+    for (const [code, last] of [
+      ['F0812', item()],
+      ['F0813', item('nItem="0"')],
+      ['F0813', item('', '<nItem>x</nItem>')],
+      ['F0814', first],
+      ['F0815', item('nItem="2"', '<nItem>3</nItem>')],
+      ['F0815', item('', '<nItem>2</nItem><nItem>2</nItem>')],
+    ]) {
+      await check('FIS-06 último item inválido ' + code, async () =>
+        assert.rejects(ingest(xml(first + last)), { code }),
+      );
+    }
+    await check('FIS-05 destinatário divergente', async () =>
+      assert.rejects(ingest(xml().replace('12345678000195', '12345678000196')), { code: 'F0801' }),
+    );
+    await check('FIS-05 protocolo divergente', async () =>
+      assert.rejects(ingest(xml().replace('100</cStat>', '101</cStat>')), { code: 'F0808' }),
+    );
+    // More cases
+  }));
