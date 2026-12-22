@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Teste local de cadastros</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import React from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { MemoryRouter } from 'react-router';
+      import { ConfirmProvider } from '/src/components/ui/confirm-provider.jsx';
+      import { SidebarNavigationProvider } from '/src/features/navigation/sidebar-navigation-context.jsx';
+      import { PurchasesProvider } from '/src/features/purchases/workspace/PurchasesProvider.jsx';
+      import Settings from '/src/features/purchases/screens/settings/index.jsx';
+      import { ROLE } from '/src/shared/auth/roles.js';
+      import { Toaster } from '/src/components/ui/sonner.jsx';
+      const h = React.createElement;
+      createRoot(document.getElementById('root')).render(
+        h(
+          MemoryRouter,
+          { initialEntries: ['/configuracoes'] },
+          h(
+            ConfirmProvider,
+            null,
+            h(Toaster),
+            h(
+              SidebarNavigationProvider,
+              { role: ROLE.ADMINISTRATOR },
+              h(PurchasesProvider, null, h(Settings)),
+            ),
+          ),
+        ),
+      );
+    </script>
+  </body>
+</html>

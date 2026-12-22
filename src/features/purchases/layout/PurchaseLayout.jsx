@@ -3,7 +3,7 @@ import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
 import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import Sidebar from '@/features/navigation/Sidebar.jsx';
-import { SCREEN } from '@/features/navigation/screens.js';
+import { canRoleAccessScreen, SCREEN } from '@/features/navigation/screens.js';
 import { useSidebarNavigation } from '@/features/navigation/use-sidebar-navigation.js';
 import BuyerReceivingAlerts from '@/features/receiving/components/BuyerReceivingAlerts.jsx';
 import WorkspacePageHeader from '@/components/WorkspacePageHeader.jsx';
@@ -18,7 +18,8 @@ const filterScreens = new Set([
 ]);
 
 export default function PurchaseLayout({ title, beforeFilters, children }) {
-  const { screen, setActiveScreen } = useSidebarNavigation();
+  const { screen, setActiveScreen, navigateTo, role } = useSidebarNavigation();
+  const receivingReports = canRoleAccessScreen(role, SCREEN.RECEIVING_REPORTS);
   const {
     requestsView,
     boot,
@@ -38,7 +39,6 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
     suppliers,
     filter,
     setFilter,
-    setTab,
   } = usePurchases();
 
   if (boot.error)
@@ -85,7 +85,15 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
             )}
           </WorkspacePageHeader>
           {api && company && (
-            <BuyerReceivingAlerts api={api} onOpenReports={() => setTab('Relatórios')} />
+            <BuyerReceivingAlerts
+              api={api}
+              reportsLabel={
+                receivingReports ? 'Ver relatórios de conferência' : 'Ver relatórios de compras'
+              }
+              onOpenReports={() =>
+                navigateTo(receivingReports ? SCREEN.RECEIVING_REPORTS : SCREEN.BUYER_REPORTS)
+              }
+            />
           )}
           {beforeFilters}
           {sessionError && <SonnerAlert message={sessionError} />}

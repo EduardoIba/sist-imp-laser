@@ -369,6 +369,13 @@
   }
 }
 @media (max-width: 700px) {
+  .il-master-sidebar nav {
+    display: grid;
+    overflow-x: hidden;
+  }
+  .il-master-sidebar nav button {
+    white-space: normal;
+  }
   :where(.buy-shell) .app {
     display: block;
   }

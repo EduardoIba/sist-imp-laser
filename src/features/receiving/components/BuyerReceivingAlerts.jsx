@@ -7,7 +7,7 @@ import { date, noteLabel } from '../domain/receivingReports.js';
 const textButtonClassName =
   'inline-flex shrink-0 items-center justify-center gap-[7px] border-0 bg-transparent px-0 py-[5px] text-[13px] font-semibold text-[#075fcf] hover:underline';
 
-export default function BuyerReceivingAlerts({ api, onOpenReports }) {
+export default function BuyerReceivingAlerts({ api, onOpenReports, reportsLabel }) {
   const [alerts, setAlerts] = useState([]);
   const [notes, setNotes] = useState(new Map());
   const [error, setError] = useState('');
@@ -64,7 +64,7 @@ export default function BuyerReceivingAlerts({ api, onOpenReports }) {
         </div>
         {!error && (
           <Button className={textButtonClassName} onClick={onOpenReports}>
-            Ver relatórios
+            {reportsLabel}
           </Button>
         )}
       </div>

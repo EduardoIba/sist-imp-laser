@@ -1,5 +1,32 @@
 # Histórico funcional do Import Laser
 
+## 22/12/2026 · Melhorias de homologação implementadas localmente
+
+- **Master.** Vendas, Compras, Conferência e Administração usam a largura, o espaçamento e as cores da sidebar de Compras. Corrigido o excesso de largura em telas pequenas. Relatórios seguem separados. O atalho de alertas do Master abre os relatórios de conferência.
+- **Filtros.** A sessão mantém as buscas e situações de lotes e do histórico de Vendas, além dos filtros dos relatórios. A troca de empresa descarta os filtros anteriores.
+- **Compras.** Abra um item em Solicitações recebidas ou Lotes de compra e clique em Histórico de compras. A lista mostra parcelas, fornecedor, SOL, datas, preços e totais do item na empresa ativa. O filtro usa o identificador do item, inclusive quando vários compartilham o SOL. O histórico geral permanece em Registros de compras. Lotes destacam o fornecedor e o saldo a comprar ao lado das ações.
+- **Conferência.** Marcar Confirmar copia a quantidade da NF-e. Desmarcar restaura a entrada anterior. Digitar desmarca a linha. Status, indicadores e distribuição sugerida acompanham cada alteração. Um rascunho volta com os valores salvos e as caixas desmarcadas. A troca de tela deixou de limpar duas vezes a chave digitada.
+- **Regressão local.** Chrome isolado validou a navegação, o login em cinco larguras, a importação de lotes de oito e quatro itens, a diferença de R$ 0,34 e duas parcelas do mesmo item. A prévia simulada com produto vinculado distribuiu 6 + 4 unidades e passou a 6 + 3 após editar a quantidade para nove. A distribuição real ainda precisa de homologação. Sem deploy, acesso ao Meu Danfe ou mudança de RLS.
+
+## 22/12/2026 · Feature 08 e decisões de homologação
+
+- **NF-e 827638 da Master.** O usuário validou a consulta por chave, os sete itens, as divergências, o rascunho, a finalização e o histórico. Falta validar a distribuição com produtos vinculados. Nenhuma nova consulta ao Meu Danfe nesta revisão.
+- **Login.** Com 429 simulado, a mensagem “Muitas tentativas” apareceu e o botão voltou a habilitar após a espera, antes de o aviso desaparecer. O teste parou na linha 260 de `check-login-ui.mjs` porque exige a mensagem em `[role=alert]`. Verificar separadamente o bloqueio, a mensagem e a tentativa com credenciais inválidas.
+- **Importação.** O teste parou na linha 154 de `check-import-ui.mjs` ao procurar “Relatórios”. A interface oferece “Relatórios de compras” e “Relatórios de conferência”. Os passos seguintes não foram validados nesta execução. Nenhuma asserção foi alterada.
+- **Escopo confirmado antes da implementação.** Usar a sidebar de Compras como referência do Master, manter filtros e relatórios por setor e destacar fornecedor, saldo e ações em lotes. Exibir compras e parcelas por empresa e item, inclusive quando o SOL for compartilhado.
+- **Decisão sobre a conferência.** Marcar copia a quantidade da NF-e apenas para a linha escolhida. Desmarcar restaura o valor anterior. Digitar desmarca e mantém o valor informado. Recalcular status, indicadores e distribuição sugerida a cada ação.
+
+## 22/12/2026 · Pendências de homologação e regressão de referência
+
+Levantamento anterior às novas alterações de interface. Fontes: [roteiro de homologação](HANDOVER.md#roteiro-manual-dos-últimos-ajustes) e [backlog de Compras](compras-pos-homologacao.md).
+
+- **Master e SOL.** No navegador com serviços simulados, passaram cadastro em Vendas, navegação, edição, cancelamento e exibição do mesmo SOL nas duas parcelas. Na homologação manual, conferir autoria original e executor, bloqueio do cancelamento integral de envio misto, persistência do SOL após recarregar e isolamento ao trocar de empresa.
+- **Compras.** Já existe histórico por empresa e parcela em Registros de compras. A regressão preservou a diferença de R$ 0,34 do caso 226040072.
+- **Navegação.** Os setores compartilham a sidebar, mas usam contêineres diferentes. Compras é a referência. Os relatórios atuais têm destinos distintos em Compras e Conferência.
+- **Login e importação.** O teste antigo de login procura um alerta que a tela exibe via Sonner. Rever o erro 429, a espera e as credenciais inválidas. O teste de importação procura o antigo botão Relatórios em dois pontos. Retomar as verificações seguintes de totais e histórico sem remover as asserções.
+- **Conferência.** Master e Conferente abriram uma nota existente sem nova chamada à Edge no teste simulado. A confirmação individual estava pendente no levantamento inicial. Manter edição manual, indicação de faltas e atualização da distribuição sugerida.
+- **Filtros e notificações.** Revisar consistência entre telas, perfis e empresas, mensagens de sucesso e erro e bloqueios de operação. A revisão geral permanece pendente.
+
 ## 22/12/2026 · Feature 08 · Abertura da conferência
 
 - Corrigido o erro de permissão ao ler `distribution_items` depois da importação. A política de clientes passou a usar a visibilidade das solicitações definida pela RLS, sem ampliar os privilégios de coluna.

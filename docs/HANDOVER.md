@@ -123,7 +123,7 @@ node scripts/check-master-sales-ui.mjs
 - Os dois scripts de banco passaram com PostgreSQL temporário, parte do esquema, migrations reais e autenticação simulada. Incluem isolamento, RLS, saldo concorrente, reenvio e disputa entre inclusão e cancelamento.
 - Os dois scripts de UI da PR passaram em Chrome com API interceptada. Incluem classificação, parcelas, orçamento, revisão humana, Master e SOL.
 - Os testes de escrita na implantação anterior usaram RPCs reais, identidade simulada e rollback. A revisão final consultou apenas versões e dados reais em leitura. Não houve login real de ponta a ponta nesta revisão.
-- Duas falhas também reproduzidas em main 1457238. Com Chrome isolado em porta de depuração local 9229 e Vite em 5173, execute `node scripts/check-login-ui.mjs` com API simulada e `node scripts/check-import-ui.mjs` no modo local sem variáveis. O primeiro procura o alerta 429 por role=alert enquanto LoginScreen usa Sonner. O segundo procura botão Relatórios na navegação antiga. Atualizar interações e verificar as etapas posteriores, preservando as asserções de negócio. Use perfil descartável sem sessão real.
+- Os dois roteiros que falhavam em 1457238 passaram em 22/12/2026. Execute `node scripts/check-regression-ui.mjs` com Chrome e playwright-core em .specs/tools. O executor usa perfis descartáveis, Vite sem arquivo de ambiente, respostas simuladas e bloqueio de DNS externo. O cadastro exclusivo do Master usa uma página local de teste com o componente real. O perfil Compras permanece sem acesso às configurações.
 
 ## Backlog e especificações
 
@@ -157,7 +157,7 @@ A ordem segue o escopo oficial, as especificações disponíveis, o [guia MeuDan
 Após concluir o planejamento, percorrer o sistema desde o acesso e seleção de empresa até Vendas, classificação, orçamento, compras, XML, conferência e relatórios. Registrar versão, empresa, perfil, passos, resultado esperado e observado e evidências sem dados pessoais. Triar problemas para correção posterior. Estas observações não exigem PRs próprias nesta etapa.
 
 - Homologar o Master integrado em Vendas e a apresentação visual de SOL conforme roteiro abaixo.
-- Rever os testes legados de login e importação descritos em Validação e limites. As etapas posteriores às falhas seguem sem cobertura desses scripts.
+- A NF-e 827638 foi validada pelo usuário até a finalização e o histórico. Falta homologar a distribuição com produtos vinculados. Use uma nota local ainda aberta com solicitações pendentes compatíveis. Não reabra a nota finalizada para alterar quantidades.
 - Avaliar o aviso de pacotes do frontend acima de 500 kB e o custo de carregamento antes de otimizar.
 - Validar permissões cruzadas, saldos parciais, feedback de classificação, releitura de PDF e divergência financeira. Verificar serviços fiscais em ambiente autorizado, sem emissão de eventos reais.
 

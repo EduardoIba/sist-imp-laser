@@ -52,8 +52,9 @@ try {
     window.moduleTokens = [];
     window.fetch = async (resource, options) => {
       const url = new URL(String(resource), location.href);
-      if (url.hostname !== 'fqippqnarynmtxwbkurx.supabase.co') return realFetch(resource, options);
+      if (url.hostname !== 'example.invalid' && !url.hostname.endsWith('.supabase.co')) return realFetch(resource, options);
       const json = data => new Response(JSON.stringify(data));
+      if(url.pathname==='/functions/v1/account-access') return new Response(null,{status:401});
       if (url.pathname === '/auth/v1/token') {
         const body = JSON.parse(options.body);
         authCalls.push({email: body.email, hasPassword: Boolean(body.password)});
@@ -62,7 +63,9 @@ try {
         if (authCalls.length === 2) return new Response(null, {status: 400});
         return json({access_token: 'fake-session-token', refresh_token: 'fake-refresh', expires_at: Date.now() / 1000 + 3600});
       }
-      if (url.pathname === '/rest/v1/rpc/current_profile_role') return json(ROLE.ADMINISTRATOR);
+      if (url.pathname === '/rest/v1/rpc/current_profile_role') return json(${JSON.stringify(ROLE.ADMINISTRATOR)});
+      if(url.pathname==='/rest/v1/rpc/list_accessible_companies')return json([{company_id:'a',legal_name:'Teste',is_active:true,is_default:true}]);
+      if(url.pathname==='/functions/v1/meudanfe-lookup') return json({code:'F0815'});
       if (url.pathname === '/rest/v1/rpc/load_buyer_workspace') {
         moduleTokens.push(options.headers.Authorization);
         return json({revision: 0, data: {requests: [], imports: []}});
@@ -71,11 +74,11 @@ try {
       const otherKey = '35261198765432000199550010000001231111111179';
       const note = {id:'note', access_key:sampleKey, invoice_number:'123', series:'1', supplier_id:'vendor', status:window.completed ? 'received' : 'imported'};
       const otherNote = {...note,id:'other-note',access_key:otherKey,invoice_number:'124',status:'imported'};
-      const line = {id:'item',item_number:1,product_id:'product',description:'Toner de teste',supplier_product_code:'TN',unit:'UN',invoiced_quantity:5};
-      const demand = {request_id:'request',supplier_id:'vendor',supplier_name:'Master BR',customer_name:'Cliente A',product_id:'product',
+      const line = {invoice_id:'note',id:'item',item_number:1,product_id:'product',description:'Toner de teste',supplier_product_code:'TN',unit:'UN',invoiced_quantity:5};
+      const demand = {confirmed_at:new Date().toISOString(),request_id:'request',supplier_id:'vendor',supplier_name:'Master BR',customer_name:'Cliente A',product_id:'product',
         product_name:'Toner de teste',batch_sequence:1,customer_position:1,item_position:1,pending_quantity:5};
       if (url.pathname === '/rest/v1/invoices') {
-        moduleTokens.push(options.headers.Authorization);
+        if(!url.searchParams.has('id')) moduleTokens.push(options.headers.Authorization);
         const requested = url.searchParams.get('access_key');
         if (requested && requested !== 'eq.' + sampleKey) return json([]);
         return json(window.imported ? [note, otherNote] : [note]);
@@ -84,7 +87,7 @@ try {
       if (url.pathname === '/rest/v1/suppliers') return json([{id:'vendor',legal_name:'Master BR',is_active:true}]);
       if (url.pathname === '/rest/v1/invoice_items') return json([line]);
       if (url.pathname === '/rest/v1/inspection_items') return json(window.saved ?
-        [{invoice_item_id:'item',product_id:'product',received_quantity:window.saved.items[0].received}] : []);
+        [{invoice_id:'note',invoice_item_id:'item',product_id:'product',received_quantity:window.saved.items[0].received}] : []);
       if (url.pathname === '/rest/v1/distribution_items') return json(window.completed ?
         [{purchase_request_id:'request',product_name:'Toner de teste',customer_name:'Cliente A',allocated_quantity:4}] : []);
       if (url.pathname === '/rest/v1/rpc/receiving_pending_requests') return json([demand]);
@@ -95,9 +98,9 @@ try {
         window.completed = saved.complete;
         return json('inspection');
       }
-      if (url.pathname === '/rest/v1/rpc/import_invoice_xml') {
+      if (url.pathname === '/rest/v1/rpc/submit_invoice_xml') {
         window.imported = JSON.parse(options.body).source.includes(otherKey);
-        return json('other-note');
+        return json({invoice_id:'other-note'});
       }
       if (url.pathname.startsWith('/rest/v1/')) return json([]);
       throw new Error('Rota inesperada no teste');
@@ -119,16 +122,18 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     const status = await evaluate(
-      '({screen: document.body.innerText, authCalls: window.authCalls})',
+      '({screen: document.body.innerText.slice(-170), authCalls: window.authCalls})',
     );
     throw new Error('Condição não atingida: ' + expression + '\n' + JSON.stringify(status));
   }
 
   async function verifyLayout(module, screen) {
     const buying = module === 'compras';
-    const sidebar = buying ? '.app > aside' : '.rx-sidebar';
-    const main = buying ? '.buy-main' : '.rx-main';
-    const header = buying ? '.buy-header' : '.rx-header';
+    if (buying)
+      await wait('!!document.querySelector(\'[aria-label="Alertas ativos de conferência"]\')');
+    const sidebar = '.il-sidebar';
+    const main = 'main';
+    const header = '.workspace-page-header';
     for (const width of [1920, 1366, 1024, 390, 320]) {
       await page.send('Emulation.setDeviceMetricsOverride', {
         width,
@@ -136,12 +141,13 @@ try {
         deviceScaleFactor: 1,
         mobile: false,
       });
+      await evaluate('window.scrollTo(0,0)');
       const bounds = await evaluate(`(() => {
         const rect = selector => document.querySelector(selector).getBoundingClientRect().toJSON();
         const outside = [...document.querySelectorAll('${main} .panel, ${main} .rx-card, ${main} .tableWrap, ${main} .rx-table-wrap')]
           .filter(element => {const r = element.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1);})
           .map(element => element.className);
-        const occurrence = document.querySelector('.occurrence-body');
+        const occurrence = document.querySelector('[aria-label="Alertas ativos de conferência"]');
         const sidebarNav = document.querySelector('${sidebar} nav');
         const inactive = sidebarNav.querySelector('button:not(.active):not([aria-current])');
         return {width:document.documentElement.clientWidth, scroll:document.documentElement.scrollWidth,
@@ -257,29 +263,32 @@ try {
     user.form.requestSubmit();
   }`);
   await wait("document.querySelector('.auth-submit[disabled]')?.textContent.includes('Entrando')");
-  await wait("document.querySelector('[role=alert]')?.textContent.includes('Muitas tentativas')");
+  await wait(
+    "[...document.querySelectorAll('[data-sonner-toast]')].some(el=>el.innerText.includes('Muitas tentativas'))",
+  );
   assert.equal(await evaluate("document.querySelector('.auth-submit').disabled"), true);
   await wait("!document.querySelector('.auth-submit').disabled");
+  await wait("!document.body.innerText.includes('Muitas tentativas')");
   assert.equal(await evaluate("!!document.querySelector('[role=alert]')"), false);
   await evaluate("document.querySelector('form').requestSubmit()");
   await wait(
-    "document.querySelector('[role=alert]')?.textContent.includes('Usuário ou senha inválidos')",
+    "[...document.querySelectorAll('[data-sonner-toast]')].some(el=>el.innerText.includes('Usuário ou senha inválidos'))",
   );
   await evaluate("document.querySelector('form').requestSubmit()");
-  await wait("document.querySelector('main h1')?.textContent === 'Painel'");
+  await wait("document.querySelector('main h1')?.textContent === 'Visão geral'");
   await verifyLayout('compras', 'painel');
   await evaluate(
-    "[...document.querySelectorAll('.buy-shell aside nav button')].find(b => b.textContent === 'Nova solicitação').click()",
+    "[...document.querySelectorAll('.buy-shell aside nav [aria-hidden=false] button')].find(b => b.textContent === 'Nova solicitação').click()",
   );
   await wait("document.querySelector('main h1')?.textContent === 'Nova solicitação'");
   await verifyLayout('compras', 'formulario');
   await evaluate(
-    "[...document.querySelectorAll('.buy-shell aside nav button')].find(b => b.textContent === 'Relatórios').click()",
+    "[...document.querySelectorAll('.buy-shell aside nav button')].find(b => b.textContent === 'Relatórios de compras').click()",
   );
   await wait("document.querySelector('main h1')?.textContent === 'Relatórios'");
   await verifyLayout('compras', 'relatorios');
   await evaluate(
-    "[...document.querySelectorAll('nav button')].find(b => b.textContent === 'Conferência de NF-e').click()",
+    "[...document.querySelectorAll('nav button')].find(b => b.textContent === 'Nova conferência').click()",
   );
   await wait(
     "document.querySelector('main h1')?.textContent === 'Nova conferência' && moduleTokens.length === 2",
@@ -298,10 +307,10 @@ try {
     field.form.requestSubmit();
   }`);
   await wait(
-    "document.querySelector('main h1')?.textContent === 'Conferência de NF-e' && !!document.querySelector('.rx-product-row')",
+    "document.querySelector('main h1')?.textContent === 'Conferência de NF-e' && !!document.querySelector('article input[type=number]')",
   );
-  await evaluate("setValue(document.querySelector('.rx-product-data input'), '4')");
-  await wait("document.querySelector('.rx-distribution-group')?.innerText.includes('Cliente A')");
+  await evaluate("setValue(document.querySelector('article input[type=number]'), '4')");
+  await wait("document.querySelector('form ol')?.innerText.includes('Cliente A')");
   await verifyLayout('conferencia', 'itens');
   await evaluate("document.querySelector('button[value=draft]').click()");
   await wait(
@@ -309,40 +318,43 @@ try {
   );
   await evaluate("document.querySelector('button[value=finalize]').click()");
   await wait(
-    "document.querySelector('.rx-distribution h2')?.textContent === 'Distribuição registrada' && !!document.querySelector('.rx-distribution li')",
+    "document.querySelector('form section:nth-child(2) h2')?.textContent === 'Distribuição registrada' && !!document.querySelector('form ol li')",
   );
   await evaluate(
-    "[...document.querySelectorAll('.rx-sidebar nav button')].find(b => b.textContent === 'Relatórios').click()",
+    "[...document.querySelectorAll('.il-sidebar nav button')].find(b => b.textContent === 'Relatórios de conferência').click()",
   );
   await wait("document.querySelector('main h1')?.textContent === 'Relatórios de conferência'");
   await evaluate(
-    "[...document.querySelectorAll('.rx-tabs button')].find(b => b.textContent === 'Pendências').click()",
+    "[...document.querySelectorAll('main button')].find(b => b.textContent === 'Pendências').click()",
   );
-  await wait("document.querySelector('.rx-table tbody')?.innerText.includes('Cliente A')");
+  await wait("document.querySelector('main table tbody')?.innerText.includes('Cliente A')");
   await verifyLayout('conferencia', 'relatorios');
   await evaluate(
-    "[...document.querySelectorAll('.rx-sidebar nav button')].find(b => b.textContent === 'Nova conferência').click()",
+    "[...document.querySelectorAll('.il-sidebar nav button')].find(b => b.textContent === 'Nova conferência').click()",
   );
+  await wait("!!document.querySelector('#rx-access-key:enabled')");
   await evaluate(`{
     const field = document.querySelector('#rx-access-key');
     setValue(field, '35261198765432000199550010000001231111111179');
     field.form.requestSubmit();
   }`);
-  await wait("!!document.querySelector('.rx-upload input')");
+  await wait("!!document.querySelector('input[type=file]:enabled')");
+  assert.equal(
+    await evaluate("document.querySelector('#rx-access-key').value"),
+    '35261198765432000199550010000001231111111179',
+  );
   await evaluate(`{
-    const field = document.querySelector('.rx-upload input');
+    const field = document.querySelector('input[type=file]:enabled');
     const transfer = new DataTransfer();
     transfer.items.add(new File(['<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe35261198765432000199550010000001231111111179"/></NFe>'], 'nota.xml'));
     field.files = transfer.files;
     field.form.requestSubmit();
   }`);
-  await wait(
-    "window.imported && document.querySelector('.rx-note-summary')?.innerText.includes('NF-e 124')",
-  );
+  await wait("window.imported && document.querySelector('main')?.innerText.includes('NF-e 124')");
   await evaluate(
-    "[...document.querySelectorAll('.rx-profile button')].find(b => b.textContent.trim() === 'Compras').click()",
+    "[...document.querySelectorAll('nav button')].find(b => b.textContent.trim() === 'Visão geral').click()",
   );
-  await wait("document.querySelector('main h1')?.textContent === 'Painel'");
+  await wait("document.querySelector('main h1')?.textContent === 'Visão geral'");
   assert.ok(
     (await evaluate('moduleTokens')).every((token) => token === 'Bearer fake-session-token'),
   );
@@ -350,6 +362,14 @@ try {
     await evaluate('authCalls'),
     Array(3).fill({ email: 'eduardo@login.importlaser.invalid', hasPassword: true }),
   );
+  await wait('!!document.querySelector(\'[aria-label="Alertas ativos de conferência"] button\')');
+  await evaluate(
+    'document.querySelector(\'[aria-label="Alertas ativos de conferência"] button\').click()',
+  );
+  await wait(
+    "location.pathname==='/relatorios-conferencia' && document.querySelector('main h1')?.textContent==='Relatórios de conferência'",
+  );
+  console.log('HOM-10 bloqueio 429, credenciais inválidas, login e relatórios por setor');
   console.log(
     'UI OK: ambos os módulos em 1920, 1366, 1024, 390 e 320 px. Login, importação, rascunho, finalização e troca de módulo verificados.',
   );

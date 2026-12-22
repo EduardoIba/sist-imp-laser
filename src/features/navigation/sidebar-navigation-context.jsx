@@ -10,15 +10,10 @@ export function SidebarNavigationProvider({ role, onSignOut, children, companyId
   const location = useLocation();
   const navigate = useNavigate();
   const screen = screenForPath(location.pathname);
-  const [navigationSequence, setNavigationSequence] = useState(0);
   const guardRef = useRef(null);
   const navigationHandlerRef = useRef(null);
   const busyRef = useRef(false);
   const [navigationDisabled, setNavigationDisabled] = useState(false);
-
-  React.useEffect(() => {
-    setNavigationSequence((sequence) => sequence + 1);
-  }, [location.pathname]);
 
   const setNavigationBusy = useCallback((disabled) => {
     busyRef.current = disabled;
@@ -81,7 +76,6 @@ export function SidebarNavigationProvider({ role, onSignOut, children, companyId
       roleLabel: ROLE_LABELS[role] || '',
       accessLabel: role === ROLE.ADMINISTRATOR ? 'Acesso Master' : 'Acesso operacional',
       screen,
-      navigationSequence,
       setActiveScreen,
       navigateTo,
       registerNavigationGuard,
@@ -96,7 +90,6 @@ export function SidebarNavigationProvider({ role, onSignOut, children, companyId
       role,
       onSignOut,
       screen,
-      navigationSequence,
       setActiveScreen,
       navigateTo,
       registerNavigationGuard,

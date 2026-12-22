@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router';
 import { useConfirm } from '@/components/ui/confirm-provider.jsx';
 import {
@@ -108,7 +108,7 @@ export function useReceivingController({ api, role, company }) {
     () => navigation.registerNavigationHandler(handleSidebarNavigation),
     [handleSidebarNavigation, navigation.registerNavigationHandler],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     const next = RECEIVING_VIEW_BY_SCREEN[navigation.screen];
     if (!next) return;
     if (next === 'new' && preserveInspectionRouteChange.current) return;
@@ -118,7 +118,7 @@ export function useReceivingController({ api, role, company }) {
     data.setError('');
     data.setFeedback('');
     if (next === 'new') resetForNewScreen();
-  }, [navigation.screen, navigation.navigationSequence]);
+  }, [navigation.screen]);
 
   async function navigate(next) {
     if (next === screen || !(await canLeave())) return;
