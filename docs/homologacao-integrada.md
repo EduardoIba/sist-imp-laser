@@ -1,6 +1,8 @@
 # Compras, orçamento e recebimento
 
-Implementação local em 22/12/2026. A homologação integrada no ambiente compartilhado continua pendente.
+Implantação de homologação em 22/12/2026, código `2abb1e8` em `feat/homologacao-integrada`. Acesse [o frontend no computador de homologação](http://localhost:5173/) e recarregue a página antes de testar. O aceite manual continua pendente.
+
+**Atenção ao testar reservas.** Use uma solicitação de teste e uma quantidade que possa ser comprada. A liberação de uma reserva não consumida ainda depende da [pendência de produção](compras-pos-homologacao.md#pendência-obrigatória-antes-da-produção).
 
 ## Diagnóstico
 
@@ -25,6 +27,15 @@ O lote 3 continha 13 itens de três clientes, 192 solicitados e nove parcelas so
 - Duas sessões finalizaram a mesma conferência de oito unidades. A primeira solicitação recebeu seis e a segunda duas. Ficaram duas a receber. Em outra solicitação de dez, após seis compradas, três reservadas e depois compradas, restou uma livre. O reenvio da última parcela preservou o total de dez e zero recebido.
 - Execute `node scripts/check-integrated-db.mjs`, `node --test src/features/purchases/domain/integrated.test.js`, `node scripts/check-feature08-ui.mjs` e `node scripts/check-master-sales-ui.mjs`. Os testes de navegador interceptam os serviços. O cenário sintético não modifica a NF-e real.
 
-## Implantação futura
+## Implantação em homologação
 
-Mediante autorização, revisar e aplicar em ordem 20261222180000, 20261222181000 e 20261222182000 antes de atualizar o frontend. Preservar as migrations anteriores. Testar em homologação com Compras, Conferente e Master. Verificar saldos e histórico antes de liberar operações. Em caso de problema, suspender novas gravações, preservar vínculos, rateios e reservas e preparar correção progressiva. Não apagar colunas ou desfazer alocações finalizadas. Nenhum deploy de Edge Function é necessário.
+O projeto compartilhado Import-Laser-NF-e foi confirmado pelo identificador do README, pela configuração do Vite e pelas notas de referência. A CLI rotula a branch principal do projeto Supabase como `production`. Este é o projeto de desenvolvimento e homologação documentado no repositório.
+
+Aplicadas em ordem as migrations 20261222180000, 20261222181000 e 20261222182000. A simulação após a aplicação confirmou 44 versões e nenhuma migration pendente. Não houve carga de dados, reset, implantação de Edge Function, consulta ao Meu Danfe ou merge na main.
+
+- A comparação agregada dos 437 registros das 24 tabelas públicas originais confirmou conteúdo idêntico nas colunas anteriores. As 20 políticas de acesso, as 41 versões históricas e as definições das 26 funções fiscais verificadas permaneceram iguais. As 25 tabelas atuais têm RLS ativo.
+- Não foram encontradas parcelas órfãs, inconsistências entre demanda, compra e alocação, vínculos de orçamento fora do escopo ou exposição direta das relações privadas novas. Nenhuma reserva foi criada.
+- Na leitura pós-implantação, a NF-e 361338 permaneceu importada com oito linhas e 352 unidades. O lote 3 mantém 13 solicitações, 192 unidades solicitadas, 122 compradas a receber em nove itens e 70 a comprar. O teste sintético de distribuição acima não corresponde a uma gravação na homologação.
+- Build em modo development aprovado. Login e módulos atualizados verificados no Vite local. Testes de gravação executados apenas em PostgreSQL descartável. A validação autenticada com os dados compartilhados cabe à homologação manual.
+
+Se houver problema, suspender novas gravações, preservar vínculos, rateios e reservas e preparar correção progressiva. Não apagar colunas ou desfazer alocações finalizadas.

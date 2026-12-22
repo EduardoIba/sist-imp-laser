@@ -20,6 +20,12 @@ npm.cmd run build -- --mode development
 
 O teste SQL inicia PostgreSQL em porta local temporária. Usa um subconjunto do schema, autenticação simulada e as duas migrações reais. O Chrome intercepta chamadas externas. Nenhum desses testes confirma implantação remota.
 
+## Pendência obrigatória antes da produção
+
+- [ ] **Cancelamento de reservas de compra.** Permitir que Compras ou Master libere o saldo reservado ainda não comprado, com confirmação, motivo e auditoria. Preservar a SOL, a prioridade original, o histórico, as parcelas já efetivadas e os recebimentos. Limitar a operação à empresa autorizada e impedir liberação duplicada ou simultânea com a compra. Validar reservas abertas, fechadas e parcialmente consumidas antes de liberar a funcionalidade em produção.
+
+Hoje a reserva permanece comprometida até a compra. Durante a homologação, use uma solicitação de teste para validar a troca de fornecedor.
+
 ## Backlog da Feature 09
 
 Em Conferência, distinguir Aguardando compra, Compra parcial, Aguardando recebimento, Recebimento parcial e Atendido. Mostrar separadamente quantidades a comprar, compradas sem recebimento, recebidas e alocadas e saldo de atendimento. Exibir pendências simultâneas, filtros e indicadores. Manter prioridade por lote e separação entre compra, recebimento e alocação.
