@@ -39,6 +39,7 @@ export function createSupabaseApi(url, key, accessToken) {
         {
           status: response.status,
           code: data?.code,
+          ...(path === '/functions/v1/meudanfe-lookup' && { reference: data?.reference }),
           retryAfter: response.headers.get('Retry-After'),
         },
       );

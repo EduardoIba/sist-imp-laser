@@ -1,5 +1,11 @@
 import { fetchInvoiceXml } from './provider.mjs';
 
+import { fiscalFailure } from './errors.mjs';
+function failure(reason: unknown, status: number) {
+  const body = fiscalFailure(reason);
+  if (body.code === 'internal') console.error('fiscal', body.reference);
+  return respond(body, body.code === 'internal' ? 500 : status);
+}
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
@@ -30,7 +36,7 @@ Deno.serve(async (request) => {
     typeof accessKey !== 'string' ||
     !/^[0-9]{20}55[0-9]{22}$/.test(accessKey)
   )
-    return respond({ error: 'Informe uma chave numérica de NF-e modelo 55.' }, 400);
+    return failure({ code: 'F0807' }, 400);
 
   function rpc(name: string, params: Record<string, string>) {
     return fetch(`${baseUrl}/rest/v1/rpc/${name}`, {
@@ -46,40 +52,24 @@ Deno.serve(async (request) => {
   }
 
   const apiKey = Deno.env.get('MEUDANFE_API_KEY');
-  if (!apiKey) return respond({ error: 'MeuDanfe ainda não configurado.' }, 503);
+  if (!apiKey) return failure({ code: 'config' }, 503);
   const params = { target_company: companyId, target_access_key: accessKey };
   try {
     const reservation = await rpc('reserve_meudanfe_lookup', params);
-    if (!reservation.ok)
-      return respond({ error: 'Consulta não autorizada ou chave inválida.' }, reservation.status);
+    if (!reservation.ok) return failure(await reservation.json(), reservation.status);
     const result = await reservation.json();
     if (result.invoice_id) return respond(result);
-    if (result.status !== 'reserved')
-      return respond(
-        {
-          error:
-            result.status === 'cooldown'
-              ? 'Esta chave já foi consultada. Aguarde cinco minutos antes de tentar novamente.'
-              : 'Limite de consultas atingido. Aguarde ou use uma alternativa.',
-        },
-        429,
-      );
-
-    const source = await fetchInvoiceXml(accessKey, apiKey);
+    if (result.status !== 'reserved') return failure({ code: result.status }, 429);
+    let source;
+    try {
+      source = await fetchInvoiceXml(accessKey, apiKey);
+    } catch {
+      return failure({ code: 'external' }, 503);
+    }
     const imported = await rpc('import_meudanfe_xml', { ...params, source });
-    if (!imported.ok)
-      return respond(
-        {
-          error:
-            'XML recebido, mas rejeitado pela validação fiscal. Verifique a empresa e o cadastro do fornecedor.',
-        },
-        422,
-      );
+    if (!imported.ok) return failure(await imported.json(), 422);
     return respond({ invoice_id: await imported.json() });
   } catch {
-    return respond(
-      { error: 'MeuDanfe indisponível ou XML ainda não localizado. Tente uma alternativa.' },
-      503,
-    );
+    return failure(null, 500);
   }
 });

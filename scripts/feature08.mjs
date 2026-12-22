@@ -1,3 +1,33 @@
+import { fiscalFailure, fiscalRequest } from '../supabase/functions/meudanfe-lookup/errors.mjs';
+test('FIS-07 mensagens específicas sem SQL ou detalhes desconhecidos', async () => {
+  for (const [code, word] of Object.entries({
+    F0801: 'destinatário',
+    F0802: 'cadastrado',
+    F0803: 'inativo',
+    F0804: 'emitente',
+    F0805: 'estrutura',
+    F0806: 'incompleto',
+    F0807: 'chave',
+    F0808: 'autorização',
+    F0812: 'sem número',
+    F0813: 'inválido',
+    F0814: 'repetido',
+    F0815: 'conflitante',
+    external: 'obter',
+    42501: 'permissão',
+  })) {
+    const failure = fiscalFailure({ code, message: 'private detail' });
+    assert.ok(failure.error.toLowerCase().includes(word), code);
+    assert.ok(!JSON.stringify(failure).includes('private'));
+  }
+  for (const code of ['__proto__', '23502', undefined])
+    await assert.rejects(
+      fiscalRequest(async () => {
+        throw { code, message: 'secret', reference: 'private' };
+      }),
+      (e) => e.message.includes('referência') && !/secret|private/.test(e.message),
+    );
+});
 // Local integration suite. No network outside the disposable Postgres instance.
 import test from 'node:test';
 import assert from 'node:assert/strict';

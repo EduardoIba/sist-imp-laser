@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { accessKey, validAccessKey } from '../../domain/receivingWorkflow.js';
 
+import { fiscalRequest } from '../../../../../supabase/functions/meudanfe-lookup/errors.mjs';
 const xmlLimit = 10 * 1024 * 1024;
 const fiscalNamespace = 'http://www.portalfiscal.inf.br/nfe';
 
 export function useNewReceiving({ api, company, data, loadLists, run, open, setFeedback }) {
   const apiRef = useRef(api);
   apiRef.current = api;
+  const currentCompany = useRef(company.company_id);
+  currentCompany.current = company.company_id;
   const [key, setKey] = useState('');
   const [missing, setMissing] = useState(false);
   const [lookupJob, setLookupJob] = useState(null);
@@ -73,13 +76,17 @@ export function useNewReceiving({ api, company, data, loadLists, run, open, setF
         );
       setLookupJob(null);
       const note = await findInvoice('access_key', value);
+      if (currentCompany.current !== company.company_id) return;
       if (note) return openInvoice(note);
       setMissing(true);
-      const result = await apiRef.current.invokeFunction(provider, {
-        action: 'enqueue',
-        companyId: company.company_id,
-        accessKey: value,
-      });
+      const invoke = () =>
+        apiRef.current.invokeFunction(provider, {
+          action: 'enqueue',
+          companyId: company.company_id,
+          accessKey: value,
+        });
+      const result = await (provider === 'meudanfe-lookup' ? fiscalRequest(invoke) : invoke());
+      if (currentCompany.current !== company.company_id) return;
       if (result.job_id) setLookupJob(result);
       else if (result.invoice_id) {
         await openInvoice(await findInvoice('id', result.invoice_id));
@@ -98,10 +105,13 @@ export function useNewReceiving({ api, company, data, loadLists, run, open, setF
         if (info?.getAttribute('Id') !== 'NFe' + accessKey(key))
           throw new Error('O XML deve corresponder à chave consultada.');
       }
-      const id = await apiRef.current.rpc('import_invoice_xml', {
-        source,
-        target_company: company.company_id,
-      });
+      const id = await fiscalRequest(() =>
+        apiRef.current.rpc('import_invoice_xml', {
+          source,
+          target_company: company.company_id,
+        }),
+      );
+      if (currentCompany.current !== company.company_id) return;
       const { notes } = await loadLists();
       const note = notes.find((row) => row.id === id);
       if (!note) throw new Error('O XML foi gravado. Localize a nota pelo histórico.');
