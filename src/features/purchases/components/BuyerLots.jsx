@@ -26,7 +26,11 @@ function PurchaseEntryForm({ row, pending, busy, register, storageKey }) {
   const [sending, setSending] = useState(false);
 
   const [quantity, setQuantity] = useState(retry?.purchased_quantity ?? '');
-  const [price, setPrice] = useState(retry?.paid_unit_price ?? row.reservation_price ?? '');
+  const [price, setPrice] = useState(String(retry?.paid_unit_price ?? row.reservation_price ?? ''));
+  const [quick, setQuick] = useState(false);
+  const [editing, setEditing] = useState(Boolean(retry));
+  const reference = String(row.quoted_unit_price ?? '');
+  const hasPrice = !validatePurchase('1', reference, 1).error;
 
   const confirm = useConfirm();
   const [error, setError] = useState('');
@@ -45,7 +49,10 @@ function PurchaseEntryForm({ row, pending, busy, register, storageKey }) {
             price: paid,
           } = validatePurchase(quantity, price, retry ? Infinity : pending);
           setError(error);
-          if (error) return;
+          if (error) {
+            setEditing(true);
+            return;
+          }
           const numericQuantity = Number(quantity);
           const approved = await confirm(
             retry
@@ -70,6 +77,8 @@ function PurchaseEntryForm({ row, pending, busy, register, storageKey }) {
             if (result.saved) {
               setQuantity('');
               setPrice('');
+              setQuick(false);
+              setEditing(false);
             }
           }
           setError(result?.error);
@@ -83,27 +92,68 @@ function PurchaseEntryForm({ row, pending, busy, register, storageKey }) {
         }
       }}
     >
-      <label className="grid min-w-0 gap-1">
-        Quantidade comprada
-        <Input
-          disabled={busy || !!retry}
-          required
-          inputMode="numeric"
-          value={quantity}
-          onChange={(event) => setQuantity(event.target.value)}
-        />
-      </label>
-      <label className="grid min-w-0 gap-1">
-        Valor unitário pago (R$)
-        <Input
-          disabled={busy || !!retry}
-          required
-          inputMode="decimal"
-          pattern="[0-9]+([,.][0-9]{1,6})?"
-          value={price}
-          onChange={(event) => setPrice(event.target.value)}
-        />
-      </label>
+      {!retry && (
+        <>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={quick}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setQuick(checked);
+                setQuantity(checked ? String(pending) : '');
+                setPrice(checked && hasPrice ? reference : '');
+                setEditing(checked && !hasPrice);
+                setError('');
+              }}
+            />{' '}
+            Usar saldo e referência
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => setEditing(!editing)}
+          >
+            {editing ? 'Recolher campos' : 'Editar quantidade ou valor'}
+          </Button>
+        </>
+      )}
+      {quantity && (
+        <span className="text-sm">
+          {quantity} un. · {price ? currency(String(price)) + ' / un.' : 'Informe o preço unitário'}
+        </span>
+      )}
+      <div hidden={!editing}>
+        <label className="grid min-w-0 gap-1">
+          Quantidade comprada
+          <Input
+            disabled={busy || !!retry}
+            required
+            inputMode="numeric"
+            value={quantity}
+            onChange={(event) => {
+              setQuick(false);
+              setQuantity(event.target.value);
+            }}
+          />
+        </label>
+        <label className="grid min-w-0 gap-1">
+          Valor unitário pago (R$)
+          <Input
+            disabled={busy || !!retry}
+            required
+            inputMode="decimal"
+            pattern="[0-9]+([,.][0-9]{1,6})?"
+            value={price}
+            onChange={(event) => {
+              setQuick(false);
+              setPrice(event.target.value);
+            }}
+          />
+        </label>
+      </div>
       {error && <p role="alert">{error}</p>}
       <Button disabled={busy}>
         {sending ? 'Registrando…' : retry ? 'Verificar compra' : 'Registrar compra'}

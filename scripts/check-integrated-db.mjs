@@ -223,4 +223,19 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
   console.log(
     'INT-09 origem 10, compra 6, reserva 3, compra em lote fechado, saldo 1 e recebimento 0',
   );
+  await assert.rejects(buy(requests[2], 2), /saldo/);
+  await assert.rejects(buy(requests[2], 0.5), /inteira/);
+  const last = id();
+  const responses = await Promise.all([
+    buy(requests[2], 1, last),
+    buy(requests[2], 1, last, await connect(buyer)),
+  ]);
+  assert.equal(responses[0].rows[0].id, responses[1].rows[0].id);
+  assert.equal((await source()).purchased_quantity, 10);
+  assert.equal(
+    (await q('select allocated_quantity::int n from purchase_requests where id=$1', [requests[2]]))
+      .rows[0].n,
+    0,
+  );
+  console.log('INT-11 reenvio concorrente retorna a mesma parcela e não registra recebimento');
 }, initialize);

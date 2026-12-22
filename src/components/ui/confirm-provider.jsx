@@ -34,7 +34,7 @@ export function ConfirmProvider({ children }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       <AlertDialog open={Boolean(request)} onOpenChange={(open) => !open && finish(false)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="z-[51]">
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmar ação</AlertDialogTitle>
             <AlertDialogDescription>{request}</AlertDialogDescription>

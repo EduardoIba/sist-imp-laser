@@ -18,6 +18,7 @@ page.setDefaultTimeout(6500);
 page.on('pageerror', (e) => console.error(e.message));
 const base = server.resolvedUrls.local[0];
 const requests = [];
+const purchases = [];
 let activeCompany = 'a';
 const button = (name) => page.getByRole('button', { name, exact: true });
 try {
@@ -42,6 +43,13 @@ try {
       ]);
     if (name === 'load_buyer_workspace')
       return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
+    if (name === 'record_company_purchase') {
+      purchases.push(body);
+      requests.find((r) => r.id === body.target).purchased_quantity += Number(
+        body.purchased_quantity,
+      );
+      return reply('11111111-1111-1111-1111-111111111111');
+    }
     if (name === 'suppliers') return reply([{ id: 's', legal_name: 'Potencial' }]);
 
     if (name === 'classify_seller_request' || name === 'classify_seller_requests') {
@@ -228,6 +236,7 @@ try {
       supplier_name: 'Potencial',
       batch_status: 'confirmed',
       batch_sequence: 27,
+      quoted_unit_price: row.id === 'A' ? 2.78 : null,
       quantity: 5,
       purchased_quantity: row.id === 'A' ? 2 : 0,
     });
@@ -239,6 +248,24 @@ try {
   const rowA = page.locator('li').filter({ hasText: 'Produto A' }).last();
   assert.match(await rowA.innerText(), /Saldo a comprar: 3/);
   assert.ok(await rowA.getByRole('button', { name: 'Registrar compra' }).isEnabled());
+  const quick = rowA.getByLabel('Usar saldo e referência');
+  const amount = rowA.getByLabel('Quantidade comprada');
+  assert.equal(await amount.isVisible(), false);
+  await quick.check();
+  assert.equal(await amount.inputValue(), '3');
+  assert.equal(await rowA.getByLabel('Valor unitário pago (R$)').inputValue(), '2.78');
+  await rowA.getByText('Registrar compra').click();
+  await button('Cancelar').click();
+  assert.equal(purchases.length, 0);
+  await rowA.getByText('Editar quantidade ou valor').click();
+  await amount.fill('1');
+  await rowA.getByLabel('Valor unitário pago (R$)').fill('2,780001');
+  await rowA.getByText('Registrar compra').click();
+  await button('Confirmar').click();
+  await rowA.getByText('Saldo a comprar: 2').waitFor();
+  assert.equal(purchases.length, 1);
+  assert.equal(purchases[0].paid_unit_price, '2.780001');
+  console.log('INT-10 sugestão, cancelamento e edição de parcela');
   console.log('HOM-05 lote fechado filtrado com fornecedor, saldo e ação');
   await button('Histórico de compras de Produto A').click();
   const table = page.locator('table');
