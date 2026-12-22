@@ -1,5 +1,10 @@
 # Histórico funcional do Import Laser
 
+## 22/12/2026 · Feature 08 · Abertura da conferência
+
+- Corrigido o erro de permissão ao ler `distribution_items` depois da importação. A política de clientes passou a usar a visibilidade das solicitações definida pela RLS, sem ampliar os privilégios de coluna.
+- Adicionada regressão com o papel `authenticated`, incluindo acesso por empresa, autoria do vendedor e abertura pelo Master e Conferente. O navegador simulado verifica a reutilização da nota sem nova chamada à função externa.
+
 ## 22/12/2026 · Feature 08 · Implementação local
 
 - Importação transacional de itens numerados por atributo ou elemento, com validação de conflitos e preservação do texto recebido. A procedência e a presença de assinatura são registradas separadamente.

@@ -18,6 +18,8 @@ page.setDefaultTimeout(12000);
 page.on('pageerror', (e) => console.error(e.message));
 const base = server.resolvedUrls.local[0];
 const requests = [];
+let stored = false;
+let profile = 'administrador';
 const key = '35261198765432000199550010000001231111111110';
 const button = (name) => page.getByRole('button', { name, exact: true });
 try {
@@ -34,7 +36,35 @@ try {
     const name = path.split('/').at(-1);
     const body = req.postDataJSON?.() || {};
     const reply = (json, status = 200) => route.fulfill({ json, status });
-    if (name === 'current_profile_role') return reply('administrador');
+    if (name === 'current_profile_role') return reply(profile);
+    if (stored && name === 'invoices')
+      return reply([
+        {
+          id: 'local',
+          company_id: 'a',
+          access_key: key,
+          invoice_number: '123',
+          status: 'imported',
+          issued_at: '2026-12-01',
+          supplier_id: 's',
+        },
+      ]);
+    if (stored && name === 'invoice_items')
+      return reply([
+        {
+          id: 'line',
+          invoice_id: 'local',
+          description: 'Produto de teste local',
+          invoiced_quantity: 1,
+          unit: 'UN',
+          item_number: 1,
+        },
+      ]);
+    if (stored && name === 'distribution_items') {
+      assert.equal(new URL(req.url()).searchParams.get('invoice_id'), 'eq.local');
+      requests.push(name);
+      return reply([]);
+    }
     if (name === 'list_accessible_companies')
       return reply([
         { company_id: 'a', legal_name: 'Teste', is_active: true, is_default: true },
@@ -85,6 +115,16 @@ try {
   await button('Consultar SEFAZ (A1)').click();
   await page.waitForTimeout(500);
   assert.deepEqual(requests, ['meudanfe-lookup', 'submit_invoice_xml', 'sefaz-lookup']);
+  stored = true;
+  for (profile of ['administrador', 'conferente']) {
+    requests.length = 0;
+    await page.goto(base + 'nova-conferencia');
+    await input.fill(key);
+    await input.press('Enter');
+    await page.getByText('Produto de teste local', { exact: true }).first().waitFor();
+    assert.deepEqual(requests, ['distribution_items']);
+    console.log('FIS-01 nota existente abriu sem consultar a Edge', profile);
+  }
   console.log('PASS FIS-01 FIS-07 FIS-09');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(0, 480));

@@ -444,6 +444,131 @@ test('Feature 08 PostgreSQL', async (t) =>
         }
       },
     );
+    await check(
+      'FIS-09 distribuição sob authenticated reproduz 42501 e conserva RLS e grants',
+      async () => {
+        const security = migration('20261119184925');
+        const receiving = migration('20261119185131');
+        const companies = migration('20261126120000');
+        await q(
+          core.slice(core.indexOf('create table public.receiving_inspections')) +
+            companies.slice(
+              companies.indexOf('alter table public.user_profiles drop constraint'),
+              companies.indexOf('create unique index salespeople_user_id_unique'),
+            ) +
+            `alter table purchase_requests add column created_by uuid;
+        grant usage on schema auth to authenticated;` +
+            security.slice(
+              security.indexOf('do $$'),
+              security.indexOf('create function public.record_audit'),
+            ) +
+            receiving.slice(
+              receiving.indexOf('revoke select on public.purchase_requests'),
+              receiving.indexOf('create function public.import_invoice_xml'),
+            ) +
+            migration('20261126123000')
+              .split('\n')
+              .filter((line) => line.startsWith('drop policy if exists read_allowed on public.'))
+              .join('\n') +
+            workflows.slice(
+              workflows.indexOf('drop policy if exists purchase_batches_read_company'),
+              workflows.indexOf('create or replace function public.get_invoice_xml'),
+            ) +
+            security.slice(security.indexOf('create view public.distribution_items')),
+        );
+        const note = await ingest(xml());
+        const read = () =>
+          q(
+            'select * from distribution_items where invoice_id=$1 order by purchase_request_id,product_id,customer_id',
+            [note],
+          );
+        async function asRole(role, action) {
+          await q('update user_profiles set role=$1 where id=$2', [role, actor]);
+          await q('savepoint as_profile;set local role authenticated');
+          try {
+            await action();
+          } finally {
+            await q('rollback to as_profile');
+          }
+        }
+        for (const profile of ['administrador', 'conferente']) {
+          await asRole(profile, async () =>
+            assert.rejects(read(), {
+              code: '42501',
+              message: 'permission denied for table purchase_requests',
+            }),
+          );
+        }
+        await q(migration('20261222164500'));
+        for (const profile of ['administrador', 'conferente']) {
+          await asRole(profile, async () => {
+            assert.equal((await read()).rowCount, 0);
+            assert.equal(
+              (await q('select * from invoice_items where invoice_id=$1', [note])).rowCount,
+              1,
+            );
+            assert.equal((await reserve()).invoice_id, note);
+            assert.equal(
+              (
+                await one(
+                  "select count(*)::int n from pg_class where relname in ('customers','purchase_requests') and relrowsecurity and relnamespace='public'::regnamespace",
+                )
+              ).n,
+              2,
+            );
+          });
+          for (const col of ['created_by', 'company_id'])
+            await asRole(profile, () =>
+              assert.rejects(q('select ' + col + ' from purchase_requests'), { code: '42501' }),
+            );
+        }
+        await q(`insert into customers(name,company_id) values('own','${company}'),('other','${company}'),('legacy',null);
+      insert into purchase_batches(confirmed_by,company_id) values('${actor}','${company}');
+      insert into purchase_requests(batch_id,customer_id,original_product_description,requested_quantity,customer_position,item_position,company_id,created_by)
+       select b.id,c.id,'sample',1,1,1,'${company}','${actor}' from purchase_batches b cross join customers c where c.name='own'`);
+        await asRole('vendedor', async () =>
+          assert.deepEqual((await q('select name from customers')).rows, [{ name: 'own' }]),
+        );
+        await asRole('conferente', async () =>
+          assert.deepEqual((await q('select name from customers')).rows, [{ name: 'legacy' }]),
+        );
+        await q(`insert into products(internal_code,name,unit) values('P1','Produto','UN');
+          insert into receiving_inspections(invoice_id,inspector_id) values('${note}','${actor}');
+          insert into inspection_items(inspection_id,invoice_id,invoice_item_id,product_id,invoiced_quantity,received_quantity,matching_status)
+           select s.id,s.invoice_id,i.id,p.id,i.invoiced_quantity,i.invoiced_quantity,'matched'
+           from receiving_inspections s join invoice_items i on i.invoice_id=s.invoice_id cross join products p;
+          insert into purchase_requests(batch_id,customer_id,original_product_description,requested_quantity,customer_position,item_position,company_id,created_by)
+           select b.id,c.id,'other',1,2,1,'${company}',gen_random_uuid() from purchase_batches b cross join customers c where c.name='other';
+          insert into purchase_requests(batch_id,customer_id,original_product_description,requested_quantity,customer_position,item_position,company_id,created_by)
+           select b.id,c.id,'legacy',1,3,1,'${company}',gen_random_uuid() from purchase_batches b cross join customers c where c.name='legacy';
+          insert into allocations(inspection_id,inspection_item_id,invoice_item_id,purchase_request_id,customer_id,product_id,allocated_quantity,created_by)
+           select i.inspection_id,i.id,i.invoice_item_id,r.id,r.customer_id,i.product_id,1,'${actor}'
+           from inspection_items i cross join purchase_requests r where r.original_product_description='legacy'`);
+        for (const profile of ['administrador', 'conferente']) {
+          await asRole(profile, async () =>
+            assert.deepEqual(
+              (await read()).rows.map((x) => x.customer_name),
+              ['legacy'],
+            ),
+          );
+        }
+        await asRole('vendedor', async () => {
+          assert.deepEqual((await q('select name from customers')).rows, [{ name: 'own' }]);
+          assert.equal((await read()).rowCount, 0);
+        });
+        await q('update company_memberships set company_id=gen_random_uuid()');
+        await asRole('conferente', async () => assert.equal((await read()).rowCount, 0));
+        await asRole('vendedor', async () =>
+          assert.equal((await q('select name from customers')).rowCount, 0),
+        );
+        await asRole('conferente', async () =>
+          assert.equal(
+            (await q('select * from invoice_items where invoice_id=$1', [note])).rowCount,
+            0,
+          ),
+        );
+      },
+    );
     await check('FIS-03 posse vencida não aceita resposta tardia', async () => {
       const r = await reserve();
       await q("update sefaz_private.meudanfe_state set lease_until=now()-interval '1 minute'");
