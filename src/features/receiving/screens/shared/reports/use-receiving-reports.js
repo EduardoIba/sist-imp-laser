@@ -1,14 +1,16 @@
+import { useSectorFilter } from '@/features/navigation/use-sector-filter.js';
 import { useState } from 'react';
 import { exportCsv, number } from '../../../domain/receivingWorkflow.js';
 import { batchLabel, date, noteLabel, statusOf } from '../../../domain/receivingReports.js';
 
 export function useReceivingReports({ screen, notes, pending, alerts }) {
-  const [tab, setTab] = useState(
+  const [tab, setTab] = useSectorFilter(
+    `receiving.${screen}.tab`,
     screen === 'pending' ? 'pending' : screen === 'history' ? 'all' : 'completed',
   );
-  const [period, setPeriod] = useState('mes');
-  const [supplier, setSupplier] = useState('');
-  const [term, setTerm] = useState('');
+  const [period, setPeriod] = useSectorFilter(`receiving.${screen}.period`, 'mes');
+  const [supplier, setSupplier] = useSectorFilter(`receiving.${screen}.supplier`, '');
+  const [term, setTerm] = useSectorFilter(`receiving.${screen}.term`, '');
   const [exportOpen, setExportOpen] = useState(false);
   const notesById = new Map(notes.map((note) => [note.id, note]));
   const query = term.trim().toLocaleLowerCase('pt-BR');
@@ -23,8 +25,7 @@ export function useReceivingReports({ screen, notes, pending, alerts }) {
     if (period === 'hoje') return candidate.toDateString() === today.toDateString();
     if (period === 'mes') {
       return (
-        candidate.getFullYear() === today.getFullYear() &&
-        candidate.getMonth() === today.getMonth()
+        candidate.getFullYear() === today.getFullYear() && candidate.getMonth() === today.getMonth()
       );
     }
     return true;

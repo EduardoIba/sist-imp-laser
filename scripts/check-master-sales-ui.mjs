@@ -74,6 +74,8 @@ try {
           ],
         },
       ]);
+    if (name === 'list_sefaz_history')
+      return reply({ administrative: [], connection_tests: [], manifestations: [] });
     if (name === 'list_company_purchases' && requests.some((r) => r.id === 'A')) {
       assert.equal(body.target_company, 'a');
       return reply(
@@ -250,6 +252,66 @@ try {
   await page.getByText('Nenhuma compra para este item.').waitFor();
   assert.equal(await table.count(), 0);
   console.log('HOM-03 item da empresa isolado de outro com mesmo SOL');
+  const sidebar = page.locator('.il-sidebar');
+  const dimensions = () =>
+    sidebar.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const button = getComputedStyle(el.querySelector('button'));
+      return [
+        style.width,
+        style.padding,
+        style.backgroundColor,
+        button.padding,
+        button.height,
+        button.fontSize,
+      ];
+    });
+  const reference = await dimensions();
+  async function navigate(group, label) {
+    if ((await button(group).getAttribute('aria-expanded')) === 'false')
+      await button(group).click();
+    await button(label).click();
+    await sidebar.locator('[aria-current=page]').filter({ hasText: label }).waitFor();
+    assert.deepEqual(await dimensions(), reference);
+  }
+  await navigate('Compras', 'Relatórios de compras');
+  const buyerFilter = page.getByPlaceholder('Cliente, vendedor ou produto');
+  await buyerFilter.fill('Laser');
+  assert.equal(new URL(page.url()).pathname, '/relatorios-compras');
+  await navigate('Conferência', 'Relatórios de conferência');
+  assert.equal(new URL(page.url()).pathname, '/relatorios-conferencia');
+  const receivingFilter = page.getByPlaceholder('NF-e, chave ou fornecedor');
+  await receivingFilter.fill('827638');
+  await navigate('Vendas', 'Histórico');
+  await navigate('Administração', 'Empresas e acessos');
+  await navigate('Compras', 'Relatórios de compras');
+  assert.equal(await buyerFilter.inputValue(), 'Laser');
+  await navigate('Conferência', 'Relatórios de conferência');
+  assert.equal(await receivingFilter.inputValue(), '827638');
+  await navigate('Compras', 'Lotes de compra');
+  assert.equal(
+    await page.getByPlaceholder('Cliente, produto, vendedor ou fornecedor').inputValue(),
+    'Potencial',
+  );
+  await page.locator('summary').filter({ hasText: 'Potencial' }).waitFor();
+  console.log('HOM-02 relatórios separados e filtros por setor');
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(
+    (await sidebar.boundingBox()).width,
+    await sidebar.evaluate((el) => el.parentElement.clientWidth),
+  );
+  await navigateMobile();
+  async function navigateMobile() {
+    await button('Conferência').click();
+    await button('Relatórios de conferência').click();
+    await receivingFilter.waitFor();
+    assert.equal(
+      (await sidebar.boundingBox()).width,
+      await sidebar.evaluate((el) => el.parentElement.clientWidth),
+    );
+  }
+  await page.setViewportSize({ width: 1366, height: 800 });
+  console.log('HOM-01 sidebar uniforme nos quatro setores e largura móvel');
   await page.goto(base + 'orcamentos');
   const article = page.locator('article').filter({ hasText: '226040072' });
   const content = (await article.innerText()).replace(/\s+/g, ' ');

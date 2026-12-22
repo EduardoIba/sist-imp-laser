@@ -72,7 +72,12 @@ export default function CloudApp({ url, publishableKey }) {
   }
 
   return (
-    <SidebarNavigationProvider key={session.user?.id} role={role} onSignOut={signOut}>
+    <SidebarNavigationProvider
+      companyId={companyContext.companyId}
+      key={session.user?.id}
+      role={role}
+      onSignOut={signOut}
+    >
       <AuthenticatedCloudApp
         api={api}
         session={session}

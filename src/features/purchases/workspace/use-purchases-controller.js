@@ -89,30 +89,19 @@ export function usePurchasesController({
   const setEditing = newRequest.setEditing;
   const setForm = newRequest.setForm;
   const empty = newRequest.empty;
-  const setReportSeller = filters.setReportSeller;
   const handleSidebarNavigation = useCallback(
     (nextScreen) => {
       const nextTab = BUYER_TAB_BY_SCREEN[nextScreen];
       if (!nextTab) return;
       setSelectedIds([]);
       setOrderGroups(null);
-      if (nextTab === 'Relatórios') setReportSeller('');
       if (nextTab === 'Solicitações') setRequestsView(activeBatchId ? 'current' : 'history');
       if (nextTab === 'Nova solicitação') {
         setEditing(null);
         setForm(empty());
       }
     },
-    [
-      activeBatchId,
-      empty,
-      setEditing,
-      setForm,
-      setOrderGroups,
-      setReportSeller,
-      setRequestsView,
-      setSelectedIds,
-    ],
+    [activeBatchId, empty, setEditing, setForm, setOrderGroups, setRequestsView, setSelectedIds],
   );
   useEffect(
     () => navigation.registerNavigationHandler(handleSidebarNavigation),

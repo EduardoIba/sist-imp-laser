@@ -1,3 +1,4 @@
+import { useSectorFilter } from '@/features/navigation/use-sector-filter.js';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
@@ -112,8 +113,11 @@ function PurchaseEntryForm({ row, pending, busy, register, storageKey }) {
 export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
   const model = useBuyerLots(api, company.company_id);
   const confirm = useConfirm();
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState(mode === 'lots' ? 'open' : 'pending');
+  const [search, setSearch] = useSectorFilter(`lots.${mode}.search`, '');
+  const [status, setStatus] = useSectorFilter(
+    `lots.${mode}.status`,
+    mode === 'lots' ? 'open' : 'pending',
+  );
   const [historyId, setHistoryId] = useState(null);
   useEffect(() => {
     if (model.busy) setHistoryId(null);

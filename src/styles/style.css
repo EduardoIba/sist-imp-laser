@@ -2,7 +2,8 @@
   min-height: 100vh;
   display: flex;
 }
-:where(.buy-shell) aside {
+:where(.buy-shell) aside,
+.il-master-sidebar {
   width: 238px;
   flex-shrink: 0;
   background: #101f38;
@@ -10,6 +11,14 @@
   padding: 25px 16px;
   display: flex;
   flex-direction: column;
+}
+.il-master-sidebar {
+  font-size: 14px;
+  line-height: 1.5;
+  background: #101f38;
+}
+.il-master-sidebar nav button {
+  line-height: 1.5;
 }
 :where(.buy-shell) .brand {
   display: flex;
@@ -34,11 +43,11 @@
   font-size: 12px;
   margin-top: 4px;
 }
-:where(.buy-shell) nav {
+:where(.buy-shell, .il-master-sidebar) nav {
   display: grid;
   gap: 5px;
 }
-:where(.buy-shell) nav button {
+:where(.buy-shell, .il-master-sidebar) nav button {
   border: 0;
   background: transparent;
   color: #b8c7df;
@@ -46,8 +55,8 @@
   border-radius: 10px;
   padding: 13px 14px;
 }
-:where(.buy-shell) nav button:hover,
-:where(.buy-shell) nav button.active {
+:where(.buy-shell, .il-master-sidebar) nav button:hover,
+:where(.buy-shell, .il-master-sidebar) nav button.active {
   background: #243b5b;
   color: white;
 }
@@ -363,18 +372,19 @@
   :where(.buy-shell) .app {
     display: block;
   }
-  :where(.buy-shell) aside {
+  :where(.buy-shell) aside,
+  .il-master-sidebar {
     width: 100%;
     padding: 12px;
   }
   :where(.buy-shell) .brand {
     padding: 4px 4px 12px;
   }
-  :where(.buy-shell) nav {
+  :where(.buy-shell, .il-master-sidebar) nav {
     display: flex;
     overflow-x: auto;
   }
-  :where(.buy-shell) nav button {
+  :where(.buy-shell, .il-master-sidebar) nav button {
     white-space: nowrap;
     padding: 10px;
   }
@@ -795,7 +805,9 @@
   border-radius: 14px;
   color: #34445b;
   text-align: left;
-  transition: background-color 160ms ease, border-radius 160ms ease;
+  transition:
+    background-color 160ms ease,
+    border-radius 160ms ease;
 }
 :where(.buy-shell) .manualEntry .shadcn-disclosure-trigger:hover {
   background: #f8fafc;
@@ -819,7 +831,9 @@
   border-radius: 14px;
   color: #34445b;
   text-align: left;
-  transition: background-color 160ms ease, border-radius 160ms ease;
+  transition:
+    background-color 160ms ease,
+    border-radius 160ms ease;
 }
 :where(.buy-shell) .importRules .shadcn-disclosure-trigger:hover {
   background: #f8fafc;
@@ -1352,7 +1366,7 @@
   color: var(--foreground);
   font: inherit;
 }
-.buy-shell [data-slot='button'] {
+:is(.buy-shell, .il-master-sidebar) [data-slot='button'] {
   min-height: 2.35rem;
   border-radius: var(--radius);
   transition-duration: 150ms;

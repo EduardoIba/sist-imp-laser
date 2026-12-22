@@ -19,10 +19,12 @@ export default function PurchaseReports({
   savedDates,
   onDatesChange,
   edit,
-  initialSeller = '',
+  seller,
+  setSeller,
 }) {
   const [activeTab, setActiveTab] = React.useState('products');
   const reportState = usePurchaseReports({
+    seller,
     rows,
     period,
     supplier,
@@ -30,14 +32,11 @@ export default function PurchaseReports({
     onCustomPeriod,
     savedDates,
     onDatesChange,
-    initialSeller,
   });
   const {
     dates,
     client,
     setClient,
-    seller,
-    setSeller,
     groupBy,
     setGroupBy,
     invalid,
@@ -52,8 +51,8 @@ export default function PurchaseReports({
       <div className={panelClassName}>
         <h2 className="mb-4 mt-0 text-[17px] font-semibold">Relatórios de compras</h2>
         <p className={`${mutedClassName} mb-4`}>
-          Confira as compras pela data em que foram realizadas, para comparar com as vendas do cliente
-          ou vendedor.
+          Confira as compras pela data em que foram realizadas, para comparar com as vendas do
+          cliente ou vendedor.
         </p>
         <PurchaseReportFilters
           dates={dates}
@@ -99,7 +98,11 @@ export default function PurchaseReports({
               className="flex min-h-110 flex-col"
             >
               {activeTab === 'products' ? (
-                <ProductRanking products={report.byProduct} units={report.units} total={report.total} />
+                <ProductRanking
+                  products={report.byProduct}
+                  units={report.units}
+                  total={report.total}
+                />
               ) : activeTab === 'history' ? (
                 <PurchaseHistory purchases={report.purchases} edit={edit} />
               ) : (

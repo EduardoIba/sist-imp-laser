@@ -1,23 +1,23 @@
+import { useSectorFilter } from '@/features/navigation/use-sector-filter.js';
 import { useEffect, useState } from 'react';
 import { isPurchased } from '../domain/purchases.js';
 import { purchasePeriod, purchaseReport } from '../domain/purchaseReports.js';
 
 export function usePurchaseReports({
   rows,
+  seller,
   period,
   supplier,
   search,
   onCustomPeriod,
   savedDates,
   onDatesChange,
-  initialSeller,
 }) {
   const [dates, setDates] = useState(() =>
     period === 'personalizado' && savedDates ? savedDates : purchasePeriod(period),
   );
-  const [client, setClient] = useState('');
-  const [seller, setSeller] = useState(initialSeller);
-  const [groupBy, setGroupBy] = useState('client');
+  const [client, setClient] = useSectorFilter(`buyer.report.client`, '');
+  const [groupBy, setGroupBy] = useSectorFilter(`buyer.report.groupBy`, 'client');
 
   useEffect(() => {
     if (period !== 'personalizado') setDates(purchasePeriod(period));
@@ -49,8 +49,6 @@ export function usePurchaseReports({
     setDates,
     client,
     setClient,
-    seller,
-    setSeller,
     groupBy,
     setGroupBy,
     invalid,

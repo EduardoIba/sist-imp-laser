@@ -1,3 +1,4 @@
+import { useSectorFilter } from '@/features/navigation/use-sector-filter.js';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { normalizeProductText } from '@/shared/domain/productIdentity.js';
@@ -91,8 +92,8 @@ export default function SellerRequestHistory({
   onCancel,
   onCancelGroup,
 }) {
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
+  const [search, setSearch] = useSectorFilter(`sales.history.search`, '');
+  const [status, setStatus] = useSectorFilter(`sales.history.status`, '');
   const [page, setPage] = useState(1);
   const query = normalizeProductText(search);
   const groups = recentSellerRequests(requests).filter((group) =>

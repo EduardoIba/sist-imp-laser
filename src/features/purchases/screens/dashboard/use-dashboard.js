@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useSectorFilter } from '@/features/navigation/use-sector-filter.js';
+import { useMemo } from 'react';
 import {
   isPurchased,
   purchasedValue,
@@ -8,11 +9,11 @@ import { purchasePeriod, purchaseReport } from '@/features/purchases/domain/purc
 import { localDate } from '@/features/purchases/domain/whatsapp.js';
 
 export function useDashboard(db) {
-  const [filter, setFilter] = useState('');
-  const [period, setPeriod] = useState('mes');
-  const [reportDates, setReportDates] = useState(null);
-  const [reportSeller, setReportSeller] = useState('');
-  const [supplier, setSupplier] = useState('Todos');
+  const [filter, setFilter] = useSectorFilter(`buyer.filter`, '');
+  const [period, setPeriod] = useSectorFilter(`buyer.period`, 'mes');
+  const [reportDates, setReportDates] = useSectorFilter(`buyer.reportDates`, null);
+  const [reportSeller, setReportSeller] = useSectorFilter(`buyer.reportSeller`, '');
+  const [supplier, setSupplier] = useSectorFilter(`buyer.supplier`, 'Todos');
   const filteredRows = useMemo(
     () =>
       db.requests.filter((row) => {

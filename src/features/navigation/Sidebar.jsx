@@ -42,7 +42,7 @@ export default function Sidebar({ className }) {
     <aside
       className={cn(
         'il-sidebar sticky top-0 w-max flex h-dvh flex-col self-start bg-[#11213a] px-3 py-6 text-white max-[700px]:relative max-[700px]:top-auto max-[700px]:w-full max-[700px]:basis-auto max-[700px]:p-3',
-        master && 'w-80 max-[700px]:h-auto',
+        master && 'il-master-sidebar min-w-0 shrink-0 max-[700px]:h-auto',
         className,
       )}
     >
@@ -100,9 +100,7 @@ export default function Sidebar({ className }) {
                       )}
                     >
                       <div className="min-h-0 overflow-hidden">
-                        <div className="grid gap-0.5 py-0.5 pb-1">
-                          {renderItems(group)}
-                        </div>
+                        <div className="grid gap-0.5 py-0.5 pb-1">{renderItems(group)}</div>
                       </div>
                     </div>
                   </section>

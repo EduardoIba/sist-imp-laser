@@ -5,7 +5,8 @@ import { canRoleAccessScreen, pathForScreen, screenForPath } from './screens.js'
 
 export const SidebarNavigationContext = createContext(null);
 
-export function SidebarNavigationProvider({ role, onSignOut, children }) {
+export function SidebarNavigationProvider({ role, onSignOut, children, companyId }) {
+  const filters = useMemo(() => new Map(), [companyId, role]);
   const location = useLocation();
   const navigate = useNavigate();
   const screen = screenForPath(location.pathname);
@@ -24,15 +25,18 @@ export function SidebarNavigationProvider({ role, onSignOut, children }) {
     setNavigationDisabled(disabled);
   }, []);
 
-  const registerNavigationGuard = useCallback((guard) => {
-    guardRef.current = guard;
-    return () => {
-      if (guardRef.current === guard) {
-        guardRef.current = null;
-        setNavigationBusy(false);
-      }
-    };
-  }, [setNavigationBusy]);
+  const registerNavigationGuard = useCallback(
+    (guard) => {
+      guardRef.current = guard;
+      return () => {
+        if (guardRef.current === guard) {
+          guardRef.current = null;
+          setNavigationBusy(false);
+        }
+      };
+    },
+    [setNavigationBusy],
+  );
 
   const registerNavigationHandler = useCallback((handler) => {
     navigationHandlerRef.current = handler;
@@ -72,6 +76,7 @@ export function SidebarNavigationProvider({ role, onSignOut, children }) {
 
   const value = useMemo(
     () => ({
+      filters,
       role,
       roleLabel: ROLE_LABELS[role] || '',
       accessLabel: role === ROLE.ADMINISTRATOR ? 'Acesso Master' : 'Acesso operacional',
@@ -87,6 +92,7 @@ export function SidebarNavigationProvider({ role, onSignOut, children }) {
       navigationDisabled,
     }),
     [
+      filters,
       role,
       onSignOut,
       screen,
@@ -102,8 +108,6 @@ export function SidebarNavigationProvider({ role, onSignOut, children }) {
   );
 
   return (
-    <SidebarNavigationContext.Provider value={value}>
-      {children}
-    </SidebarNavigationContext.Provider>
+    <SidebarNavigationContext.Provider value={value}>{children}</SidebarNavigationContext.Provider>
   );
 }

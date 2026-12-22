@@ -6,6 +6,7 @@ import React from 'react';
 export default function ReportsScreen() {
   const {
     reportSeller,
+    setReportSeller,
     filteredRows,
     db,
     period,
@@ -19,7 +20,8 @@ export default function ReportsScreen() {
   return (
     <PurchaseLayout title="Relatórios">
       <PurchaseReports
-        initialSeller={reportSeller}
+        seller={reportSeller}
+        setSeller={setReportSeller}
         pendingRows={filteredRows.filter(
           (row) => row.status === 'Pendente' || row.status === 'Parcial',
         )}
