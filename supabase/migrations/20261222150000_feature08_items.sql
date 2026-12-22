@@ -1,3 +1,8 @@
+alter table public.invoice_xml_sources
+ add column origin text not null default 'unknown' check(origin in ('unknown','upload','declared','edge','sefaz')),
+ add column item_format text not null default 'unknown' check(item_format in ('unknown','attribute','child','mixed')),
+ add column signature_state text not null default 'unknown' check(signature_state in ('unknown','absent','present_unverified'));
+
 -- Interpret the two observed encodings without serializing the source XML.
 create function sefaz_private.invoice_lines(doc xml)
 returns table(item integer,code text,description text,gtin text,unit text,quantity numeric,price numeric,amount numeric,encoding text)
@@ -39,7 +44,10 @@ create function sefaz_private.import_checked(source text,target_company uuid,tar
 returns uuid language plpgsql security definer set search_path='' as $$
 declare doc xml; h record; k text; digit integer; supplier_key uuid; invoice_key uuid; lines jsonb; inserted integer;
 begin
- if coalesce(public.current_profile_role(),'') not in ('conferente','administrador')
+ if origin='sefaz' then
+  if auth.role() is distinct from 'service_role' then raise sqlstate '42501'; end if;
+  if not exists(select from public.companies where id=target_company and is_active) then raise sqlstate 'F0801'; end if;
+ elsif coalesce(public.current_profile_role(),'') not in ('conferente','administrador')
     or not public.has_company_access(target_company) or not exists(select from public.companies where id=target_company and is_active)
  then raise sqlstate '42501'; end if;
  if source is null or octet_length(source)>10485760 or source ~* '<![[:space:]]*(doctype|entity)' then raise sqlstate 'F0805'; end if;
@@ -74,7 +82,7 @@ begin
  insert into public.invoices(access_key,invoice_number,series,supplier_id,issuer_cnpj,recipient_cnpj,issued_at,
   xml_storage_path,xml_import_method,validation_status,company_id)
  values(k,h.number,h.series,supplier_key,h.issuer,h.recipient,h.issued::timestamptz,
-  k||'.xml','upload','validated',target_company) returning id into invoice_key;
+  k||'.xml',case when origin='sefaz' then 'sefaz' else 'upload' end,'validated',target_company) returning id into invoice_key;
  insert into public.invoice_items(invoice_id,item_number,supplier_product_code,description,gtin,unit,invoiced_quantity,unit_price,total_amount,product_id,matching_status)
  select invoice_key,l.item,l.code,l.description,l.gtin,l.unit,l.quantity,l.price,l.amount,p.id,
   case when p.id is null then 'unmatched' else 'matched' end
@@ -86,7 +94,11 @@ begin
    and upper(btrim(pr.unit))=upper(btrim(l.unit)) and (e.gtin is null or e.gtin=l.gtin)) p on true;
  get diagnostics inserted=row_count;
  if inserted<>jsonb_array_length(lines) then raise sqlstate 'F0805'; end if;
- insert into public.invoice_xml_sources(invoice_id,source) values(invoice_key,source);
+ insert into public.invoice_xml_sources(invoice_id,source,origin,item_format,signature_state)
+ values(invoice_key,source,origin,
+  (select case when count(distinct x->>'encoding')>1 then 'mixed' else min(x->>'encoding') end from jsonb_array_elements(lines) x),
+  case when xpath_exists('//*[local-name()="Signature" and namespace-uri()="http://www.w3.org/2000/09/xmldsig#"]',doc)
+    then 'present_unverified' else 'absent' end);
  return invoice_key;
 exception
  when no_data_found then raise sqlstate 'F0806';
@@ -94,6 +106,13 @@ exception
 end $$;
 
 revoke all on function sefaz_private.import_checked(text,uuid,text,text),sefaz_private.invoice_lines(xml) from public,anon,authenticated;
+
+create or replace function public.import_sefaz_invoice_xml(source text,target_company uuid) returns uuid
+language sql security definer set search_path='' as $$
+ select sefaz_private.import_checked(source,target_company,null,'sefaz')
+$$;
+revoke all on function public.import_sefaz_invoice_xml(text,uuid) from public,anon,authenticated;
+grant execute on function public.import_sefaz_invoice_xml(text,uuid) to service_role;
 
 create or replace function public.import_invoice_xml(source text,target_company uuid) returns uuid
 language sql security definer set search_path='' as $$

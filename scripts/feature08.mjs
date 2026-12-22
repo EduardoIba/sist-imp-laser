@@ -154,5 +154,45 @@ test('Feature 08 PostgreSQL', async (t) =>
     await check('FIS-05 protocolo divergente', async () =>
       assert.rejects(ingest(xml().replace('100</cStat>', '101</cStat>')), { code: 'F0808' }),
     );
+    for (const [name, origin, role] of [
+      ['import_invoice_xml', 'upload', 'authenticated'],
+      ['import_sefaz_invoice_xml', 'sefaz', 'service_role'],
+    ]) {
+      await check('FIS-12 procedência e assinatura ' + origin, async () => {
+        await q("select set_config('request.jwt.claim.role',$1,true)", [role]);
+        const source = xml(item('', '<nItem>1</nItem>')).replace(
+          '</NFe>',
+          '<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></NFe>',
+        );
+        await q('select ' + name + '($1,$2)', [source, company]);
+        assert.deepEqual(
+          await one('select source,origin,item_format,signature_state from invoice_xml_sources'),
+          { source, origin, item_format: 'child', signature_state: 'present_unverified' },
+        );
+      });
+    }
+    await check('FIS-12 declaração direta não comprova canal nem assinatura', async () => {
+      await ingest(xml());
+      assert.deepEqual(
+        await one('select origin,item_format,signature_state from invoice_xml_sources'),
+        { origin: 'declared', item_format: 'attribute', signature_state: 'absent' },
+      );
+    });
+    await check('FIS-09 SEFAZ exige serviço', async () =>
+      assert.rejects(q('select import_sefaz_invoice_xml($1,$2)', [xml(), company]), {
+        code: '42501',
+      }),
+    );
+    for (const [setup, code] of [
+      ['update suppliers set is_active=false', 'F0803'],
+      ['update suppliers set cnpj=null', 'F0802'],
+      ["update user_profiles set role='comprador'", '42501'],
+      ['update company_memberships set company_id=gen_random_uuid()', '42501'],
+    ]) {
+      await check('FIS-09 vínculo e fornecedor ' + code, async () => {
+        await q(setup);
+        await assert.rejects(ingest(xml()), { code });
+      });
+    }
     // More cases
   }));
