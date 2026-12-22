@@ -2,6 +2,7 @@
 
 ## 22/12/2026 · Melhorias de homologação implementadas localmente
 
+- **Distribuição sugerida.** O indicador conta solicitações distintas com o identificador retornado pela consulta de pendências. Produtos sem vínculo fiscal original só entram na prévia após aceite explícito da substituição. A conferência de quantidade não substitui esse aceite.
 - **Master.** Vendas, Compras, Conferência e Administração usam a largura, o espaçamento e as cores da sidebar de Compras. Corrigido o excesso de largura em telas pequenas. Relatórios seguem separados. O atalho de alertas do Master abre os relatórios de conferência.
 - **Filtros.** A sessão mantém as buscas e situações de lotes e do histórico de Vendas, além dos filtros dos relatórios. A troca de empresa descarta os filtros anteriores.
 - **Compras.** Abra um item em Solicitações recebidas ou Lotes de compra e clique em Histórico de compras. A lista mostra parcelas, fornecedor, SOL, datas, preços e totais do item na empresa ativa. O filtro usa o identificador do item, inclusive quando vários compartilham o SOL. O histórico geral permanece em Registros de compras. Lotes destacam o fornecedor e o saldo a comprar ao lado das ações.

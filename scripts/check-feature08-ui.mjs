@@ -67,7 +67,7 @@ try {
     if (stored && name === 'receiving_pending_requests')
       return reply(
         [2, 1].map((n) => ({
-          purchase_request_id: String(n),
+          request_id: String(n),
           product_id: 'p',
           supplier_id: 's',
           pending_quantity: 6,
@@ -89,7 +89,16 @@ try {
     if (stored && name === 'distribution_items') {
       assert.equal(new URL(req.url()).searchParams.get('invoice_id'), 'eq.local');
       requests.push(name);
-      return reply([]);
+      return reply(
+        complete
+          ? [6, 4].map((allocated_quantity, index) => ({
+              purchase_request_id: String(index + 1),
+              allocated_quantity,
+              customer_name: 'Cliente ' + (index + 1),
+              product_name: 'Toner',
+            }))
+          : [],
+      );
     }
     if (name === 'list_accessible_companies')
       return reply([
@@ -161,7 +170,11 @@ try {
   assert.match(await line.innerText(), /OK/);
   const allocations = page.locator('form ol li strong');
   assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
+  const count = (label) =>
+    page.locator('article').filter({ hasText: label }).locator('strong').innerText();
+  assert.equal(await count('Pendências na prévia'), '2');
   await box.uncheck();
+  assert.equal(await count('Pendências na prévia'), '0');
   assert.equal(await qty.inputValue(), '');
   assert.equal(await allocations.count(), 0);
   for (const value of ['0', '1.2345', '9']) {
@@ -199,6 +212,8 @@ try {
   await button('Finalizar conferência').click();
   await page.getByText('Distribuição registrada', { exact: true }).waitFor();
   assert.ok(complete);
+  assert.equal(await count('Solicitações atendidas'), '2');
+  assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
   assert.ok(await box.isDisabled());
   assert.equal(await qty.isEditable(), false);
   console.log('HOM-06 rascunho sem marca e finalização somente leitura');

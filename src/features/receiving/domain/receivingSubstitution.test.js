@@ -43,3 +43,24 @@ test('aceita substituição para distribuição e mantém substituição pendent
     [['accepted', 3]],
   );
 });
+
+test('HOM-09 vínculo original nulo exige aceite antes de consumir o saldo', () => {
+  const pending = [{ request_id: 'a', supplier_id: 's', product_id: 'p', pending_quantity: 6 }];
+  const products = [{ id: 'p', name: 'Toner', unit: 'UN' }];
+  for (const decision of ['', 'pending', 'accepted']) {
+    const item = {
+      id: 'line',
+      product_id: null,
+      productId: 'p',
+      unit: 'UN',
+      received: '10',
+      substitutionDecision: decision,
+    };
+    const rows = previewDistribution([item], pending, products, 's');
+    assert.deepEqual(
+      rows.map((row) => row.allocated_quantity),
+      decision === 'accepted' ? [6] : [],
+      decision,
+    );
+  }
+});

@@ -41,7 +41,8 @@ export function previewDistribution(items, pending, products, supplier) {
     .map((row) => ({ ...row, left: Math.round(Number(row.pending_quantity) * 10000) }));
   const rows = [];
   for (const item of [...items].sort((a, b) => a.item_number - b.item_number)) {
-    const originalProductId = item.product_id ?? item.productId;
+    // A null fiscal link is an unmatched item. Only legacy inputs omit the field.
+    const { product_id: originalProductId = item.productId } = item;
     if (item.productId !== originalProductId && item.substitutionDecision !== 'accepted') continue;
     const product = catalog.get(item.productId);
     if (
@@ -60,6 +61,7 @@ export function previewDistribution(items, pending, products, supplier) {
       available -= amount;
       rows.push({
         ...row,
+        purchase_request_id: row.request_id ?? row.purchase_request_id,
         item_id: item.id,
         product_name: product.name,
         allocated_quantity: amount / 10000,
