@@ -7,7 +7,7 @@ create table sefaz_private.meudanfe_state(
 );
 create index meudanfe_expiration on sefaz_private.meudanfe_state(expires_at) where source is not null;
 create table sefaz_private.fiscal_events(
- id bigint generated always as identity primary key, operation_id uuid not null,
+ id bigint generated always as identity primary key, operation_id uuid not null, key_ref bytea,
  company_id uuid not null references public.companies, actor uuid not null,
  attempt_id bigint references sefaz_private.meudanfe_attempts,
  stage text not null, result text not null, cost text not null default 'none'
@@ -30,7 +30,7 @@ end $setup$;
 
 create function sefaz_private.submit_fiscal(payload text,target_company uuid,k text)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare s sefaz_private.meudanfe_state; op uuid:=gen_random_uuid(); note uuid; err text; channel text:='upload';
+declare s sefaz_private.meudanfe_state; op uuid:=gen_random_uuid(); note uuid; err text; channel text:='upload'; declared_key text:=k; ref bytea;
 begin
  if auth.uid() is null or coalesce(public.current_profile_role(),'') not in ('administrador','conferente')
   or not public.has_company_access(target_company)
@@ -48,8 +48,19 @@ begin
    raise sqlstate '42501';
   end if;
  end if;
- insert into sefaz_private.fiscal_events(operation_id,company_id,actor,attempt_id,stage,result)
- values(op,target_company,auth.uid(),s.attempt_id,'import','started');
+ -- Audit only. Never use a declared identifier to authorize or select an invoice.
+ if k is null and octet_length(payload)<=10485760 and payload !~* '<![[:space:]]*(doctype|entity)' then
+  begin
+   select substring(x.id from '^NFe([0-9]{44})$') into strict declared_key
+    from xmltable(xmlnamespaces('http://www.portalfiscal.inf.br/nfe' as n),
+    '/n:nfeProc/n:NFe/n:infNFe | /n:NFe/n:infNFe' passing xmlparse(document payload)
+    columns id text path '@Id') x;
+  exception when data_exception or no_data_found or too_many_rows then declared_key:=null;
+  end;
+ end if;
+ ref:=sha256(convert_to(target_company::text||declared_key,'UTF8'));
+ insert into sefaz_private.fiscal_events(operation_id,company_id,actor,attempt_id,stage,result,key_ref)
+ values(op,target_company,auth.uid(),s.attempt_id,'import','started',ref);
  begin
   note:=sefaz_private.import_checked(payload,target_company,k,channel);
  exception when others then
@@ -61,8 +72,8 @@ begin
    owner=null,lease_until=null,version=version+1,updated_at=clock_timestamp()
   where access_key=k and company_id=target_company;
  end if;
- insert into sefaz_private.fiscal_events(operation_id,company_id,actor,attempt_id,stage,result)
- values(op,target_company,auth.uid(),s.attempt_id,'import',coalesce(err,'imported'));
+ insert into sefaz_private.fiscal_events(operation_id,company_id,actor,attempt_id,stage,result,key_ref)
+ values(op,target_company,auth.uid(),s.attempt_id,'import',coalesce(err,'imported'),ref);
  if err is not null then return jsonb_build_object('code',err,'reference',op); end if;
  return jsonb_build_object('invoice_id',note);
 end $$;

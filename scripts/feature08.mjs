@@ -235,12 +235,31 @@ test('Feature 08 PostgreSQL', async (t) =>
         await assert.rejects(ingest(xml()), { code });
       });
     }
+    const submit = async (source) =>
+      (await one('select submit_invoice_xml($1,$2) result', [source, company])).result;
+    await check(
+      'FIS-08 identificador privado vincula sucesso e rejeição à chave do upload',
+      async () => {
+        assert.equal((await submit(xml(item()))).code, 'F0812');
+        assert.ok((await submit(xml())).invoice_id);
+        const row = await one(
+          "select count(*)::int n from sefaz_private.fiscal_events where attempt_id is null and key_ref=sha256(convert_to(company_id::text||$1,'UTF8'))",
+          [key],
+        );
+        assert.equal(row.n, 4);
+      },
+    );
+    await check('FIS-06 reenvio de XML inválido não reutiliza uma nota sem validar', async () => {
+      const first = await submit(xml());
+      assert.ok(first.invoice_id);
+      assert.equal((await submit(xml(item()))).code, 'F0812');
+      assert.equal((await submit(xml())).invoice_id, first.invoice_id);
+      assert.equal((await one('select count(*)::int n from invoice_items')).n, 1);
+    });
     const reserve = async () =>
       (await one('select reserve_meudanfe_lookup($1,$2) result', [company, key])).result;
     const replay = async (source = null) =>
       (await one('select reprocess_meudanfe($1,$2,$3) result', [company, key, source])).result;
-    const submit = async (source) =>
-      (await one('select submit_invoice_xml($1,$2) result', [source, company])).result;
     await check('FIS-01 nota existente evita reserva', async () => {
       const id = await ingest(xml());
       assert.equal((await reserve()).invoice_id, id);

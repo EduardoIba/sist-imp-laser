@@ -73,12 +73,12 @@ begin
  if not found then raise sqlstate 'F0802'; end if;
  if not exists(select from public.suppliers where id=supplier_key and is_active) then raise sqlstate 'F0803'; end if;
  perform pg_advisory_xact_lock(hashtextextended(k,8));
+ select jsonb_agg(l) into lines from sefaz_private.invoice_lines(doc) l;
  select id into invoice_key from public.invoices where access_key=k;
  if found then
   if (select company_id from public.invoices where id=invoice_key) is distinct from target_company then raise sqlstate '42501'; end if;
   return invoice_key;
  end if;
- select jsonb_agg(l) into lines from sefaz_private.invoice_lines(doc) l;
  insert into public.invoices(access_key,invoice_number,series,supplier_id,issuer_cnpj,recipient_cnpj,issued_at,
   xml_storage_path,xml_import_method,validation_status,company_id)
  values(k,h.number,h.series,supplier_key,h.issuer,h.recipient,h.issued::timestamptz,
