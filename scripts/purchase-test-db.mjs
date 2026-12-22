@@ -18,7 +18,7 @@ const migration = (prefix) =>
   file(
     'supabase/migrations/' + readdirSync('supabase/migrations').find((n) => n.startsWith(prefix)),
   );
-export async function withPurchaseDatabase(check) {
+export async function withPurchaseDatabase(check, initialize) {
   const dir = mkdtempSync(join(tmpdir(), 'compras-'));
   const password = id(),
     port = 51000 + Math.floor(Math.random() * 12000);
@@ -67,6 +67,10 @@ export async function withPurchaseDatabase(check) {
     started = true;
     const db = await connect();
     const q = (sql, params) => db.query(sql, params);
+    if (initialize) {
+      await initialize(q, migration);
+      return await check({ db, q, connect, migration, file });
+    }
     await q(
       `create role authenticated;create role anon;create schema auth;
 create table auth.users(id uuid primary key,encrypted_password text);

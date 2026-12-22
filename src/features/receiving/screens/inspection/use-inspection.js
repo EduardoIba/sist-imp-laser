@@ -14,7 +14,7 @@ function editItem(item, field, value) {
   return {
     ...item,
     [field]: value,
-    ...(field === 'productId' ? { substitutionDecision: '' } : {}),
+    ...(field === 'productId' ? { substitutionDecision: '', localRequests: [] } : {}),
   };
 }
 
@@ -38,7 +38,7 @@ export function useInspection({ api, role, run, loadLists, setFeedback }) {
       }),
       current.select('receiving_inspections', {
         ...filter,
-        select: 'status,inspector_id,completed_at',
+        select: 'status,inspector_id,completed_at,local_links',
       }),
     ]);
     const byItem = new Map(saved.map((row) => [row.invoice_item_id, row]));
@@ -47,6 +47,7 @@ export function useInspection({ api, role, run, loadLists, setFeedback }) {
         const previous = byItem.get(item.id);
         return {
           ...item,
+          localRequests: inspections[0]?.local_links?.[item.id] ?? [],
           productId: previous ? previous.product_id || '' : item.product_id || '',
           received: previous ? String(previous.received_quantity) : '',
           notes: previous?.notes || '',
@@ -101,13 +102,21 @@ export function useInspection({ api, role, run, loadLists, setFeedback }) {
         );
       await apiRef.current.rpc('save_inspection', {
         note_id: selected.id,
-        items: filled.map(({ id, received, productId, notes, substitutionDecision }) => ({
-          id,
-          received,
-          productId,
-          notes,
-          substitutionDecision,
-        })),
+        items: items
+          .filter(
+            (i) =>
+              i.received !== '' ||
+              i.localRequests.length ||
+              selected.inspection?.local_links?.[i.id],
+          )
+          .map(({ id, received, productId, notes, substitutionDecision, localRequests }) => ({
+            ...(localRequests.length ? { localRequests } : {}),
+            id,
+            received,
+            productId,
+            notes,
+            substitutionDecision,
+          })),
         complete,
       });
       setDirty(false);

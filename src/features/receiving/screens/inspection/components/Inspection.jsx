@@ -8,7 +8,13 @@ import { ChevronDown, Download } from 'lucide-react';
 import Badge from '../../shared/reports/components/Badge.jsx';
 import Stat from '../../shared/reports/components/Stat.jsx';
 import { noteLabel } from '../../../domain/receivingReports.js';
-import { checkedQuantity, number, previewDistribution } from '../../../domain/receivingWorkflow.js';
+import {
+  localCandidates,
+  physicalBalance,
+  checkedQuantity,
+  number,
+  previewDistribution,
+} from '../../../domain/receivingWorkflow.js';
 import Distribution from './Distribution.jsx';
 import ReceivingPageHeader from '../../../layout/ReceivingPageHeader.jsx';
 
@@ -51,8 +57,7 @@ export default function Inspection({
   const mismatch = (item) => {
     const product = definitions.get(item.productId);
     return (
-      !item.productId ||
-      item.productId !== item.product_id ||
+      (item.productId && item.productId !== item.product_id) ||
       (product &&
         (Number(product.package_quantity ?? 1) !== 1 ||
           product.unit.trim().toUpperCase() !== item.unit.trim().toUpperCase())) ||
@@ -132,6 +137,11 @@ export default function Inspection({
               <span>Status</span>
             </div>
             {items.map((item) => {
+              const options = localCandidates(item, pending, note.supplier_id);
+              const balance = physicalBalance(item, suggested);
+              const stale = item.localRequests.filter(
+                (id) => !options.some((r) => r.request_id === id),
+              );
               const known = checkedQuantity(item.received);
               const difference = known
                 ? Math.round((Number(item.received) - Number(item.invoiced_quantity)) * 10000) /
@@ -199,6 +209,58 @@ export default function Inspection({
                             ? 'Revisar'
                             : 'OK'}
                     </Badge>
+                  </div>
+                  <div className="my-2 grid gap-1 text-xs text-[#34445b]">
+                    {!item.productId && (
+                      <strong>
+                        {item.localRequests.length
+                          ? 'Vínculo restrito a esta nota'
+                          : options.length > 1
+                            ? 'Associação ambígua · confirme as compras'
+                            : 'Produto sem vínculo'}
+                      </strong>
+                    )}
+                    {!readOnly &&
+                      options.map((row) => (
+                        <label key={row.request_id} className="flex items-center gap-2 py-1">
+                          <input
+                            type="checkbox"
+                            disabled={busy}
+                            checked={item.localRequests.includes(row.request_id)}
+                            onChange={(e) =>
+                              change(
+                                item.id,
+                                'localRequests',
+                                e.target.checked
+                                  ? [...item.localRequests, row.request_id]
+                                  : item.localRequests.filter((id) => id !== row.request_id),
+                              )
+                            }
+                          />
+                          Vincular · Lote {row.batch_sequence} · {row.customer_name} ·{' '}
+                          {row.product_name} · {number.format(row.pending_quantity)} un.
+                        </label>
+                      ))}
+                    {!readOnly && stale.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          change(
+                            item.id,
+                            'localRequests',
+                            item.localRequests.filter((id) => !stale.includes(id)),
+                          )
+                        }
+                      >
+                        Compra sem saldo disponível · remover vínculo
+                      </button>
+                    )}
+                    {balance > 0 && (
+                      <span>
+                        Saldo não distribuído · {number.format(balance)} {item.unit}
+                      </span>
+                    )}
                   </div>
                   <Disclosure>
                     <summary className="mt-[7px] inline-flex cursor-pointer items-center gap-0.5 text-[11px] text-[#586e8d]">
@@ -295,7 +357,9 @@ export default function Inspection({
                       {checkedQuantity(item.received)
                         ? ' · Conferido: ' + number.format(item.received)
                         : ''}
-                      {!item.productId ? ' · Produto sem vínculo' : ''}
+                      {!item.productId && !item.localRequests.length
+                        ? ' · Produto sem vínculo'
+                        : ''}
                     </span>
                   </div>
                 ))}

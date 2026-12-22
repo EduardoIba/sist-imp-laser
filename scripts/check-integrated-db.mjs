@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { randomUUID as id } from 'node:crypto';
+import { readdirSync } from 'node:fs';
+import { withPurchaseDatabase } from './purchase-test-db.mjs';
+
+// Stand-ins for Supabase infrastructure only. Run the application's migrations in order.
+async function initialize(q, migration) {
+  await q(`create role authenticated;create role anon; create role service_role;
+create schema auth;create schema storage;create schema vault;
+create table auth.users(id uuid primary key,email text,encrypted_password text,raw_user_meta_data jsonb,raw_app_meta_data jsonb,email_confirmed_at timestamptz);
+create function auth.uid() returns uuid language sql as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;
+create function auth.role() returns text language sql as $$select current_user::text$$;
+grant usage on schema auth to authenticated;
+create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(bucket_id text,name text,owner uuid,owner_id text,metadata jsonb);
+create table vault.secrets(id uuid);
+create table vault.decrypted_secrets(id uuid,decrypted_secret text);`);
+  for (const name of readdirSync('supabase/migrations')
+    .filter((n) => n.endsWith('.sql'))
+    .sort()) {
+    try {
+      await q(
+        migration(name).replace(
+          'create extension if not exists supabase_vault with schema vault;',
+          '',
+        ),
+      );
+    } catch (e) {
+      console.error(name, e.message, e.where);
+      throw e;
+    }
+  }
+}
+await withPurchaseDatabase(async ({ q, connect }) => {
+  const company = id(),
+    supplier = id(),
+    actor = id(),
+    buyer = id(),
+    seller = id();
+  for (const [uid, role] of [
+    [actor, 'conferente'],
+    [seller, 'vendedor'],
+    [buyer, 'comprador'],
+  ]) {
+    await q('insert into auth.users(id) values($1)', [uid]);
+    await q('insert into user_profiles(id,full_name,role) values($1,$2,$2)', [uid, role]);
+  }
+  await q(
+    "insert into companies(id,legal_name,cnpj,created_by) values($1,'Empresa','12345678000195',$2)",
+    [company, buyer],
+  );
+  await q(
+    'insert into company_memberships(user_id,company_id,granted_by) select id,$1,$2 from user_profiles',
+    [company, buyer],
+  );
+  await q("insert into suppliers(id,legal_name) values($1,'Fornecedor')", [supplier]);
+  await q("insert into salespeople(name,user_id) values('Vendedor',$1)", [seller]);
+  const inspector = await connect(actor),
+    sales = await connect(seller),
+    purchases = await connect(buyer);
+  const requests = [];
+  for (const [name, quantity] of [
+    ['A', 6],
+    ['B', 10],
+    ['C', 10],
+  ]) {
+    const submission = (
+      await sales.query("select save_seller_submission($1,null,$2,$3,'{}') id", [
+        company,
+        name,
+        JSON.stringify([{ description: 'Tinta 544 BK', quantity, unitPrice: 2.12 }]),
+      ])
+    ).rows[0].id;
+    const target = (
+      await q('select id from purchase_requests where seller_submission_id=$1', [submission])
+    ).rows[0].id;
+    requests.push(target);
+    await purchases.query('select classify_seller_request($1,$2)', [target, supplier]);
+  }
+  const batch = (await q('select batch_id from purchase_requests where id=$1', [requests[0]]))
+    .rows[0].batch_id;
+  await purchases.query('select close_purchase_lot($1)', [batch]);
+  const buy = (target, n, op = id(), client = purchases) =>
+    client.query('select record_company_purchase($1,$2,2.123456,$3) id', [target, n, op]);
+  await buy(requests[0], 6);
+  await buy(requests[1], 4);
+  const pending = () => inspector.query('select * from receiving_pending_requests($1)', [company]);
+  assert.deepEqual(
+    (await pending()).rows.map((r) => Number(r.pending_quantity)),
+    [6, 4],
+  );
+  const note = id(),
+    line = id();
+  await q(
+    `insert into invoices(id,company_id,access_key,invoice_number,series,supplier_id,issuer_cnpj,recipient_cnpj,issued_at,xml_storage_path,xml_import_method,validation_status)
+values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),'fixture','manual','validated')`,
+    [note, company, supplier],
+  );
+  await q(
+    "insert into invoice_items(id,invoice_id,item_number,supplier_product_code,description,unit,invoiced_quantity,unit_price,total_amount) values($1,$2,1,'12761','Tinta X-Full C/ L504/544 Black 70ml','UN',10,2,20)",
+    [line, note],
+  );
+  const save = (links, received, complete = false, db = inspector) =>
+    db.query('select save_inspection($1,$2,null,$3) id', [
+      note,
+      JSON.stringify([{ id: line, localRequests: links, received }]),
+      complete,
+    ]);
+  await assert.rejects(save(requests, 8), /incompatível/);
+  await assert.rejects(save([], 8, false, purchases), { code: '42501' });
+  await assert.rejects(inspector.query('select * from receiving_pending_requests($1)', [id()]), {
+    code: '42501',
+  });
+  const links = requests.slice(0, 2);
+  await save(links, '');
+  assert.deepEqual(
+    (await inspector.query('select local_links from receiving_inspections')).rows[0].local_links[
+      line
+    ],
+    links,
+  );
+  assert.equal((await inspector.query('select * from inspection_items')).rowCount, 0);
+  await save(links, 8);
+  await Promise.all([save(links, 8, true), save(links, 8, true, await connect(actor))]);
+  const dist = (await inspector.query('select * from distribution_items order by customer_name'))
+    .rows;
+  assert.deepEqual(
+    dist.map((r) => [r.customer_name, Number(r.allocated_quantity)]),
+    [
+      ['A', 6],
+      ['B', 2],
+    ],
+  );
+  assert.deepEqual(
+    (await pending()).rows.map((r) => Number(r.pending_quantity)),
+    [2],
+  );
+  assert.equal((await sales.query('select * from distribution_items')).rowCount, 0);
+  assert.equal((await q('select * from products')).rowCount, 0);
+  console.log(
+    'INT-04 Vendas → compra parcial → rascunho → finalização concorrente 6 + 2, saldo 2, RLS',
+  );
+}, initialize);
