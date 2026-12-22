@@ -3,6 +3,21 @@ import { ROLE } from '@/shared/auth/roles.js';
 import { checkedQuantity } from '../../domain/receivingWorkflow.js';
 import { selectAll } from '../../workspace/pagination.js';
 
+function editItem(item, field, value) {
+  if (field === 'received' || field === 'confirmed') {
+    const { previousReceived, ...row } = item;
+    if (field === 'received') return { ...row, received: value };
+    return value
+      ? { ...row, previousReceived: item.received, received: String(item.invoiced_quantity) }
+      : { ...row, received: previousReceived };
+  }
+  return {
+    ...item,
+    [field]: value,
+    ...(field === 'productId' ? { substitutionDecision: '' } : {}),
+  };
+}
+
 export function useInspection({ api, role, run, loadLists, setFeedback }) {
   const apiRef = useRef(api);
   apiRef.current = api;
@@ -48,15 +63,7 @@ export function useInspection({ api, role, run, loadLists, setFeedback }) {
   function change(id, field, value) {
     setDirty(true);
     setItems((previous) =>
-      previous.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              [field]: value,
-              ...(field === 'productId' ? { substitutionDecision: '' } : {}),
-            }
-          : item,
-      ),
+      previous.map((item) => (item.id === id ? editItem(item, field, value) : item)),
     );
   }
 

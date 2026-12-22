@@ -3,18 +3,8 @@ import { useReceiving } from '../../workspace/ReceivingProvider.jsx';
 import Inspection from './components/Inspection.jsx';
 
 export default function InspectionScreen() {
-  const {
-    selected,
-    items,
-    setItems,
-    data,
-    distribution,
-    busy,
-    userId,
-    setDirty,
-    save,
-    download,
-  } = useReceiving();
+  const { selected, items, change, data, distribution, busy, userId, save, download } =
+    useReceiving();
 
   if (!selected) return null;
 
@@ -30,20 +20,7 @@ export default function InspectionScreen() {
       userId={userId}
       save={save}
       download={download}
-      change={(id, field, value) => {
-        setDirty(true);
-        setItems((previous) =>
-          previous.map((item) =>
-            item.id === id
-              ? {
-                  ...item,
-                  [field]: value,
-                  ...(field === 'productId' ? { substitutionDecision: '' } : {}),
-                }
-              : item,
-          ),
-        );
-      }}
+      change={change}
     />
   );
 }

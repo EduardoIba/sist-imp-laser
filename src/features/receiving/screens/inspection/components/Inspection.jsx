@@ -153,6 +153,17 @@ export default function Inspection({
                       <small className="mt-[3px] block text-[11px] text-[#586e8d]">
                         Código fiscal: {item.supplier_product_code} · {item.unit}
                       </small>
+                      <label className="mt-2 flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#075fcf]">
+                        <input
+                          type="checkbox"
+                          className="size-4 shrink-0 accent-[#146fe5]"
+                          disabled={busy || readOnly}
+                          checked={item.previousReceived !== undefined}
+                          aria-label={label(item, 'Confirmar quantidade')}
+                          onChange={(event) => change(item.id, 'confirmed', event.target.checked)}
+                        />
+                        Confirmar
+                      </label>
                     </div>
                     <strong className="text-[13px]">{number.format(item.invoiced_quantity)}</strong>
                     <Input
@@ -182,7 +193,8 @@ export default function Inspection({
                       {!known
                         ? 'Pendente'
                         : difference
-                          ? (difference > 0 ? '+' : '') + number.format(difference)
+                          ? (difference > 0 ? 'Sobra ' : 'Falta ') +
+                            number.format(Math.abs(difference))
                           : mismatch(item)
                             ? 'Revisar'
                             : 'OK'}

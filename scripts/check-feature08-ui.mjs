@@ -19,6 +19,8 @@ page.on('pageerror', (e) => console.error(e.message));
 const base = server.resolvedUrls.local[0];
 const requests = [];
 let stored = false;
+let saved = [];
+let complete = false;
 let profile = 'administrador';
 const key = '35261198765432000199550010000001231111111110';
 const button = (name) => page.getByRole('button', { name, exact: true });
@@ -44,7 +46,7 @@ try {
           company_id: 'a',
           access_key: key,
           invoice_number: '123',
-          status: 'imported',
+          status: complete ? 'received' : 'imported',
           issued_at: '2026-12-01',
           supplier_id: 's',
         },
@@ -55,11 +57,35 @@ try {
           id: 'line',
           invoice_id: 'local',
           description: 'Produto de teste local',
-          invoiced_quantity: 1,
+          invoiced_quantity: 10,
+          product_id: 'p',
           unit: 'UN',
           item_number: 1,
         },
       ]);
+    if (stored && name === 'products') return reply([{ id: 'p', name: 'Toner', unit: 'UN' }]);
+    if (stored && name === 'receiving_pending_requests')
+      return reply(
+        [2, 1].map((n) => ({
+          purchase_request_id: String(n),
+          product_id: 'p',
+          supplier_id: 's',
+          pending_quantity: 6,
+          batch_sequence: n,
+          customer_name: 'Cliente ' + n,
+        })),
+      );
+    if (stored && name === 'inspection_items') return reply(saved);
+    if (name === 'save_inspection') {
+      assert.deepEqual(body.items, [
+        { id: 'line', received: '10', productId: 'p', notes: '', substitutionDecision: '' },
+      ]);
+      saved = [
+        { invoice_id: 'local', invoice_item_id: 'line', received_quantity: 10, product_id: 'p' },
+      ];
+      complete = body.complete;
+      return reply({});
+    }
     if (stored && name === 'distribution_items') {
       assert.equal(new URL(req.url()).searchParams.get('invoice_id'), 'eq.local');
       requests.push(name);
@@ -125,6 +151,57 @@ try {
     assert.deepEqual(requests, ['distribution_items']);
     console.log('FIS-01 nota existente abriu sem consultar a Edge', profile);
   }
+  const box = page.getByRole('checkbox', { name: /Confirmar quantidade/ });
+  const qty = page.getByLabel(/Quantidade conferida/);
+  const line = page.locator('article').filter({ has: box });
+  assert.equal(await box.isChecked(), false);
+  assert.match(await line.innerText(), /Pendente/);
+  await box.check();
+  assert.equal(await qty.inputValue(), '10');
+  assert.match(await line.innerText(), /OK/);
+  const allocations = page.locator('form ol li strong');
+  assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
+  await box.uncheck();
+  assert.equal(await qty.inputValue(), '');
+  assert.equal(await allocations.count(), 0);
+  for (const value of ['0', '1.2345', '9']) {
+    await qty.fill(value);
+    await box.check();
+    await box.uncheck();
+    assert.equal(await qty.inputValue(), value);
+  }
+  console.log('HOM-07 restaura vazio, zero e decimal');
+  assert.match(await line.innerText(), /Falta 1/);
+  assert.deepEqual(await allocations.allTextContents(), ['6', '3']);
+  assert.equal(
+    await page
+      .locator('article')
+      .filter({ hasText: 'Unidades recebidas' })
+      .locator('strong')
+      .innerText(),
+    '9',
+  );
+  await box.check();
+  await qty.fill('11');
+  assert.equal(await box.isChecked(), false);
+  assert.equal(await qty.inputValue(), '11');
+  assert.match(await line.innerText(), /Sobra 1/);
+  assert.deepEqual(await allocations.allTextContents(), ['6', '5']);
+  console.log('HOM-08 edição manual desmarca e preserva a entrada');
+  console.log('HOM-09 indicadores e prévia respeitam saldos por prioridade');
+  assert.equal(saved.length, 0);
+  await box.check();
+  await button('Salvar rascunho').click();
+  await page.locator('input[type=checkbox]:not(:checked)').first().waitFor();
+  assert.equal(saved.length, 1);
+  assert.equal(await box.isChecked(), false);
+  assert.equal(await qty.inputValue(), '10');
+  await button('Finalizar conferência').click();
+  await page.getByText('Distribuição registrada', { exact: true }).waitFor();
+  assert.ok(complete);
+  assert.ok(await box.isDisabled());
+  assert.equal(await qty.isEditable(), false);
+  console.log('HOM-06 rascunho sem marca e finalização somente leitura');
   console.log('PASS FIS-01 FIS-07 FIS-09');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(0, 480));
