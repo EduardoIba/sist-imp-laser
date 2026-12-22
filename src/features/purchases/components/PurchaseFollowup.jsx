@@ -5,17 +5,7 @@ import { SelectField } from '@/components/ui/select-field.jsx';
 import { useConfirm } from '@/components/ui/confirm-provider.jsx';
 import { validatePurchase } from '../domain/companyPurchase.js';
 
-export function availableBalance(row) {
-  const reserved = (row.reservations ?? []).reduce(
-    (sum, v) => sum + Number(v.quantity) - Number(v.purchased_quantity),
-    0,
-  );
-  return Math.max(
-    0,
-    Math.round((Number(row.quantity) - Number(row.purchased_quantity || 0) - reserved) * 10000) /
-      10000,
-  );
-}
+import { availableBalance } from '../domain/quoteMessage.js';
 export function pendingPurchase(row) {
   return (
     row.status === 'open' &&

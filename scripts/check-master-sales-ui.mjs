@@ -43,6 +43,10 @@ try {
       ]);
     if (name === 'load_buyer_workspace')
       return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
+    if (name === 'purchase_followup') {
+      requests.find((r) => r.id === body.target).unavailable = body.reason_text;
+      return reply('recorded');
+    }
     if (name === 'record_company_purchase') {
       purchases.push(body);
       requests.find((r) => r.id === body.target).purchased_quantity += Number(
@@ -265,7 +269,45 @@ try {
   await rowA.getByText('Saldo a comprar: 2').waitFor();
   assert.equal(purchases.length, 1);
   assert.equal(purchases[0].paid_unit_price, '2.780001');
+  await page.evaluate(() => {
+    let copied = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          copied = text;
+        },
+        readText: async () => copied,
+      },
+    });
+  });
+  const snapshot = structuredClone(requests);
+  await button('Gerar solicitação de orçamento').click();
+  const message = await page.getByLabel('Pedido para Potencial').inputValue();
+  assert.match(message, /Produto A — 2 un/);
+  assert.doesNotMatch(message, /Cliente teste|R\$/);
+  await button('Copiar mensagem Potencial').click();
+  assert.equal(
+    (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\\r', ''),
+    message,
+  );
+  await button('Fechar pedido').click();
+  assert.deepEqual(requests, snapshot);
+  assert.equal(purchases.length, 1);
+  console.log('INT-12 cópia de saldo sem dados internos ou gravações');
   console.log('INT-10 sugestão, cancelamento e edição de parcela');
+  const rowB = page.locator('li').filter({ hasText: 'Produto B' }).last();
+  await rowB.getByLabel('Usar saldo e referência').check();
+  const manual = rowB.getByLabel('Valor unitário pago (R$)');
+  assert.ok(await manual.isVisible());
+  assert.equal(await manual.inputValue(), '');
+  await rowB.getByLabel('Usar saldo e referência').uncheck();
+  const rowC = page.locator('li').filter({ hasText: 'Produto C' }).last();
+  await rowC.getByText('Sem disponibilidade').click();
+  await rowC.getByLabel('Motivo da indisponibilidade').fill('Sem estoque');
+  await rowC.getByText('Registrar pendência').click();
+  await rowC.getByText('Sem disponibilidade · Sem estoque').waitFor();
+  assert.equal(purchases.length, 1);
+  console.log('INT-08 INT-10 indisponível sem compra e preço manual sem referência');
   console.log('HOM-05 lote fechado filtrado com fornecedor, saldo e ação');
   await button('Histórico de compras de Produto A').click();
   const table = page.locator('table');
@@ -339,6 +381,16 @@ try {
   }
   await page.setViewportSize({ width: 1366, height: 800 });
   console.log('HOM-01 sidebar uniforme nos quatro setores e largura móvel');
+  await page.goto(base + 'pendencias-compras');
+  await page.getByText(/Saldo total a comprar 2/).waitFor();
+  assert.equal(await page.getByText('Produto B', { exact: true }).count(), 0);
+  requests.push({
+    ...requests[0],
+    id: 'other',
+    batch_id: 'other',
+    batch_sequence: 28,
+    description: 'Outro lote',
+  });
   await page.goto(base + 'orcamentos');
   const article = page.locator('article').filter({ hasText: '226040072' });
   const content = (await article.innerText()).replace(/\s+/g, ' ');
@@ -350,6 +402,14 @@ try {
     'difere do total calculado em R$ 0,34',
   ])
     assert.ok(content.includes(label), label);
+  await page
+    .getByText(/Lote 27 · Potencial/)
+    .first()
+    .click();
+  await page.getByRole('option', { name: /Lote 28/ }).click();
+  assert.equal(await article.count(), 0);
+  assert.equal(await page.getByText('Produto A', { exact: true }).count(), 0);
+  console.log('INT-05 troca de lote oculta o orçamento antigo');
   console.log('CHECK-02 Master 226040072 diferença de R$ 0,34 OK');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(-700));

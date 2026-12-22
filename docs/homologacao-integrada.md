@@ -1,0 +1,30 @@
+# Compras, orçamento e recebimento
+
+Implementação local em 22/12/2026. A homologação integrada no ambiente compartilhado continua pendente.
+
+## Diagnóstico
+
+A NF-e 361338 da Potencial foi localizada por leitura no banco da Import Laser. O total de R$ 4.407,16 corresponde a R$ 4.303,53 em produtos e R$ 103,63 de IPI. Eram oito linhas UN sem vínculo, sem rascunho ou alocação. O catálogo não tinha produtos ativos. Vendas enviou descrições e o registro de compras herdou o identificador de produto vazio. A importação fiscal não encontrou equivalência validada. A prévia filtrava linhas sem esse identificador e a finalização exigia produto ativo. O orçamento é independente desse fluxo.
+
+A consulta de recebimento usava o solicitado menos o alocado, mesmo sem parcela comprada. O teste local reproduziu retornos de 6, 10 e 10 para compras de 6, 4 e zero. O histórico ainda dependia da leitura direta de clientes pelo Conferente. Agora o nome vem da alocação autorizada. O acesso direto ao cadastro continua restrito.
+
+O lote 3 continha 13 itens de três clientes, 192 solicitados e nove parcelas somando 122. O lote 1 do mesmo fornecedor tinha 429 solicitados e 20 comprados. Não foram encontrados vínculos persistidos entre lotes. A seleção do lote no formulário não alterava o documento comparado. O cabeçalho centralizado do PDF deslocava a descrição para a coluna de código. A releitura local do PDF da Potencial passou de zero para oito produtos e excluiu o rodapé.
+
+## Operação
+
+1. Em Compras, abra um lote fechado. Gere a solicitação de orçamento com ou sem preços. Confira o texto antes de copiar. A cópia é local. A lista usa os saldos livres, mesmo depois de compras parciais.
+2. Em Orçamentos, selecione fornecedor e lote. Releia o PDF anexado. Revise código, unidade, cor, capacidade, valores e possíveis divergências. Na tinta 544 preta, a sugestão para pedidos de 4, 110 e 50 é 4, 106 e 0. Ajuste antes de confirmar. A confirmação não cria parcelas. Os totais impressos são preservados.
+3. Em Lotes de compra, marque Usar saldo e referência. Se faltar preço, preencha manualmente. Use Editar quantidade ou valor para fazer uma compra parcial. Clique em Registrar compra e confirme. Confira a parcela no histórico do item.
+4. Se o produto faltar, abra Sem disponibilidade, informe o motivo e registre. Em Pendências de Compras, confira SOL, cliente, vendedor e saldo. Compre no lote original ou reserve a quantidade livre em outro fornecedor. Feche o novo lote antes de comprar. A tentativa usa o mesmo item de Vendas. Uma reserva permanece comprometida até a compra. Não há cancelamento de reservas nesta entrega.
+5. Em Nova conferência, abra uma nota já importada da empresa. Não use chave inédita. Para itens sem vínculo, confirme apenas compras compatíveis pelos dados da linha. A associação vale para a nota e não cria produto no catálogo. Quantidade em branco significa pendente. Marcar Confirmar copia o físico da NF-e, desmarcar restaura a entrada anterior e digitar desmarca a caixa. Confira a prévia por cliente e produto, salve o rascunho e reabra. A finalização recalcula na transação. Use nota de teste autorizada para finalizar.
+6. Sem compra compatível, registre normalmente o físico e verifique o saldo sem distribuição. Não use a quantidade cotada como recebimento.
+
+## Evidências e limites
+
+- PostgreSQL descartável com as migrations em ordem, papéis autenticados e substitutos locais para infraestrutura Supabase. Cenário sintético do lote 3 com as oito quantidades fiscais, nove compras e confirmação dos cinco primeiros produtos. Resultado por cliente anonimizado de 117 para C, 5 para A e zero para B. Das 352 unidades, 230 ficaram sem distribuição. Restaram 70 a comprar e zero a receber das 122 compradas. Outros lotes ou compras reais podem alterar a prévia.
+- Duas sessões finalizaram a mesma conferência de oito unidades. A primeira solicitação recebeu seis e a segunda duas. Ficaram duas a receber. Em outra solicitação de dez, após seis compradas, três reservadas e depois compradas, restou uma livre. O reenvio da última parcela preservou o total de dez e zero recebido.
+- Execute `node scripts/check-integrated-db.mjs`, `node --test src/features/purchases/domain/integrated.test.js`, `node scripts/check-feature08-ui.mjs` e `node scripts/check-master-sales-ui.mjs`. Os testes de navegador interceptam os serviços. O cenário sintético não modifica a NF-e real.
+
+## Implantação futura
+
+Mediante autorização, revisar e aplicar em ordem 20261222180000, 20261222181000 e 20261222182000 antes de atualizar o frontend. Preservar as migrations anteriores. Testar em homologação com Compras, Conferente e Master. Verificar saldos e histórico antes de liberar operações. Em caso de problema, suspender novas gravações, preservar vínculos, rateios e reservas e preparar correção progressiva. Não apagar colunas ou desfazer alocações finalizadas. Nenhum deploy de Edge Function é necessário.

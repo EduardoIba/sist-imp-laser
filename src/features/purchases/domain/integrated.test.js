@@ -1,3 +1,4 @@
+import { quoteMessage } from './quoteMessage.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -151,4 +152,36 @@ test('INT-02 cenário 361338 distribui 122 de 352, C 117, A 5', () => {
     lines.reduce((s, r) => s + physicalBalance(r, result), 0),
     230,
   );
+});
+
+test('INT-12 mensagem consolida saldo por escopo, características e preço', () => {
+  const base = {
+    ...scoped,
+    status: 'open',
+    batch_status: 'confirmed',
+    customer_name: 'Privado',
+    quantity: 5,
+    description: 'Tinta 544 BK',
+    quoted_unit_price: 2.123456,
+  };
+  const rows = [
+    { ...base, purchased_quantity: 2 },
+    { ...base, description: 'Tinta 544 Black' },
+    { ...base, description: 'Tinta 544 CY' },
+    { ...base, description: 'Tinta 544 BK 70ml' },
+    { ...base, quoted_unit_price: 5 },
+    { ...base, batch_id: 'other' },
+    { ...base, company_id: 'other' },
+    { ...base, supplier_id: 'other' },
+    { ...base, status: 'cancelled' },
+  ];
+  const before = structuredClone(rows);
+  const text = quoteMessage(rows, scoped, false);
+  assert.doesNotMatch(text, /Privado|R\$|2,12/);
+  assert.match(text, /BK — 13 un/);
+  assert.equal(text.split('\n- ').length, 4);
+  const priced = quoteMessage(rows, scoped, true);
+  assert.match(priced, /BK — 8 un.*2,123456/);
+  assert.equal(priced.split('\n- ').length, 5);
+  assert.deepEqual(rows, before);
 });

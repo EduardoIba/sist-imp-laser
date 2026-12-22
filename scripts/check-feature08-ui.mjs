@@ -18,6 +18,7 @@ page.setDefaultTimeout(12000);
 page.on('pageerror', (e) => console.error(e.message));
 const base = server.resolvedUrls.local[0];
 const requests = [];
+let localMode = false;
 let stored = false;
 let saved = [];
 let complete = false;
@@ -51,6 +52,29 @@ try {
           supplier_id: 's',
         },
       ]);
+    if (localMode && name === 'invoice_items')
+      return reply([
+        {
+          id: 'localLine',
+          invoice_id: 'local',
+          description: 'Tinta X-Full L504/544 Black 70ml',
+          unit: 'UN',
+          item_number: 1,
+          invoiced_quantity: 10,
+          product_id: null,
+        },
+      ]);
+    if (localMode && name === 'receiving_pending_requests')
+      return reply(
+        [6, 4].map((pending_quantity, i) => ({
+          request_id: 'r' + i,
+          supplier_id: 's',
+          customer_name: 'Cliente ' + i,
+          product_name: 'Tinta 544 BK',
+          batch_sequence: i + 1,
+          pending_quantity,
+        })),
+      );
     if (stored && name === 'invoice_items')
       return reply([
         {
@@ -219,6 +243,24 @@ try {
   assert.ok(await box.isDisabled());
   assert.equal(await qty.isEditable(), false);
   console.log('HOM-06 rascunho sem marca e finalização somente leitura');
+  localMode = true;
+  complete = false;
+  saved = [];
+  await page.goto(base + 'nova-conferencia');
+  await input.fill(key);
+  await input.press('Enter');
+  await page.getByText(/Associação ambígua/).waitFor();
+  await box.check();
+  assert.equal(await allocations.count(), 0);
+  await page.getByLabel(/Vincular · Lote 1/).check();
+  await page.getByLabel(/Vincular · Lote 2/).check();
+  assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
+  await box.uncheck();
+  assert.equal(await allocations.count(), 0);
+  await qty.fill('8');
+  await button('Por cliente').click();
+  assert.deepEqual(await allocations.allTextContents(), ['6', '2']);
+  console.log('INT-01 INT-02 INT-03 associação explícita por nota e prévia por cliente');
   console.log('PASS FIS-01 FIS-07 FIS-09');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(0, 480));

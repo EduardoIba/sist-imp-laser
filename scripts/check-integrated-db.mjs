@@ -238,4 +238,106 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
     0,
   );
   console.log('INT-11 reenvio concorrente retorna a mesma parcela e não registra recebimento');
+  // The quantities mirror the observed lot. No fiscal XML or real identifiers.
+  const alternate = id(),
+    fixture = id();
+  await q("insert into suppliers(id,legal_name) values($1,'Fornecedor da simulação')", [alternate]);
+  const models = [
+    'T974120 BK',
+    'T974220 CY',
+    'T974320 MG',
+    'T974420 YL',
+    '544 BK',
+    '544 CY',
+    '544 MG',
+    '544 YL',
+  ];
+  const orders = [
+    ['B', 4, 4, 0],
+    ['B', 8, 10, 0],
+    ['B', 9, 6, 0],
+    ['C', 1, 1, 1],
+    ['C', 4, 110, 110],
+    ['C', 3, 2, 2],
+    ['C', 2, 2, 2],
+    ['C', 0, 2, 2],
+    ['A', 2, 1, 1],
+    ['A', 3, 1, 1],
+    ['A', 4, 50, 0],
+    ['A', 1, 2, 2],
+    ['A', 0, 1, 1],
+  ];
+  let lot;
+  for (const order of orders) {
+    const [customer, index, quantity] = order;
+    const submission = (
+      await sales.query("select save_seller_submission($1,null,$2,$3,'{}') id", [
+        company,
+        'Cliente ' + customer,
+        JSON.stringify([
+          { description: 'Tinta ' + (models[index] ?? '664 CY'), quantity, unitPrice: 1 },
+        ]),
+      ])
+    ).rows[0].id;
+    const target = (
+      await q('select id from purchase_requests where seller_submission_id=$1', [submission])
+    ).rows[0].id;
+    order.push(target);
+    lot = (await purchases.query('select classify_seller_request($1,$2) id', [target, alternate]))
+      .rows[0].id;
+  }
+  await purchases.query('select close_purchase_lot($1)', [lot]);
+  for (const [, , , n, key] of orders) if (n) await buy(key, n);
+  await q(
+    `insert into invoices(id,company_id,access_key,invoice_number,series,supplier_id,issuer_cnpj,recipient_cnpj,issued_at,xml_storage_path,xml_import_method,validation_status)
+values($1,$2,repeat('2',44),'43','1',$3,'98765432000199','12345678000195',now(),'fixture-b','manual','validated')`,
+    [fixture, company, alternate],
+  );
+  const { localCandidates } = await import('../src/features/receiving/domain/receivingWorkflow.js');
+  const items = [];
+  const eligible = (await pending()).rows.filter((r) => r.supplier_id === alternate);
+  assert.equal(eligible.length, 9);
+  for (const [i, qty] of [3, 3, 3, 3, 110, 10, 110, 110].entries()) {
+    const row = (
+      await q(
+        "insert into invoice_items(invoice_id,item_number,supplier_product_code,description,unit,invoiced_quantity,unit_price,total_amount) values($1,$2,'TEST',$3,'UN',$4,1,$4) returning *",
+        [
+          fixture,
+          i + 1,
+          i === 4 ? 'Tinta X-Full C/ L504/544 BLACK 70ML' : 'Tinta ' + models[i],
+          qty,
+        ],
+      )
+    ).rows[0];
+    items.push({
+      id: row.id,
+      received: qty,
+      localRequests: localCandidates(row, eligible, alternate).map((r) => r.request_id),
+    });
+  }
+  await inspector.query('select save_inspection($1,$2,null,true)', [
+    fixture,
+    JSON.stringify(items),
+  ]);
+  assert.deepEqual(
+    (
+      await inspector.query(
+        'select customer_name,sum(allocated_quantity)::int n from distribution_items where invoice_id=$1 group by 1 order by 1',
+        [fixture],
+      )
+    ).rows,
+    [
+      { customer_name: 'Cliente A', n: 5 },
+      { customer_name: 'Cliente C', n: 117 },
+    ],
+  );
+  assert.equal((await pending()).rows.filter((r) => r.supplier_id === alternate).length, 0);
+  assert.equal(
+    (await q('select sum(pending_quantity)::int n from purchase_requests where batch_id=$1', [lot]))
+      .rows[0].n,
+    70,
+  );
+  console.log(
+    'INT-02 INT-04 SQL cenário 361338 sintético. A 5, B 0, C 117. Saldo a comprar 70. A receber 0.',
+  );
 }, initialize);

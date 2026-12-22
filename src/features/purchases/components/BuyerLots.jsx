@@ -1,4 +1,6 @@
-import { PurchaseFollowup, availableBalance, pendingPurchase } from './PurchaseFollowup.jsx';
+import OrderMessages from './OrderMessages.jsx';
+import { quoteMessage, availableBalance } from '../domain/quoteMessage.js';
+import { PurchaseFollowup, pendingPurchase } from './PurchaseFollowup.jsx';
 import { useSectorFilter } from '@/features/navigation/use-sector-filter.js';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
@@ -159,6 +161,30 @@ function PurchaseEntryForm({ row, pending, busy, register, storageKey }) {
         {sending ? 'Registrando…' : retry ? 'Verificar compra' : 'Registrar compra'}
       </Button>
     </form>
+  );
+}
+
+function QuoteRequest({ rows }) {
+  const [prices, setPrices] = useState(false);
+  const [open, setOpen] = useState(false);
+  const message = quoteMessage(rows, rows[0], prices);
+  if (!message) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+        Gerar solicitação de orçamento
+      </Button>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />
+        Incluir preços de referência
+      </label>
+      {open && (
+        <OrderMessages
+          groups={[{ id: rows[0].batch_id, title: rows[0].supplier_name, text: message }]}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -364,6 +390,9 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                 )}{' '}
                 · {group.count} {group.count === 1 ? 'item' : 'itens'}
               </summary>
+              {mode === 'lots' && group.status === 'confirmed' && (
+                <QuoteRequest rows={group.rows} />
+              )}
               {isLots && group.status === 'open' && (
                 <Button
                   type="button"
