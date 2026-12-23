@@ -90,3 +90,23 @@ begin
 end $$;
 revoke all on function public.review_inspection(uuid,jsonb,jsonb) from public,anon;
 grant execute on function public.review_inspection(uuid,jsonb,jsonb) to authenticated;
+
+-- Apply the same additional pigment and shade checks to local links and budget splits.
+alter function public.compatible_purchase(text,text,text) rename to compatible_purchase_base;
+revoke all on function public.compatible_purchase_base(text,text,text) from public, anon, authenticated;
+create function public.compatible_purchase(source_text text, requested text, supplier_code text default null)
+returns boolean language plpgsql immutable set search_path='' as $$
+declare
+ a text := upper(source_text);
+ b text := upper(requested);
+ shade text;
+begin
+ if not public.compatible_purchase_base(source_text,requested,supplier_code) then return false; end if;
+ foreach shade in array array['VERDE|GREEN','LARANJA|ORANGE','BRANCO|BRANCA|WHITE','CINZA|GREY|GRAY',
+  'VERMELHO|RED','AZUL|BLUE','ROSA|PINK','VIOLETA|VIOLET|ROXO|PURPLE','MARROM|BROWN',
+  'LIGHT|CLARO|CLARA','DARK|ESCURO|ESCURA','LM','LC'] loop
+  if (a ~ ('\m('||shade||')\M'))<>(b ~ ('\m('||shade||')\M')) then return false; end if;
+ end loop;
+ return true;
+end $$;
+revoke all on function public.compatible_purchase(text,text,text) from public, anon, authenticated;

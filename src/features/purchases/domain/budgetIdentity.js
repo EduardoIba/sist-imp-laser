@@ -10,6 +10,15 @@ for (const group of [
   'COLORIDO COLORS COLOR CL TRICOLOR',
   'AZUL BLUE',
   'VERMELHO RED',
+  'VERDE GREEN',
+  'LARANJA ORANGE',
+  'BRANCO BRANCA WHITE',
+  'CINZA GREY GRAY',
+  'ROSA PINK',
+  'VIOLETA VIOLET ROXO PURPLE',
+  'MARROM BROWN',
+  'CLARO CLARA LIGHT',
+  'ESCURO ESCURA DARK',
   'CARTUCHO CART',
   'XF XFULL',
   'PRESSAO PRESSURE PRESSOR',
@@ -20,9 +29,28 @@ for (const group of [
   const [canonical, ...others] = group.split(' ');
   for (const alias of others) aliases.set(alias, canonical);
 }
-const colors = ['PRETO', 'CIANO', 'MAGENTA', 'AMARELO', 'COLORIDO', 'AZUL', 'VERMELHO'];
+const colors = [
+  'PRETO',
+  'CIANO',
+  'MAGENTA',
+  'AMARELO',
+  'COLORIDO',
+  'AZUL',
+  'VERMELHO',
+  'VERDE',
+  'LARANJA',
+  'BRANCO',
+  'CINZA',
+  'ROSA',
+  'VIOLETA',
+  'MARROM',
+];
 const families = ['CARTUCHO', 'ROLO', 'TONER', 'SOLUCAO', 'CILINDRO', 'PELICULA', 'FUSOR', 'TINTA'];
 const variants = [
+  'CLARO',
+  'ESCURO',
+  'LM',
+  'LC',
   'CORANTE',
   'PIGMENTADA',
   'ORIGINAL',
@@ -96,7 +124,9 @@ export function budgetAffinity(a, b) {
   if (
     b.variants.some((word) => !a.words.has(word)) ||
     a.variants.some(
-      (word) => ['XL', 'XXL', 'PLUS', 'PRO', 'MAX'].includes(word) && !b.words.has(word),
+      (word) =>
+        ['XL', 'XXL', 'PLUS', 'PRO', 'MAX', 'CLARO', 'ESCURO', 'LM', 'LC'].includes(word) &&
+        !b.words.has(word),
     )
   )
     return 'conflict';

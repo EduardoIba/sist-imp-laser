@@ -15,6 +15,9 @@ export function associate(item, pending, supplier) {
       return (
         ['model', 'attributes'].includes(budgetAffinity(source, target)) &&
         target.colors.length === source.colors.length &&
+        (source.family !== 'TINTA' ||
+          source.colors.length === 1 ||
+          item.description.trim().toUpperCase() === row.product_name.trim().toUpperCase()) &&
         (source.family === target.family || (!source.family && !target.family)) &&
         target.models.length <= 1
       );

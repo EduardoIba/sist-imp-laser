@@ -130,6 +130,10 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
     [line],
   );
   for (const [description, requested] of [
+    ['Tinta 544 Verde', 'Tinta 544 Laranja'],
+    ['Tinta 544 Light Magenta', 'Tinta 544 Magenta'],
+    ['Tinta 544 Branco', 'Tinta 544 Cinza'],
+    ['Tinta 544 LC', 'Tinta 544 CY'],
     ['Cilindro 544 BK', 'Tinta 544 BK'],
     ['Tinta 544 BK 735.2ML', 'Tinta 544 BK 2 ML'],
     ['Tinta 544 BK 735.2ML', 'Tinta 544 BK 735 ML'],
@@ -140,6 +144,10 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
       false,
     );
   }
+  assert.equal(
+    (await q("select compatible_purchase('Tinta 544 Verde','Tinta 544 Green') ok")).rows[0].ok,
+    true,
+  );
   await q('update invoice_items set invoiced_quantity=3 where id=$1', [line]);
   const capped = await save(links, 4, true);
   assert.deepEqual(

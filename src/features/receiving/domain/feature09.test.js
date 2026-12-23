@@ -94,3 +94,32 @@ test('F09-20 duas linhas compartilham um saldo', () => {
     ],
   );
 });
+
+test('F09-02 cores, tonalidades e termos desconhecidos não autorizam rateio', () => {
+  for (const [first, second] of [
+    ['Verde', 'Laranja'],
+    ['Light Magenta', 'Magenta'],
+    ['Branco', 'Cinza'],
+    ['Turquesa', 'Ocre'],
+    ['LC', 'CY'],
+  ]) {
+    const candidates = [{ ...row(1, 2), product_name: 'Tinta 544 ' + second }];
+    const item = associate(
+      { ...line, description: 'Tinta 544 ' + first, received: '2', invoiced_quantity: 2 },
+      candidates,
+      's',
+    );
+    assert.deepEqual(item.localRequests, []);
+    const result = inspectPlan([item], candidates, [], 's');
+    assert.deepEqual(result.rows, []);
+    assert.ok(result.issues.some((i) => ['unknown', 'ambiguous'].includes(i.type)));
+  }
+  assert.deepEqual(
+    associate(
+      { ...line, description: 'Tinta 544 Verde' },
+      [{ ...row(1, 2), product_name: 'Tinta 544 Green' }],
+      's',
+    ).localRequests,
+    [1],
+  );
+});

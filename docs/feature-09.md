@@ -6,6 +6,8 @@ O vínculo local exigia seleção por solicitação, mesmo com um único produto
 
 A nova estimativa usa o faturamento até a primeira contagem. Depois só entram quantidades conferidas. A prioridade é lote original, criação da solicitação e identificador. Linhas repetidas consomem o mesmo saldo. O limite por linha é o menor entre físico, faturado e saldo comprado elegível. Com cinco compradas, três faturadas e quatro conferidas, distribuir três, separar uma sem destino e manter duas a receber. Excedente e sem destino são dimensões da mesma unidade. Não somar os dois indicadores.
 
+A revisão independente reproduziu associações indevidas de cores e tonalidades do mesmo modelo. Os testes F09-02 e SQL agora incluem verde e laranja, branco e cinza, magenta claro e magenta. Tintas com descrição divergente e cor desconhecida exigem revisão.
+
 Antes, a RPC gravava diretamente ao finalizar. Agora save_inspection salva rascunhos. review_inspection executa a rotina real numa subtransação revertida e compara o plano confirmado com um novo cálculo sob trava. A confirmação grava itens, alocações, ocorrências, saldos de referência, operador e horário juntos. O histórico anterior conserva as alocações originais sem inventar saldos passados. Compras consulta o saldo atual por empresa. O vínculo local não cadastra produto global.
 
 ## Evidências reproduzíveis
@@ -22,7 +24,7 @@ Antes, a RPC gravava diretamente ao finalizar. Agora save_inspection salva rascu
 
 ## Implantação futura e reversão
 
-Sem implantação nesta rodada. Antes de publicar, salvar definições e privilégios das rotinas, conferir a versão anterior 20261222182000 e pausar finalizações. Aplicar 20261223090000_inspection_review.sql e atualizar o frontend na mesma janela. Validar perfis, totais de alocações e leitura de notas antigas. Em falha interromper novas gravações. Reverter a transação se aberta. Após commit, preservar colunas, planos e auditoria. Restaurar em migração compensatória as definições e permissões anteriores de save_inspection e finalize_inspection, restringir as novas RPCs e retornar o frontend compatível. Não reabrir notas. Manter a finalização suspensa até validar a correção.
+Sem implantação nesta rodada. Antes de publicar, salvar definições e privilégios das rotinas, conferir a versão anterior 20261222182000 e pausar finalizações. Aplicar 20261223090000_inspection_review.sql e atualizar o frontend na mesma janela. Validar perfis, totais de alocações e leitura de notas antigas. Em falha interromper novas gravações. Reverter a transação se aberta. Após commit, preservar colunas, planos e auditoria. Restaurar em migração compensatória as definições e permissões anteriores de compatible_purchase, save_inspection e finalize_inspection, restringir as novas RPCs e retornar o frontend compatível. Não reabrir notas. Manter a finalização suspensa até validar a correção.
 
 ## Aceite dirigido em homologação
 
