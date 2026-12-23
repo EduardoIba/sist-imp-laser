@@ -1,5 +1,11 @@
 # Histórico funcional do Import Laser
 
+## 23/12/2026 · Feature 10.1 em homologação
+
+- Lotes fechados com cotação por saldo e preço, registro individual direto, edição de quantidade, preço e fornecedor, seleção por filtro e confirmação única em massa. Operações atômicas com proteção contra reenvio.
+- Conferência reconhece grafias equivalentes de TN sem confundir toner com componentes. NF-e 830896 simulada com 12 unidades automáticas e duas dependentes de revisão. Nenhum vínculo real alterado.
+- Código `0475469`, 48 migrations sincronizadas e 623 registros preservados. [Roteiro, evidências e contingência](feature-10-1/README.md). Aguardando aceite manual.
+
 ## 23/12/2026 · Feature 09 encerrada em homologação
 
 - Aplicada `20261223160000_inspection_followup.sql` no Import-Laser-NF-e. Frontend `60630df` ativo no Vite de homologação. As 46 migrations estão sincronizadas.

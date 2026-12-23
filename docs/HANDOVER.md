@@ -1,8 +1,12 @@
 # Import Laser | Continuidade do desenvolvimento
 
+**23/12/2026 · Feature 10.1 em homologação, aguardando aceite.** Código `0475469`, branch `feat/homologacao-integrada`, [frontend local](http://localhost:5173/), Import-Laser-NF-e com 48 migrations. Começar pela cotação de um lote fechado. Recarregar a página se já estava aberta. [Roteiro e validações](feature-10-1/README.md). Preservar a NF-e 830896 e revisar o modelo 2612 antes de qualquer vínculo. Sem novas melhorias ou produção até decisão do responsável.
+
+## Histórico da Feature 09
+
 **23/12/2026 · Feature 09 encerrada em homologação.** Código `60630df`, branch `feat/homologacao-integrada`. O [frontend local](http://localhost:5173/) e as 46 versões do Supabase estão sincronizados até `20261223160000_inspection_followup.sql`. Agrupamento por item, ocorrências em Compras → Pendências e cancelamento de reservas validados. [Especificação, provas e contingência](feature-09.md).
 
-Os 523 registros anteriores permaneceram intactos. Preservar o lote 3 e a NF-e 361338. Saldo comprado a receber aceito mediante automação, sem teste manual por falta de massa na rodada original. Não há repetição manual exigida. A próxima etapa poderá ser o planejamento da Feature 10, ainda não iniciada. Nenhuma implantação em produção foi autorizada.
+Os 523 registros anteriores permaneceram intactos. Preservar o lote 3 e a NF-e 361338. Saldo comprado a receber aceito mediante automação, sem teste manual por falta de massa na rodada original. Não há repetição manual exigida. Nenhuma implantação em produção foi autorizada.
 
 Revisão de 18/12/2026 · [PR #7](https://github.com/EduardoIba/sist-imp-laser/pull/7) · base `main` em `1457238` · código revisado em `f3d0451`.
 

@@ -16,3 +16,10 @@
 - Provas reproduzíveis em scripts/check-integrated-db.mjs, scripts/check-master-sales-ui.mjs, scripts/check-purchases-ui.mjs e testes de domínio. Capturas com dados sintéticos em [desktop](lotes-1440.png) e [celular](lotes-390.png).
 
 Aguardando aceite manual. Produção e demais melhorias da Feature 10 permanecem fora desta entrega.
+
+## Resultado técnico em 23/12/2026
+
+- Branch feat/homologacao-integrada, versão técnica 0475469. Destino exclusivo Import-Laser-NF-e (fqippqnarynmtxwbkurx). A CLI identifica a branch padrão desse projeto de homologação como production. As duas versões acima foram aplicadas sem seeds ou mudanças de roles. Dry-run final sem pendências.
+- As assinaturas dos 623 registros em 26 tabelas, das políticas e das 46 versões anteriores não mudaram. Há 48 versões e 27 tabelas com RLS. Nenhuma concessão direta nas tabelas privadas verificadas, nenhuma compra ou alocação órfã. Das 156 unidades compradas, 122 distribuídas e 34 a receber. Duas conferências finalizadas preservadas, incluindo a NF-e 361338 com destinos de 5 e 117 unidades.
+- TLC com 15 critérios e três verificações de compilação e testes aprovados. Dez suítes direcionadas, incluindo 36 testes fiscais. Revisão independente detectou perda de edição ao filtrar e confusão entre componentes e toner. Ambas corrigidas e cobertas por regressões. Validador final sem erros ou avisos.
+- Vite localhost:5173 com módulos atualizados. Três roteiros de navegador passaram com tráfego externo interceptado. Gravações e concorrência testadas em banco descartável. O papel remoto de leitura não executa a função privada de compatibilidade. PostgreSQL isolado confirmou os pares da prévia com descrições em memória, 7 linhas e 12 unidades sem intervenção, 9 linhas e 14 unidades na simulação com revisão. Sem consulta fiscal externa, compra ou finalização real.
