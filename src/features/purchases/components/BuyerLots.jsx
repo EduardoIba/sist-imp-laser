@@ -167,19 +167,15 @@ function PurchaseEntryForm({ row, pending, busy, register, storageKey }) {
 }
 
 function QuoteRequest({ rows }) {
-  const [prices, setPrices] = useState(false);
   const [open, setOpen] = useState(false);
-  const message = quoteMessage(rows, rows[0], prices);
+  const message = quoteMessage(rows, rows[0]);
   if (!message) return null;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3">
       <Button type="button" variant="outline" onClick={() => setOpen(true)}>
         Gerar solicitação de orçamento
       </Button>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />
-        Incluir preços de referência
-      </label>
+
       {open && (
         <OrderMessages
           groups={[{ id: rows[0].batch_id, title: rows[0].supplier_name, text: message }]}

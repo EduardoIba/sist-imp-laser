@@ -188,7 +188,7 @@ test('INT-02 cenário 361338 distribui 122 de 352, C 117, A 5', () => {
   );
 });
 
-test('INT-12 mensagem consolida saldo por escopo, características e preço', () => {
+test('LOT-01 LOT-02 INT-12 mensagem consolida saldo por escopo, características e preço', () => {
   const base = {
     ...scoped,
     status: 'open',
@@ -210,13 +210,15 @@ test('INT-12 mensagem consolida saldo por escopo, características e preço', ()
     { ...base, status: 'cancelled' },
   ];
   const before = structuredClone(rows);
-  const text = quoteMessage(rows, scoped, false);
-  assert.doesNotMatch(text, /Privado|R\$|2,12/);
-  assert.match(text, /BK — 13 un/);
-  assert.equal(text.split('\n- ').length, 4);
-  const priced = quoteMessage(rows, scoped, true);
-  assert.match(priced, /BK — 8 un.*2,123456/);
-  assert.equal(priced.split('\n- ').length, 5);
+  const text = quoteMessage(rows, scoped);
+  assert.doesNotMatch(text, /Privado/);
+  assert.match(text, /08 un. — Tinta 544 BK — R\$ 2,123456/);
+  assert.match(text, /05 un. — Tinta 544 BK — R\$ 5,00/);
+  assert.equal(text.split('\n').length, 6);
+  assert.match(
+    quoteMessage([{ ...base, quoted_unit_price: null }], scoped),
+    /05 un. — Tinta 544 BK — A cotar/,
+  );
   assert.deepEqual(rows, before);
 });
 

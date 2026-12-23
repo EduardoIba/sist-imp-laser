@@ -1,3 +1,4 @@
+import { formatScaled, scaledDecimal } from './budgetDecimals.js';
 export function availableBalance(row) {
   const reserved = (row.reservations ?? []).reduce(
     (sum, v) => sum + Number(v.quantity) - Number(v.purchased_quantity),
@@ -10,11 +11,7 @@ export function availableBalance(row) {
   );
 }
 
-const priceFormat = new Intl.NumberFormat('pt-BR', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 6,
-});
-export function quoteMessage(rows, scope, withPrices) {
+export function quoteMessage(rows, scope) {
   const groups = new Map();
   for (const row of rows) {
     if (
@@ -35,8 +32,14 @@ export function quoteMessage(rows, scope, withPrices) {
       .replace(/\b(CYAN|CY|CIANO)\b/g, 'CIANO')
       .replace(/\b(MG|MAGENTA)\b/g, 'MAGENTA')
       .replace(/\b(YL|YELLOW|AMARELO)\b/g, 'AMARELO');
+    const value = scaledDecimal(row.quoted_unit_price, 6);
     const price =
-      withPrices && row.quoted_unit_price > 0 ? priceFormat.format(row.quoted_unit_price) : '';
+      value > 0n
+        ? 'R$ ' +
+          formatScaled(value, 6, false)
+            .replace(/(\.\d{2}\d*?)0+$/, '$1')
+            .replace('.', ',')
+        : 'A cotar';
     const identity = JSON.stringify([key, row.product_id, row.supplier_code, row.unit, price]);
     const group = groups.get(identity) ?? { description, quantity: 0, price };
     group.quantity += balance;
@@ -46,13 +49,7 @@ export function quoteMessage(rows, scope, withPrices) {
   return [
     'Olá! Poderia verificar a disponibilidade e cotar os produtos abaixo?',
     ...[...groups.values()].map(
-      (g) =>
-        '- ' +
-        g.description +
-        ' — ' +
-        g.quantity +
-        ' un.' +
-        (g.price ? ' · R$ ' + g.price + ' / un.' : ''),
+      (g) => String(g.quantity).padStart(2, '0') + ' un. — ' + g.description + ' — ' + g.price,
     ),
     'Obrigado!',
   ].join('\n');
