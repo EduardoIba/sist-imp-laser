@@ -1,9 +1,14 @@
+import { canRoleAccessScreen, SCREEN } from '@/features/navigation/screens.js';
+import { useSidebarNavigation } from '@/features/navigation/use-sidebar-navigation.js';
+import { Button } from '@/components/ui/button.jsx';
 import React, { useEffect, useState, useRef } from 'react';
 import { readPages } from '../workspace/pagination.js';
 import { normalizeProductText } from '@/shared/domain/productIdentity.js';
 import { Occurrences } from './ReceivingShared.jsx';
 
 export default function BuyerReceivingAlerts({ api, companyId, query }) {
+  const { role, navigateTo } = useSidebarNavigation();
+  const receivingReports = canRoleAccessScreen(role, SCREEN.RECEIVING_REPORTS);
   const [alerts, setAlerts] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -71,9 +76,17 @@ export default function BuyerReceivingAlerts({ api, companyId, query }) {
     ).includes(query),
   );
   return (
-    <>
+    <section aria-label="Alertas ativos de conferência">
+      <Button
+        variant="link"
+        onClick={() =>
+          navigateTo(receivingReports ? SCREEN.RECEIVING_REPORTS : SCREEN.BUYER_REPORTS)
+        }
+      >
+        {receivingReports ? 'Ver relatórios de conferência' : 'Ver relatórios de compras'}
+      </Button>
       {error && <p role="alert">{error}</p>}
       <Occurrences alerts={visible} onResolve={resolve} saving={saving} />
-    </>
+    </section>
   );
 }

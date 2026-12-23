@@ -91,6 +91,7 @@ try {
       if (url.pathname === '/rest/v1/distribution_items') return json(window.completed ?
         [{purchase_request_id:'request',product_name:'Toner de teste',customer_name:'Cliente A',allocated_quantity:4}] : []);
       if (url.pathname === '/rest/v1/rpc/receiving_details') return json([demand]);
+      if (url.pathname === '/rest/v1/rpc/purchase_occurrences')return json([{id:'issue',company_id:'a',product_name:'Toner de teste',invoice_number:'123',status:'open',description:'Falta física',quantity:1}])
       if (url.pathname === '/rest/v1/occurrences') return json([{id:'issue', invoice_id:'note',
         description:'Divergência de quantidade', status:'open', created_at:'2026-11-19T15:00:00Z'}]);
       if(url.pathname==='/rest/v1/rpc/review_inspection'){
@@ -134,7 +135,7 @@ try {
   }
 
   async function verifyLayout(module, screen) {
-    const buying = module === 'compras';
+    const buying = module === 'compras' && screen === 'pendencias';
     if (buying)
       await wait('!!document.querySelector(\'[aria-label="Alertas ativos de conferência"]\')');
     const sidebar = '.il-sidebar';
@@ -187,6 +188,8 @@ try {
           name + ' sobrepõe as seções no celular',
         );
       if (buying) assert.ok(bounds.occurrenceInside, name + ' tem ocorrências fora de Compras');
+      if (module === 'compras' && !buying)
+        assert.equal(bounds.occurrenceInside, false, name + ' duplicou as ocorrências');
       if (process.env.LAYOUT_SCREENSHOTS && [1366, 390].includes(width)) {
         const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
         await mkdir(process.env.LAYOUT_SCREENSHOTS, { recursive: true });
@@ -374,6 +377,11 @@ try {
     await evaluate('authCalls'),
     Array(3).fill({ email: 'eduardo@login.importlaser.invalid', hasPassword: true }),
   );
+  await evaluate(
+    "[...document.querySelectorAll('.buy-shell aside nav button')].find(b=>b.textContent==='Pendências').click()",
+  );
+  await wait("document.querySelector('main h1')?.textContent==='Pendências de Compras'");
+  await verifyLayout('compras', 'pendencias');
   await wait('!!document.querySelector(\'[aria-label="Alertas ativos de conferência"] button\')');
   await evaluate(
     'document.querySelector(\'[aria-label="Alertas ativos de conferência"] button\').click()',
