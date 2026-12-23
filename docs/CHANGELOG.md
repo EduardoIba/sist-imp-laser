@@ -1,5 +1,11 @@
 # Histórico funcional do Import Laser
 
+## 23/12/2026 · Feature 09 em validação local
+
+- Conferência com previsão por lote, associação automática segura, limite pelo faturado, contagem inteira para UN e confirmação das exceções antes da gravação.
+- Histórico com aviso de somente leitura e detalhes da distribuição. Compras mostra saldos a receber por SOL. Orçamentos distingue rateio e produto sem solicitação.
+- [Cenários, reversão e roteiro de aceite](feature-09.md). Migration e frontend pendentes de implantação. Cancelamento de reservas obrigatório antes da produção.
+
 ## 22/12/2026 · Implantação em homologação
 
 - Aplicadas as três migrations da integração de Vendas, Compras e Conferência. As 44 versões estão em dia. Os 437 registros anteriores foram preservados e o frontend local está disponível para [homologação manual](homologacao-integrada.md).

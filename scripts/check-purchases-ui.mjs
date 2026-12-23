@@ -123,6 +123,7 @@ try {
         ? [
             ['Codigo', 'Descricao do produto', 'Qtd', 'UN', 'Vlr unit', 'Vlr total'],
             ['12761', 'Tinta 544 BLACK', '110', 'UN', '3,28', '360,80'],
+            ['88888', 'Toner 9999 MAGENTA', '1', 'UN', '2,00', '2,00'],
           ]
             .flatMap((row, n) =>
               row.map(
@@ -342,6 +343,17 @@ try {
   await button('Reler PDF original').click();
   const split = page.locator('fieldset').filter({ hasText: 'Rateio por prioridade' });
   await split.waitFor({ timeout: 15000 });
+  const card = split.locator('xpath=ancestor::form');
+  assert.match(await card.innerText(), /Rateio sugerido/);
+  assert.doesNotMatch(await card.innerText(), /ambígua|Mais de uma correspondência/);
+  const extra = page.locator('form').filter({ hasText: 'Produto sem solicitação' });
+  assert.equal(
+    await extra.getByRole('button', { name: 'Confirmar', exact: true }).isDisabled(),
+    true,
+  );
+  assert.ok(await card.locator('details:not([open])').count());
+  assert.match(await card.innerText(), /3,28/);
+  console.log('F09-18 F09-19 F09-25');
   const parts = split.locator('input');
   assert.deepEqual(await parts.evaluateAll((inputs) => inputs.map((i) => i.value)), [
     '4',

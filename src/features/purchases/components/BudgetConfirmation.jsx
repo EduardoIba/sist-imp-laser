@@ -83,7 +83,7 @@ export default function BudgetConfirmation({
   }
   return (
     <form
-      className="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm [overflow-wrap:anywhere]"
+      className="grid min-w-0 gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm [overflow-wrap:anywhere]"
       onSubmit={(event) => {
         event.preventDefault();
         if (!blocked && valid && splitMode && fields.description.trim())
@@ -110,7 +110,13 @@ export default function BudgetConfirmation({
               <span
                 className={`rounded-full px-2.5 py-1 text-xs font-semibold ${confidenceTone[candidate.matchConfidence]}`}
               >
-                Sugestão {confidence[candidate.matchConfidence]}
+                {candidate.sameProduct
+                  ? 'Rateio sugerido'
+                  : candidate.matchConfidence === 'none'
+                    ? candidate.alternatives?.length === 0
+                      ? 'Produto sem solicitação'
+                      : 'Revisão necessária'
+                    : 'Sugestão ' + confidence[candidate.matchConfidence]}
               </span>
             )}
           </div>
@@ -145,14 +151,17 @@ export default function BudgetConfirmation({
         </div>
       )}
       {(candidate.baseUnitPrice || candidate.ipiRate || candidate.icmsRate) && (
-        <p className="text-sm text-slate-700">
+        <details className="text-sm text-slate-700">
+          <summary>Base e impostos</summary>
           {candidate.baseUnitPrice &&
             `Unitário base ${show(money, candidate.baseUnitPrice)} · Unitário final ${show(money, candidate.unitPrice)} `}
           {candidate.ipiRate && ` IPI ${qty.format(candidate.ipiRate)}% `}
           {candidate.icmsRate && ` ICMS ${qty.format(candidate.icmsRate)}%`}
-        </p>
+        </details>
       )}
-      {candidate.matchReason && <p className="text-sm text-slate-700">{candidate.matchReason}</p>}
+      {!candidate.sameProduct && candidate.matchReason && (
+        <p className="text-sm text-slate-700">{candidate.matchReason}</p>
+      )}
       {candidate.possibleDuplicate && (
         <label>
           <input
@@ -163,7 +172,7 @@ export default function BudgetConfirmation({
           Confirmo que esta é uma linha adicional à já cadastrada.
         </label>
       )}
-      {candidate.ambiguous && candidate.alternatives?.length > 0 && (
+      {!candidate.sameProduct && candidate.ambiguous && candidate.alternatives?.length > 0 && (
         <ul className="text-sm">
           {candidate.alternatives.map((row) => (
             <li key={row.id}>
@@ -178,7 +187,7 @@ export default function BudgetConfirmation({
           ))}
         </ul>
       )}
-      {(candidate.matchConfidence === 'low' || candidate.ambiguous) && (
+      {(candidate.matchConfidence === 'low' || (!candidate.sameProduct && candidate.ambiguous)) && (
         <p className="m-0 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
           {candidate.ambiguous
             ? splitMode

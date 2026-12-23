@@ -1,5 +1,7 @@
 # Import Laser | Continuidade do desenvolvimento
 
+**23/12/2026 · [Feature 09](feature-09.md)** em validação local. A nova migration e o frontend devem ser publicados juntos após autorização. Preservar o lote 3 e a NF-e 361338. O roteiro e as lacunas do aceite global estão no documento da feature.
+
 Revisão de 18/12/2026 · [PR #7](https://github.com/EduardoIba/sist-imp-laser/pull/7) · base `main` em `1457238` · código revisado em `f3d0451`.
 
 A aplicação acompanha pedidos internos de produtos, cotação, compra e conferência de NF-e por empresa. O banco de homologação já recebeu as cinco migrations da PR. Os fluxos principais de 04, 06 e 07 tiveram aprovação manual. **Master em Vendas e códigos SOL aguardam homologação manual.** O responsável autorizou a integração antes da homologação geral. Comece pela configuração local e pelo planejamento abaixo. Confira a versão do frontend, pois o banco atualizado sozinho não muda o menu.

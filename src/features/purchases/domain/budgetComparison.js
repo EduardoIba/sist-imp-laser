@@ -76,6 +76,18 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
         affinity === 'attributes'
       );
     });
+    const technical = matches.map((r) => budgetIdentity(r.description, r.supplier_code));
+    const sameProduct =
+      matches.length > 1 &&
+      references.size <= 1 &&
+      technical.every(
+        (p) =>
+          ['model', 'attributes'].includes(budgetAffinity(identity, p)) &&
+          p.colors.length === identity.colors.length &&
+          p.family === identity.family,
+      ) &&
+      new Set(technical.map((p) => JSON.stringify([p.models, p.colors, p.volumes, p.variants])))
+        .size === 1;
     const ambiguous = matches.length > 1 || references.size > 1;
     const request = !ambiguous && matches.length === 1 ? matches[0] : null;
     const confirmed =
@@ -87,6 +99,7 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
       ...candidate,
       suggestedRequest: request,
       alternatives: matches,
+      sameProduct,
       matchReason: ambiguous
         ? 'Mais de uma correspondência ou histórico divergente.'
         : !request
