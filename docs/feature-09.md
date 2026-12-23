@@ -1,5 +1,21 @@
 # Feature 09 · Conferência após homologação
 
+## Complemento funcional de 23/12/2026 · versão local
+
+Esta revisão sucede a implantação descrita abaixo. Requer a nova migration `20261223160000_inspection_followup.sql` e o frontend correspondente. Ainda não foi publicada. O servidor de desenvolvimento pode refletir arquivos da árvore local antes da aplicação da migration. Não usar as novas ações no banco compartilhado até a implantação conjunta.
+
+| Critério | Regra de aceite                                                                                                                                                                                                                                     | Evidência automatizada                                  |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| END-01   | Um cartão por linha fiscal logo após a distribuição. O contador mede itens. Motivos distintos, quantidades, diferença (conferido menos faturado), situação e resolução ficam juntos. Código e descrição vêm da NF-e, inclusive sem produto interno. | feature09.test.js e check-feature08-ui.mjs              |
+| END-02   | Compras → Pendências reúne ocorrências por empresa, com filtro e resolução. Cliente, lote original e SOL só aparecem com vínculo comprovado. A ocorrência não cria demanda nem é somada aos saldos.                                                 | check-master-sales-ui.mjs e check-integrated-db.mjs     |
+| END-03   | Comprador e Master confirmam o cancelamento do saldo restante, informando motivo. A empresa e o saldo esperado são validados na gravação.                                                                                                           | check-master-sales-ui.mjs e check-integrated-db.mjs     |
+| END-04   | Compra e cancelamento usam a mesma trava. Repetição, falta de acesso, reserva esgotada ou alteração de saldo impedem nova liberação.                                                                                                                | check-integrated-db.mjs com sessões concorrentes        |
+| END-05   | Prioridade, distribuição, histórico e saldos separados. Comparação de nota, linhas, contagens, ocorrências e destinos da simulação 361338 antes e depois das operações.                                                                             | PostgreSQL descartável e Chrome com respostas simuladas |
+
+**Aceite com ressalva.** O responsável aceitou o saldo comprado aguardando recebimento por validação automatizada. Não houve homologação manual por falta de massa. A simulação separa quatro unidades livres para comprar de quatro já compradas a receber, em duas parcelas de duas. A interface exibe o saldo por empresa, fornecedor, cliente, lote e SOL. Não há repetição manual exigida nesta etapa.
+
+**Publicação futura.** Conferir a versão 20261223090000 e a integridade histórica, aplicar a nova migration sob autorização e atualizar o frontend. Verificar permissões das RPCs e ausência de acesso direto ao registro de cancelamentos. Em falha, suspender compras e cancelamentos e corrigir preservando o cálculo líquido. Restaurar uma visão que ignore cancelamentos poderia comprometer o mesmo saldo novamente.
+
 ## Diagnóstico e desenho
 
 O vínculo local exigia seleção por solicitação, mesmo com um único produto compatível. A prévia contava solicitações como pendências. Na leitura anterior da NF-e 361338 havia nove solicitações distribuídas em cinco linhas fiscais e quatro ocorrências. O indicador antigo media destinos distintos. O histórico não permite reconstruir todos os estados intermediários da tela. A consulta local sem tentativa posterior registrada também não comprova sozinha ausência de tráfego externo.
@@ -48,4 +64,4 @@ Atualizar a página e entrar como Master ou Conferente. Selecionar a empresa rec
 
 ## Limites do aceite
 
-Validar em homologação o percurso com perfis reais. O aceite global ainda requer confrontar os cinco estados do backlog de Compras, indicadores, filtros e pendências simultâneas nos relatórios com a operação. O cadastro fiscal permanece com o Master e requer validação própria. A simulação local não valida o provedor fiscal, a assinatura de XMLs reais nem o ambiente remoto. Antes da produção permanece obrigatório tratar o cancelamento de reservas. A revisão visual global está fora deste escopo.
+A simulação não certifica o provedor, a assinatura dos XMLs nem o ambiente de produção. As responsabilidades do cadastro fiscal e os relatórios por setor permanecem inalterados. O roteiro anterior é referência da versão publicada. O complemento local encerra o escopo funcional solicitado. Implantação, verificação de integridade no destino e liberação operacional continuam separadas. A revisão visual global permanece fora do escopo.

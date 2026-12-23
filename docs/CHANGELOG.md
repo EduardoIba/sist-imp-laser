@@ -1,5 +1,13 @@
 # Histórico funcional do Import Laser
 
+## 23/12/2026 · Encerramento funcional da Feature 09 em código local
+
+- Conferência agrupa motivos por item fiscal, mostra código, descrição e diferença e concilia o histórico com a prévia.
+- Compras centraliza ocorrências em Pendências, com filtro por empresa e pesquisa. Saldo a comprar e comprado a receber permanecem separados.
+- Comprador e Master podem cancelar o restante não comprado de uma reserva, com confirmação, motivo e auditoria. Preservadas as compras, a prioridade da SOL e os lotes fechados.
+- Saldo comprado aguardando recebimento aceito com ressalva mediante testes automatizados. Não houve teste manual por falta de dados.
+- [Migration e validações](feature-09.md) pendentes de publicação autorizada. A verificação da proteção no destino permanece obrigatória antes da produção.
+
 ## 23/12/2026 · Feature 09 implantada em homologação
 
 - Migration `20261223090000_inspection_review.sql` aplicada no Supabase compartilhado Import-Laser-NF-e. As 45 versões estão sincronizadas. Frontend `6cb6983` disponível no [Vite de homologação](http://localhost:5173/).

@@ -385,7 +385,7 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
   for (const [, , , n, key] of orders) if (n) await buy(key, n);
   await q(
     `insert into invoices(id,company_id,access_key,invoice_number,series,supplier_id,issuer_cnpj,recipient_cnpj,issued_at,xml_storage_path,xml_import_method,validation_status)
-values($1,$2,repeat('2',44),'43','1',$3,'98765432000199','12345678000195',now(),'fixture-b','manual','validated')`,
+values($1,$2,repeat('2',44),'361338','1',$3,'98765432000199','12345678000195',now(),'fixture-b','manual','validated')`,
     [fixture, company, alternate],
   );
   const { associate } = await import('../src/features/receiving/domain/inspectionPlan.js');
@@ -438,5 +438,130 @@ values($1,$2,repeat('2',44),'43','1',$3,'98765432000199','12345678000195',now(),
   );
   console.log(
     'INT-02 INT-04 SQL cenário 361338 sintético. A 5, B 0, C 117. Saldo a comprar 70. A receber 0.',
+  );
+  // Existing request with 10 ordered, 4 bought and 2 allocated, in the oldest lot.
+  const target = requests[1];
+  const state = async () => (await details()).find((row) => row.id === target);
+  const baseline = await state();
+  const { availableBalance } = await import('../src/features/purchases/domain/quoteMessage.js');
+  const newReservation = async (n) => {
+    const key = (
+      await purchases.query('select purchase_followup($1,null,$2,$3,1.27) id', [target, vendor, n])
+    ).rows[0].id;
+    return (await state()).reservations.find((v) => v.id === key);
+  };
+  const cancel = (v, n, client = purchases, reason = 'Prazo alterado', companyId = company) =>
+    client.query('select cancel_purchase_reservation($1,$2,$3,$4)::int released', [
+      companyId,
+      v.id,
+      n,
+      reason,
+    ]);
+  const close = (v) => purchases.query('select close_purchase_lot($1)', [v.batch_id]);
+  const pay = (v, n, key = id()) =>
+    purchases.query('select record_reserved_purchase($1,$2,1.27,$3,$4) id', [target, n, key, v.id]);
+  const master = id();
+  await q('insert into auth.users(id) values($1)', [master]);
+  await q("insert into user_profiles(id,full_name,role) values($1,'Master','administrador')", [
+    master,
+  ]);
+  await q('insert into company_memberships(user_id,company_id,granted_by) values($1,$2,$3)', [
+    master,
+    company,
+    buyer,
+  ]);
+  const admin = await connect(master);
+  const originalHistory = async () =>
+    (
+      await q(
+        'select to_jsonb(d) history from distribution_items d order by d.item_id,d.purchase_request_id',
+      )
+    ).rows;
+  const fiscalHistory = async () =>
+    (
+      await q(
+        `select to_jsonb(n) as note,to_jsonb(h) as inspection,
+    (select jsonb_agg(to_jsonb(i) order by i.id) from invoice_items i where i.invoice_id=n.id) as lines,
+    (select jsonb_agg(to_jsonb(i) order by i.id) from inspection_items i where i.invoice_id=n.id) as counts,
+    (select jsonb_agg(to_jsonb(o) order by o.id) from occurrences o where o.invoice_id=n.id) as alerts
+    from invoices n join receiving_inspections h on h.invoice_id=n.id where n.id=$1`,
+        [fixture],
+      )
+    ).rows[0];
+  const snapshot = await fiscalHistory();
+  assert.equal(snapshot.lines.length, 8);
+  assert.equal(snapshot.inspection.status, 'completed');
+  await assert.rejects(review(inspector, fixture, items), /finalizada/);
+  const unknowns = (await occurrences(purchases, company)).rows.filter(
+    (o) => o.invoice_number === '361338' && o.description === 'Produto sem vínculo interno',
+  );
+  assert.equal(unknowns.length, 3);
+  assert.ok(unknowns.every((o) => o.product_name && o.product_code && o.destinations.length === 0));
+  const before = await originalHistory();
+  const open = await newReservation(6);
+  assert.equal(availableBalance(await state()), 0);
+  await assert.rejects(cancel(open, 6, inspector), { code: '42501' });
+  await assert.rejects(cancel(open, 6, sales), { code: '42501' });
+  await assert.rejects(cancel(open, 6, purchases, 'ok', id()), { code: '42501' });
+  await assert.rejects(cancel(open, 6, purchases, '  \t '), /motivo/);
+  await assert.rejects(cancel(open, 5), /Saldo/);
+  await assert.rejects(purchases.query('select * from reservation_cancellations'), {
+    code: '42501',
+  });
+  const otherBuyer = await connect(buyer);
+  const both = await Promise.allSettled([cancel(open, 6), cancel(open, 6, otherBuyer)]);
+  assert.equal(both.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.equal(availableBalance(await state()), 6);
+  await close(open);
+  await assert.rejects(pay(open, 1), /saldo reservado/);
+  const partial = await newReservation(5);
+  await close(partial);
+  const closedSnapshot = async () =>
+    (
+      await q('select * from purchase_batches where id=any($1::uuid[]) order by id', [
+        [batch, partial.batch_id],
+      ])
+    ).rows;
+  const closedBefore = await closedSnapshot();
+  const operation = id();
+  const paid = (await pay(partial, 2, operation)).rows[0].id;
+  await assert.rejects(cancel(partial, 5), /Saldo/);
+  assert.equal((await cancel(partial, 3, admin)).rows[0].released, 3);
+  assert.equal((await pay(partial, 2, operation)).rows[0].id, paid);
+  await assert.rejects(pay(partial, 1), /saldo reservado/);
+  await assert.rejects(cancel(partial, 3), /Saldo/);
+  await assert.rejects(cancel(dest, 3), /Saldo/);
+  const afterCancel = await state();
+  assert.equal(availableBalance(afterCancel), 4);
+  assert.equal(afterCancel.purchased_quantity, 6);
+  assert.equal(afterCancel.request_code, baseline.request_code);
+  assert.equal(afterCancel.batch_sequence, baseline.batch_sequence);
+  assert.deepEqual(await closedSnapshot(), closedBefore);
+  assert.deepEqual(
+    (await pending()).rows
+      .filter((r) => r.request_id === target)
+      .map((r) => Number(r.pending_quantity)),
+    [2, 2],
+  );
+  assert.equal(
+    (
+      await q(
+        "select * from audit_logs where entity_type='reservation_cancellations' and entity_id=$1 and user_id=$2 and reason='Prazo alterado'",
+        [partial.id, master],
+      )
+    ).rowCount,
+    1,
+  );
+  const race = await newReservation(4);
+  await close(race);
+  const results = await Promise.allSettled([pay(race, 4), cancel(race, 4, otherBuyer)]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  const final = await state();
+  assert.equal(availableBalance(final) + final.purchased_quantity, 10);
+  assert.equal(final.purchased_quantity, results[0].status === 'fulfilled' ? 10 : 6);
+  assert.deepEqual(await originalHistory(), before);
+  assert.deepEqual(await fiscalHistory(), snapshot);
+  console.log(
+    'END-03 END-04 END-05 liberação integral e residual, concorrência, prioridade e histórico',
   );
 }, initialize);

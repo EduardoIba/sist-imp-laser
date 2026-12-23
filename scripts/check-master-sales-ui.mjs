@@ -73,6 +73,21 @@ try {
           pending_quantity: 4,
         },
       ]);
+    if (name === 'cancel_purchase_reservation') {
+      const row = requests.find((r) => r.id === 'A');
+      assert.equal(body.target_company, row.company_id);
+      assert.equal(body.reservation, 'reserve');
+      assert.equal(body.expected_balance, 1);
+      assert.equal(body.reason_text, 'Mudança de prazo');
+      Object.assign(row.reservations[0], {
+        quantity: 0,
+        original_quantity: 1,
+        cancelled_at: '2026-12-23',
+        cancelled_quantity: 1,
+        cancellation_reason: body.reason_text,
+      });
+      return reply(1);
+    }
     if (name === 'purchase_followup') {
       const row = requests.find((r) => r.id === body.target);
       if (body.vendor)
@@ -466,6 +481,19 @@ try {
   assert.equal(purchases[1].purchased_quantity, '1');
   assert.equal(purchases[1].paid_unit_price, '2.78');
   console.log('INT-09 INT-10 reserva parcial e compra integral do saldo livre');
+  await rowA.getByText('Cancelar reserva', { exact: true }).click();
+  const release = rowA.getByRole('button', { name: 'Liberar saldo reservado' });
+  assert.ok(await release.isDisabled());
+  await rowA.getByLabel('Motivo do cancelamento').fill('Mudança de prazo');
+  await release.click();
+  await button('Cancelar').click();
+  assert.equal(requests.find((r) => r.id === 'A').reservations[0].quantity, 1);
+  await release.click();
+  await button('Confirmar').click();
+  await rowA.getByText(/Reserva cancelada · 1 liberadas/).waitFor();
+  await rowA.getByText('Saldo a comprar: 1').waitFor();
+  assert.equal(purchases.length, 2);
+  console.log('END-03 confirmação e retorno à origem');
   requests.push({
     ...requests[0],
     id: 'other',

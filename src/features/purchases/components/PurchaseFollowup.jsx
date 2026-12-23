@@ -100,3 +100,59 @@ export function PurchaseFollowup({ row, model, allowReserve }) {
     </details>
   );
 }
+
+export function Reservation({ reservation: v, model, row, allowCancel }) {
+  const confirm = useConfirm();
+  const [reason, setReason] = useState('');
+  const left = Number(v.quantity) - Number(v.purchased_quantity);
+  async function cancel() {
+    const message =
+      'Cancelar a reserva de ' +
+      left +
+      ' unidade(s) de ' +
+      row.description +
+      ' no lote ' +
+      v.batch_sequence +
+      ' de ' +
+      v.supplier_name +
+      '? A solicitação ' +
+      (row.request_code ?? 'original') +
+      ' e as compras serão mantidas. Motivo: ' +
+      reason.trim();
+    if (reason.trim() && (await confirm(message)))
+      await model.cancelReservation(v.id, left, reason.trim());
+  }
+  return (
+    <div className="my-2 rounded-md bg-white p-2 text-sm">
+      <p>
+        Lote {v.batch_sequence} · {v.supplier_name} ·{' '}
+        {v.batch_status === 'open' ? 'aguarda fechamento' : 'fechado'} · Reserva restante {left}
+      </p>
+      {v.cancelled_at ? (
+        <p>
+          Reserva cancelada · {v.cancelled_quantity} liberadas · {v.cancellation_reason}
+        </p>
+      ) : (
+        allowCancel &&
+        left > 0 && (
+          <details>
+            <summary className="cursor-pointer font-semibold text-blue-800">
+              Cancelar reserva
+            </summary>
+            <label>
+              Motivo do cancelamento
+              <Input value={reason} onChange={(event) => setReason(event.target.value)} />
+            </label>
+            <Button
+              type="button"
+              disabled={model.busy || model.stale || !reason.trim()}
+              onClick={cancel}
+            >
+              Liberar saldo reservado
+            </Button>
+          </details>
+        )
+      )}
+    </div>
+  );
+}

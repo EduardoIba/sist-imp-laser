@@ -131,6 +131,32 @@ export function useBuyerLots(api, companyId) {
       setBusy(false);
     }
   }
+  async function cancelReservation(reservation, balance, reason) {
+    if (lock.current || busy || stale) return;
+    lock.current = true;
+    setBusy(true);
+    setFeedback('');
+    setError('');
+    try {
+      const released = await api.rpc('cancel_purchase_reservation', {
+        target_company: companyId,
+        reservation,
+        expected_balance: balance,
+        reason_text: reason,
+      });
+      setFeedback('Reserva cancelada. Saldo liberado: ' + released + '.');
+    } catch (failure) {
+      setError(failure.message + ' Confira a reserva atualizada antes de tentar novamente.');
+    } finally {
+      try {
+        await load();
+      } catch {
+        setStale(true);
+      }
+      lock.current = false;
+      setBusy(false);
+    }
+  }
   const groups = useMemo(() => {
     const grouped = new Map();
     requests
@@ -139,6 +165,8 @@ export function useBuyerLots(api, companyId) {
         ...(row.reservations ?? []).map(
           ({
             id,
+            cancelled_quantity,
+            original_quantity,
             quantity,
             purchased_quantity,
             batch_id,
@@ -150,6 +178,8 @@ export function useBuyerLots(api, companyId) {
           }) => ({
             ...row,
             reservation: id,
+            cancelled_quantity,
+            original_quantity,
             quantity,
             purchased_quantity,
             batch_id,
@@ -194,5 +224,6 @@ export function useBuyerLots(api, companyId) {
     stale,
     followup: (payload) => runMutation(() => api.rpc('purchase_followup', payload)),
     registerPurchase,
+    cancelReservation,
   };
 }

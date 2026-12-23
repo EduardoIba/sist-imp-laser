@@ -1,6 +1,8 @@
 # Import Laser | Continuidade do desenvolvimento
 
-**23/12/2026 · [Feature 09](feature-09.md)** implantada em homologação. Banco com 45 versões, frontend local em http://localhost:5173/. Iniciar o aceite pelo histórico da NF-e 361338, somente leitura. Preservar o lote 3. O cancelamento de reservas bloqueia a produção.
+**23/12/2026 · Encerramento local da Feature 09.** Ver [regras e evidências](feature-09.md). Agrupamento, centralização em Compras e cancelamento de reservas implementados. Próxima ação operacional sob autorização é implantar `20261223160000_inspection_followup.sql` e o frontend juntos. Não liberar produção antes da verificação no destino. Saldo a receber aceito com ressalva por automação, sem teste manual. Feature 10 não iniciada.
+
+**Versão anterior de 23/12/2026 · [Feature 09](feature-09.md)** implantada em homologação. Banco com 45 versões, frontend local em http://localhost:5173/. Iniciar o aceite pelo histórico da NF-e 361338, somente leitura. Preservar o lote 3. O cancelamento de reservas bloqueia a produção.
 
 Revisão de 18/12/2026 · [PR #7](https://github.com/EduardoIba/sist-imp-laser/pull/7) · base `main` em `1457238` · código revisado em `f3d0451`.
 

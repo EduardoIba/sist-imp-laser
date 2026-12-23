@@ -2,7 +2,7 @@ import BuyerReceivingAlerts from '../../receiving/components/BuyerReceivingAlert
 import { readPages } from '../../receiving/workspace/pagination.js';
 import OrderMessages from './OrderMessages.jsx';
 import { quoteMessage, availableBalance } from '../domain/quoteMessage.js';
-import { PurchaseFollowup, pendingPurchase } from './PurchaseFollowup.jsx';
+import { Reservation, PurchaseFollowup, pendingPurchase } from './PurchaseFollowup.jsx';
 import { useSectorFilter } from '@/features/navigation/use-sector-filter.js';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
@@ -420,10 +420,7 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
           )}
           {model.feedback && <p role="status">{model.feedback}</p>}
           {model.stale && (
-            <p role="alert">
-              Compra salva. Falha ao atualizar os saldos. Reabra Lotes de compra antes de registrar
-              outra compra.
-            </p>
+            <p role="alert">Falha ao atualizar os saldos. Reabra a tela antes de outra operação.</p>
           )}
           {model.loading && <p role="status">Carregando solicitações…</p>}
           {!model.loading && !model.error && !groups.length && (
@@ -503,7 +500,11 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                         </label>
                       )}
                       <div>
-                        <strong>{row.description}</strong> · {row.quantity} un.
+                        <strong>{row.description}</strong> · {row.original_quantity ?? row.quantity}{' '}
+                        un.
+                        {row.cancelled_quantity > 0 && (
+                          <p>Reserva cancelada · {row.cancelled_quantity} liberadas</p>
+                        )}
                         {row.quoted_unit_price != null && (
                           <>
                             {' '}
@@ -530,11 +531,13 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                         </p>
                       )}
                       {row.reservations?.map((v) => (
-                        <p key={v.id}>
-                          Lote {v.batch_sequence} · {v.supplier_name} ·{' '}
-                          {v.batch_status === 'open' ? 'aguarda fechamento' : 'fechado'} · Reserva
-                          restante {v.quantity - v.purchased_quantity}
-                        </p>
+                        <Reservation
+                          key={v.id}
+                          reservation={v}
+                          row={row}
+                          model={model}
+                          allowCancel={isPending}
+                        />
                       ))}
                       {productRecognitionLabel(row.description) && (
                         <p className="muted">{productRecognitionLabel(row.description)}</p>
