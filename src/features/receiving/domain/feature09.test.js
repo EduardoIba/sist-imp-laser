@@ -1,3 +1,4 @@
+import { localCandidates } from './receivingWorkflow.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { groupExceptions, associate, physicalValid, inspectPlan } from './inspectionPlan.js';
@@ -153,4 +154,57 @@ test('END-01 mantém duas linhas iguais e reúne todos os motivos e resoluções
   );
   assert.equal(groups[0].reasons[1].records[0].resolution_notes, 'Conferido');
   assert.equal(groupExceptions([], [], [{ id: 'old', description: 'Legado' }], []).length, 1);
+});
+test('LOT-15 LOT-11 lote 5: grafia TN, cor, capacidade, família e revisão 2612', () => {
+  const pending = ['tn217 bk', 'toner tn 217 bk', '2612', 'toner 2612'].map((product_name, i) => ({
+    product_name,
+    request_id: String(i),
+    supplier_id: 's',
+    pending_quantity: [5, 2, 1, 1][i],
+  }));
+  const note = (description) => ({
+    description,
+    unit: 'UN',
+    invoiced_quantity: 7,
+    received: '',
+    id: 'item',
+  });
+  for (const model of ['TN217', 'TN 217', 'TN-217']) {
+    const item = associate(
+      note('PTC-TONER COMPATIVEL BROTHER ' + model + ' BK DER 4'),
+      pending,
+      's',
+    );
+    assert.deepEqual(item.localRequests, ['0', '1']);
+    assert.equal(
+      inspectPlan([item], pending, [], 's').rows.reduce((n, r) => n + r.allocated_quantity, 0),
+      7,
+    );
+  }
+  for (const text of [
+    'TN217 / TN218 BK',
+    'TN218 BK',
+    'TN217 CY',
+    'CILINDRO TN217 BK',
+    'TINTA TN217 BK',
+    'TN217 BK 100ML',
+    'TONER TN217XL BK',
+    'TN217 BK PLUS',
+    'TN217 BK 10G',
+  ]) {
+    assert.deepEqual(associate(note(text), pending, 's').localRequests, [], text);
+  }
+  assert.deepEqual(
+    associate(
+      note('PTC-TONER COMPATIVEL HP CB542/CE322/212 Y DER 4'),
+      [{ ...pending[0], product_name: 'CB542 YL' }],
+      's',
+    ).localRequests,
+    ['0'],
+  );
+  const hp = associate(note('PTC-TONER COMPATIVEL HP Q2612-A DER 4'), pending, 's');
+  assert.equal(hp.ambiguous, true);
+  assert.deepEqual(hp.localRequests, []);
+  assert.equal(localCandidates(hp, pending, 's').length, 2);
+  assert.deepEqual(localCandidates(note('Q2612-X'), pending, 's'), []);
 });

@@ -1,4 +1,5 @@
-import { budgetIdentity, budgetAffinity } from '../../purchases/domain/budgetIdentity.js';
+import { receivingIdentity as budgetIdentity, reviewReference } from './receivingIdentity.js';
+import { budgetAffinity } from '../../purchases/domain/budgetIdentity.js';
 
 export function localCandidates(item, pending, supplier) {
   if (item.product_id || item.productId || item.unit?.trim().toUpperCase() !== 'UN') return [];
@@ -10,12 +11,15 @@ export function localCandidates(item, pending, supplier) {
       !row.product_id &&
       Number(row.pending_quantity) > 0 &&
       (item.company_id == null || row.company_id === item.company_id) &&
-      !(
-        described.models.length &&
-        budgetAffinity(described, budgetIdentity(row.product_name)) === 'conflict'
-      ) &&
-      (['model', 'attributes'].includes(budgetAffinity(fiscal, budgetIdentity(row.product_name))) ||
-        item.description.trim().toUpperCase() === row.product_name?.trim().toUpperCase()),
+      (reviewReference(item.description, row.product_name) ||
+        (!(
+          described.models.length &&
+          budgetAffinity(described, budgetIdentity(row.product_name)) === 'conflict'
+        ) &&
+          (['model', 'attributes'].includes(
+            budgetAffinity(fiscal, budgetIdentity(row.product_name)),
+          ) ||
+            item.description.trim().toUpperCase() === row.product_name?.trim().toUpperCase()))),
   );
 }
 export function physicalBalance(item, rows) {

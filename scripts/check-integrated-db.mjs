@@ -658,4 +658,20 @@ values($1,$2,repeat('2',44),'361338','1',$3,'98765432000199','12345678000195',no
       'LOT-06 LOT-07 LOT-09 LOT-10 LOT-11 LOT-13 troca, atomicidade, recebíveis, concorrência e escopo',
     );
   }
+  for (const [source, target, ok] of [
+    ['TONER TN-217 BK', 'TN217 BK', true],
+    ['TN217 BK', 'TONER TN 217 BK', true],
+    ['TN217 BK', 'TN-217 CY', false],
+    ['TONER TN217', 'CILINDRO TN217', false],
+    ['TN-217 BK', 'TN218 BK', false],
+    ['TN-217 BK', 'TN217 BK 10G', false],
+    ['PTC-TONER COMPATIVEL HP Q2612-A DER 4', 'toner 2612', true],
+  ]) {
+    assert.equal(
+      (await q('select compatible_purchase($1,$2) ok', [source, target])).rows[0].ok,
+      ok,
+      source + ' → ' + target,
+    );
+  }
+  console.log('LOT-15 equivalência TN e conflitos SQL');
 }, initialize);

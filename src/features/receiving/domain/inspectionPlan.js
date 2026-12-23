@@ -1,4 +1,5 @@
-import { budgetIdentity, budgetAffinity } from '../../purchases/domain/budgetIdentity.js';
+import { receivingIdentity as budgetIdentity } from './receivingIdentity.js';
+import { budgetAffinity } from '../../purchases/domain/budgetIdentity.js';
 import { checkedQuantity, localCandidates, previewDistribution } from './receivingWorkflow.js';
 
 export const unitary = (unit) => /^(UN|UND|UNID|UNIDADE)$/i.test(unit?.trim());
@@ -8,6 +9,7 @@ export const physicalValid = (value, unit) =>
 export function associate(item, pending, supplier) {
   const options = localCandidates(item, pending, supplier);
   const source = budgetIdentity(item.description, item.supplier_product_code);
+  const described = budgetIdentity(item.description);
   const safe =
     options.length > 0 &&
     options.every((row) => {
@@ -15,6 +17,11 @@ export function associate(item, pending, supplier) {
       return (
         ['model', 'attributes'].includes(budgetAffinity(source, target)) &&
         target.colors.length === source.colors.length &&
+        (source.family !== 'TONER' ||
+          (source.volumes.length === target.volumes.length &&
+            target.models.every((model) => described.models.includes(model)) &&
+            (!described.models.some((m) => /^TN\d/.test(m)) ||
+              described.models.filter((m) => /\d{3}/.test(m)).length === 1))) &&
         (source.family !== 'TINTA' ||
           source.colors.length === 1 ||
           item.description.trim().toUpperCase() === row.product_name.trim().toUpperCase()) &&
