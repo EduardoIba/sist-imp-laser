@@ -1,8 +1,6 @@
 # Compras, orçamento e recebimento
 
-Implantação de homologação em 22/12/2026, código `2abb1e8` em `feat/homologacao-integrada`. Acesse [o frontend no computador de homologação](http://localhost:5173/) e recarregue a página antes de testar. O aceite manual continua pendente.
-
-**Versão implantada em 22/12.** O [complemento local](feature-09.md) implementa o cancelamento e aguarda implantação. Use uma solicitação de teste e uma quantidade que possa ser comprada. A liberação de uma reserva não consumida ainda depende da [pendência de produção](compras-pos-homologacao.md#pendência-obrigatória-antes-da-produção).
+[Feature 09 encerrada em homologação em 23/12/2026](feature-09.md). O [frontend local](http://localhost:5173/) inclui o cancelamento de reservas. Saldo comprado a receber aceito por automação com ressalva, sem homologação manual. As observações de 22/12 abaixo descrevem a versão anterior.
 
 ## Diagnóstico
 
@@ -17,7 +15,7 @@ O lote 3 continha 13 itens de três clientes, 192 solicitados e nove parcelas so
 1. Em Compras, abra um lote fechado. Gere a solicitação de orçamento com ou sem preços. Confira o texto antes de copiar. A cópia é local. A lista usa os saldos livres, mesmo depois de compras parciais.
 2. Em Orçamentos, selecione fornecedor e lote. Releia o PDF anexado. Revise código, unidade, cor, capacidade, valores e possíveis divergências. Na tinta 544 preta, a sugestão para pedidos de 4, 110 e 50 é 4, 106 e 0. Ajuste antes de confirmar. A confirmação não cria parcelas. Os totais impressos são preservados.
 3. Em Lotes de compra, marque Usar saldo e referência. Se faltar preço, preencha manualmente. Use Editar quantidade ou valor para fazer uma compra parcial. Clique em Registrar compra e confirme. Confira a parcela no histórico do item.
-4. Se o produto faltar, abra Sem disponibilidade, informe o motivo e registre. Em Pendências de Compras, confira SOL, cliente, vendedor e saldo. Compre no lote original ou reserve a quantidade livre em outro fornecedor. Feche o novo lote antes de comprar. A tentativa usa o mesmo item de Vendas. Uma reserva permanece comprometida até a compra. O cancelamento depende da publicação do complemento da Feature 09.
+4. Se o produto faltar, abra Sem disponibilidade, informe o motivo e registre. Em Pendências de Compras, confira SOL, cliente, vendedor e saldo. Compre no lote original ou reserve a quantidade livre em outro fornecedor. Feche o novo lote antes de comprar. A tentativa usa o mesmo item de Vendas. O saldo não consumido pode ser liberado em [Cancelar reserva](compras-pos-homologacao.md#regras-de-reserva-e-cancelamento), com confirmação, motivo e auditoria.
 5. Em Nova conferência, abra uma nota já importada da empresa. Não use chave inédita. Para itens sem vínculo, confirme apenas compras compatíveis pelos dados da linha. A associação vale para a nota e não cria produto no catálogo. Quantidade em branco significa pendente. Marcar Confirmar copia o físico da NF-e, desmarcar restaura a entrada anterior e digitar desmarca a caixa. Confira a prévia por cliente e produto, salve o rascunho e reabra. A finalização recalcula na transação. Use nota de teste autorizada para finalizar.
 6. Sem compra compatível, registre normalmente o físico e verifique o saldo sem distribuição. Não use a quantidade cotada como recebimento.
 

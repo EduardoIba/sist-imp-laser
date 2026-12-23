@@ -22,8 +22,8 @@ O teste SQL inicia PostgreSQL em porta local temporária. Usa um subconjunto do 
 
 ## Pendência obrigatória antes da produção
 
-- [x] **Implementação local do cancelamento de reservas.** Cobertura em banco descartável para reserva aberta, fechada e parcialmente consumida.
-- [ ] **Publicar e verificar a proteção antes da produção.** O ambiente compartilhado ainda depende de autorização para a migration `20261223160000_inspection_followup.sql` e para o frontend. Não liberar produção com a versão anterior.
+- [x] **Implementação do cancelamento de reservas.** Cobertura em banco descartável para reserva aberta, fechada e parcialmente consumida.
+- [x] **Proteção publicada e verificada em homologação.** Migration `20261223160000_inspection_followup.sql` e frontend `60630df`. Bloqueio funcional resolvido em 23/12/2026. Não houve liberação de produção.
 
 ### Regras de reserva e cancelamento
 
@@ -33,7 +33,7 @@ Comprador ou Master com acesso à empresa ativa pode executar a operação. O ev
 
 O lote fechado, a reserva original, a SOL, sua prioridade, as parcelas de compra, os recebimentos e a distribuição permanecem intactos. O saldo livre volta à solicitação de origem. Continua valendo uma reserva por solicitação e lote de destino. O evento de cancelamento não cria outra solicitação.
 
-## Backlog da Feature 09
+## Backlog da Feature 09 · encerrado em homologação
 
 O saldo livre a comprar desconta compras ativas e reservas ainda comprometidas. O comprado a receber desconta entregas já distribuídas. Ocorrências ficam em seção própria de Pendências. **Comprado aguardando recebimento aceito com ressalva** por validação automatizada, sem teste manual por ausência de dados. Ver [critérios e evidências](feature-09.md).
 

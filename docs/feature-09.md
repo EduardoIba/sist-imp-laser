@@ -1,8 +1,10 @@
 # Feature 09 · Conferência após homologação
 
-## Complemento funcional de 23/12/2026 · versão local
+## Encerramento técnico em homologação · 23/12/2026
 
-Esta revisão sucede a implantação descrita abaixo. Requer a nova migration `20261223160000_inspection_followup.sql` e o frontend correspondente. Ainda não foi publicada. O servidor de desenvolvimento pode refletir arquivos da árvore local antes da aplicação da migration. Não usar as novas ações no banco compartilhado até a implantação conjunta.
+**Feature 09 encerrada com ressalva de homologação manual.** Código `60630df` na branch `feat/homologacao-integrada`. Aplicada exclusivamente a migration [20261223160000_inspection_followup.sql](../supabase/migrations/20261223160000_inspection_followup.sql) no projeto Import-Laser-NF-e (`fqippqnarynmtxwbkurx`). O nome `production` identifica na CLI a branch padrão desse ambiente compartilhado. Simulação anterior com uma migration e posterior sem pendências. De 45 para 46 versões, sem seed, alterações de roles ou Vault.
+
+### Especificação final e provas
 
 | Critério | Regra de aceite                                                                                                                                                                                                                                     | Evidência automatizada                                  |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -14,7 +16,17 @@ Esta revisão sucede a implantação descrita abaixo. Requer a nova migration `2
 
 **Aceite com ressalva.** O responsável aceitou o saldo comprado aguardando recebimento por validação automatizada. Não houve homologação manual por falta de massa. A simulação separa quatro unidades livres para comprar de quatro já compradas a receber, em duas parcelas de duas. A interface exibe o saldo por empresa, fornecedor, cliente, lote e SOL. Não há repetição manual exigida nesta etapa.
 
-**Publicação futura.** Conferir a versão 20261223090000 e a integridade histórica, aplicar a nova migration sob autorização e atualizar o frontend. Verificar permissões das RPCs e ausência de acesso direto ao registro de cancelamentos. Em falha, suspender compras e cancelamentos e corrigir preservando o cálculo líquido. Restaurar uma visão que ignore cancelamentos poderia comprometer o mesmo saldo novamente.
+### Resultado da implantação final
+
+- Antes e depois, os resumos de conteúdo das 25 tabelas originais coincidiram, incluindo as colunas de confirmação. Os 523 registros anteriores, as 20 políticas de acesso e as 45 versões históricas ficaram intactos. As 26 tabelas atuais têm RLS ativo. Nenhum acesso direto de PUBLIC, anon ou authenticated às relações privadas de reservas.
+- Foram preservadas 33 solicitações, 14 parcelas de compra, 9 alocações e 2 conferências finalizadas. Totais de 142 unidades compradas, 122 alocadas e 20 a receber em dois grupos. Nenhuma divergência de saldo, compra ou alocação órfã. A NF-e 361338 permanece finalizada com 8 linhas, 352 unidades fiscais, distribuição 117 + 5 e 4 ocorrências.
+- As funções purchase_occurrences e cancel_purchase_reservation coincidem com o SQL testado. A API negou chamadas anônimas a ambas com HTTP 401 e SQLSTATE 42501. Não havia reservas no destino. A validação de escrita, autorização por perfil, isolamento e concorrência ocorreu em PostgreSQL descartável. Uma reserva de cinco com duas compradas liberou somente três. Na disputa de compra e cancelamento, uma única operação venceu. Nenhuma gravação comercial de teste foi feita em homologação.
+- O [Vite de homologação](http://localhost:5173/) serviu os três módulos atualizados. As suítes de Conferência, Master/Vendas e Compras passaram nesse endereço com chamadas externas interceptadas. As nove suítes de regressão passaram, incluindo 36 testes fiscais. TLC aprovou cinco critérios e três verificações de compilação e testes, sem falhas. Revisão independente aprovada no mesmo código. Nenhuma consulta fiscal paga.
+- A proteção de reservas foi implantada e verificada em homologação. O bloqueio funcional da Feature 09 foi resolvido. A autorização de produção é uma decisão separada. A Feature 10 pode ser planejada em seguida e não foi iniciada.
+
+### Contingência
+
+Suspender compras, reservas e cancelamentos e conferir a última versão. Antes da implantação foram guardadas a definição e as permissões da visão reservation_balances. Para conter uma falha após a aplicação, restringir as novas RPCs por migração compensatória autorizada e preservar tabela, eventos e auditoria. Sem cancelamentos, o frontend anterior `d4954bf` é compatível com as colunas originais. Se já houver liberações, manter o cálculo líquido e corrigir adiante. Restaurar uma visão que ignore cancelamentos poderia comprometer o mesmo saldo novamente. Reconciliar as parcelas e repetir as provas antes de retomar gravações.
 
 ## Diagnóstico e desenho
 
@@ -38,7 +50,7 @@ Antes, a RPC gravava diretamente ao finalizar. Agora save_inspection salva rascu
 | T18–T19            | node scripts/check-purchases-ui.mjs                                           | PDF sintético, rateio 4 + 106 ajustado para 3 + 107, extra sem confirmação automática                                                  |
 | T21 e complementos | node scripts/check-master-sales-ui.mjs e node scripts/check-regression-ui.mjs | Histórico por empresa, relatórios por setor, saldo por SOL, login, importação e larguras de 320 a 1920 px                              |
 
-## Implantação de 23/12/2026 e reversão
+## Histórico da primeira implantação de 23/12/2026 e reversão
 
 Destino confirmado pelo README, registro da implantação anterior, configuração do Vite, CLI e nota de referência. Import-Laser-NF-e é o projeto compartilhado de desenvolvimento e homologação. A CLI identifica a branch padrão como `production`. Não havia branch de prévia nem finalização ativa. A simulação encontrou apenas `20261223090000_inspection_review.sql`. Aplicada sem seed, atualização de roles ou Vault. O histórico passou de 44 para 45 versões, sem pendências.
 
@@ -51,7 +63,7 @@ Para reversão, suspender finalizações. Preservar colunas, planos e auditoria.
 
 ## Aceite dirigido em homologação
 
-Atualizar a página e entrar como Master ou Conferente. Selecionar a empresa recebedora. Na implantação não havia NF-e validada em aberto. Executar os três primeiros passos sem gravar alterações. Para os demais, reservar uma nota de teste aberta com compras compatíveis, sem adquirir XML, alterar o lote 3 ou reutilizar a nota finalizada.
+Roteiro histórico da primeira implantação. Não há novos testes manuais exigidos para encerrar a Feature 09. Para referência, entrar como Master ou Conferente. Selecionar a empresa recebedora. Na implantação não havia NF-e validada em aberto. Executar os três primeiros passos sem gravar alterações. Para os demais, reservar uma nota de teste aberta com compras compatíveis, sem adquirir XML, alterar o lote 3 ou reutilizar a nota finalizada.
 
 | Tela                                             | Ação                                                                                                  | Resultado esperado                                                                                                      |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -64,4 +76,4 @@ Atualizar a página e entrar como Master ou Conferente. Selecionar a empresa rec
 
 ## Limites do aceite
 
-A simulação não certifica o provedor, a assinatura dos XMLs nem o ambiente de produção. As responsabilidades do cadastro fiscal e os relatórios por setor permanecem inalterados. O roteiro anterior é referência da versão publicada. O complemento local encerra o escopo funcional solicitado. Implantação, verificação de integridade no destino e liberação operacional continuam separadas. A revisão visual global permanece fora do escopo.
+A simulação não certifica o provedor, a assinatura dos XMLs nem o ambiente de produção. As responsabilidades do cadastro fiscal e os relatórios por setor permanecem inalterados. A revisão visual global permanece fora do escopo.

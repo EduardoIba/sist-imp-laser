@@ -1,8 +1,8 @@
 # Import Laser | Continuidade do desenvolvimento
 
-**23/12/2026 · Encerramento local da Feature 09.** Ver [regras e evidências](feature-09.md). Agrupamento, centralização em Compras e cancelamento de reservas implementados. Próxima ação operacional sob autorização é implantar `20261223160000_inspection_followup.sql` e o frontend juntos. Não liberar produção antes da verificação no destino. Saldo a receber aceito com ressalva por automação, sem teste manual. Feature 10 não iniciada.
+**23/12/2026 · Feature 09 encerrada em homologação.** Código `60630df`, branch `feat/homologacao-integrada`. O [frontend local](http://localhost:5173/) e as 46 versões do Supabase estão sincronizados até `20261223160000_inspection_followup.sql`. Agrupamento por item, ocorrências em Compras → Pendências e cancelamento de reservas validados. [Especificação, provas e contingência](feature-09.md).
 
-**Versão anterior de 23/12/2026 · [Feature 09](feature-09.md)** implantada em homologação. Banco com 45 versões, frontend local em http://localhost:5173/. Iniciar o aceite pelo histórico da NF-e 361338, somente leitura. Preservar o lote 3. O cancelamento de reservas bloqueia a produção.
+Os 523 registros anteriores permaneceram intactos. Preservar o lote 3 e a NF-e 361338. Saldo comprado a receber aceito mediante automação, sem teste manual por falta de massa na rodada original. Não há repetição manual exigida. A próxima etapa poderá ser o planejamento da Feature 10, ainda não iniciada. Nenhuma implantação em produção foi autorizada.
 
 Revisão de 18/12/2026 · [PR #7](https://github.com/EduardoIba/sist-imp-laser/pull/7) · base `main` em `1457238` · código revisado em `f3d0451`.
 
@@ -70,7 +70,7 @@ O menu restringe a navegação. A autorização efetiva depende também das pol�
 
 ## Supabase e integridade
 
-Projeto de homologação Import-Laser-NF-e, ref `fqippqnarynmtxwbkurx`. O CLI identifica a branch principal como production. A autorização anterior foi específica para as migrations já aplicadas. Nesta revisão houve somente leituras. As 37 versões locais coincidiram com `supabase_migrations.schema_migrations` em 18/12. Isso confere versões, sem comparar todo o DDL. Use `supabase/migrations` em ordem cronológica para novos ambientes. O arquivo docs/database/schema.sql é histórico. Não reaplique migrations no projeto compartilhado.
+Projeto de homologação Import-Laser-NF-e, ref `fqippqnarynmtxwbkurx`. O CLI identifica a branch principal como production. A autorização mais recente cobriu exclusivamente a migration de encerramento da Feature 09. Historicamente, as 37 versões locais coincidiram com `supabase_migrations.schema_migrations` em 18/12. Isso confere versões, sem comparar todo o DDL. Use `supabase/migrations` em ordem cronológica para novos ambientes. O arquivo docs/database/schema.sql é histórico. Não reaplique migrations no projeto compartilhado.
 
 | Versão da PR já aplicada | Efeito                                                               |
 | ------------------------ | -------------------------------------------------------------------- |

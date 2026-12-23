@@ -1,5 +1,12 @@
 # Histórico funcional do Import Laser
 
+## 23/12/2026 · Feature 09 encerrada em homologação
+
+- Aplicada `20261223160000_inspection_followup.sql` no Import-Laser-NF-e. Frontend `60630df` ativo no Vite de homologação. As 46 migrations estão sincronizadas.
+- Validados o agrupamento fiscal, a centralização das ocorrências em Compras e o cancelamento auditado do saldo reservado. A implantação preservou 523 registros, 20 políticas e as duas conferências finalizadas. RLS ativo nas 26 tabelas.
+- As nove suítes de regressão passaram. Escrita e concorrência foram testadas em banco isolado. O saldo comprado a receber mantém aceite automatizado com ressalva, sem teste manual. [Resultado técnico e limites](feature-09.md).
+- Bloqueio funcional do cancelamento de reservas resolvido. Produção não autorizada. Feature 10 não iniciada.
+
 ## 23/12/2026 · Encerramento funcional da Feature 09 em código local
 
 - Conferência agrupa motivos por item fiscal, mostra código, descrição e diferença e concilia o histórico com a prévia.
