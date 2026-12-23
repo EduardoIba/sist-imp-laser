@@ -567,6 +567,17 @@ try {
   await button('Confirmar').click();
   await rowA.getByText('Saldo a comprar: 0').waitFor();
   assert.equal(purchases.length, 6);
+  assert.deepEqual(
+    requests.map((r) => r.purchased_quantity),
+    [5, 5, 5],
+  );
+  assert.equal(
+    purchases.slice(-4).every((line) => line.bulk),
+    true,
+  );
+  assert.equal(purchases[0].bulk, false);
+  assert.ok(await button('Registrar todas as compras').isDisabled());
+  console.log('LOT-14 regressão integrada de compras individuais e em massa com saldos esgotados');
   console.log('LOT-03 LOT-04 LOT-05 LOT-07 LOT-08 LOT-12 individual, selecionados e todas');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(-700));
