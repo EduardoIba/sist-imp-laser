@@ -1,13 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ROLE } from '../../shared/auth/roles.js';
 
-async function loadAlerts(api) {
-  return api.select('occurrences', {
-    select: 'id,description,status,resolution_notes',
-    order: 'created_at.desc',
-  });
-}
-
 async function loadSupplierNames(api) {
   const rows = await api.select('suppliers', {
     select: 'legal_name',
@@ -39,13 +32,11 @@ export function usePurchaseCloudData(api, session, role, activeArea, setError, s
         const result = [ROLE.INSPECTOR, ROLE.SELLER].includes(role)
           ? null
           : await api.rpc('load_buyer_workspace');
-        const [alerts, suppliers] = result
-          ? await Promise.all([loadAlerts(api), loadSupplierNames(api)])
-          : [[], null];
+        const suppliers = result ? await loadSupplierNames(api) : null;
         if (!active) return;
         revision.current = result?.revision;
         supplierNames.current = suppliers;
-        setWorkspace(result ? { ...result.data, alerts, suppliers } : null);
+        setWorkspace(result ? { ...result.data, suppliers } : null);
         setReady(true);
       } catch (failure) {
         if (active) setError(failure.message);
@@ -62,22 +53,22 @@ export function usePurchaseCloudData(api, session, role, activeArea, setError, s
   useEffect(() => {
     if (!session || !workspace || activeArea !== 'buyer') return undefined;
     let active = true;
-    async function refreshAlerts() {
+    async function refreshSuppliers() {
       try {
-        const [alerts, suppliers] = await Promise.all([loadAlerts(api), loadSupplierNames(api)]);
+        const suppliers = await loadSupplierNames(api);
         if (active) {
           supplierNames.current = suppliers;
-          setWorkspace((previous) => previous && { ...previous, alerts, suppliers });
+          setWorkspace((previous) => previous && { ...previous, suppliers });
         }
       } catch (failure) {
         if (active) setError(failure.message);
       }
     }
-    window.addEventListener('focus', refreshAlerts);
-    refreshAlerts();
+    window.addEventListener('focus', refreshSuppliers);
+    refreshSuppliers();
     return () => {
       active = false;
-      window.removeEventListener('focus', refreshAlerts);
+      window.removeEventListener('focus', refreshSuppliers);
     };
   }, [api, session, activeArea, Boolean(workspace), setError, screen]);
 
@@ -103,26 +94,14 @@ export function usePurchaseCloudData(api, session, role, activeArea, setError, s
       const next = {
         ...result.data,
         activeBatchId,
-        alerts,
         suppliers: supplierNames.current ?? result.data.suppliers,
       };
-      setWorkspace((current) => ({ ...next, alerts: current?.alerts || alerts }));
+      setWorkspace(next);
       return next;
     } finally {
       saving.current = false;
     }
   }
 
-  async function resolve(target, justification) {
-    setError('');
-    try {
-      await api.rpc('resolve_occurrence', { target, justification });
-      const alerts = await loadAlerts(api);
-      setWorkspace((previous) => ({ ...previous, alerts }));
-    } catch (failure) {
-      setError(failure.message);
-    }
-  }
-
-  return { workspace, loading, ready, saveBuyer, resolve };
+  return { workspace, loading, ready, saveBuyer };
 }

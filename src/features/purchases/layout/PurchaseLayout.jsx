@@ -3,9 +3,8 @@ import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
 import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
 import Sidebar from '@/features/navigation/Sidebar.jsx';
-import { canRoleAccessScreen, SCREEN } from '@/features/navigation/screens.js';
+import { SCREEN } from '@/features/navigation/screens.js';
 import { useSidebarNavigation } from '@/features/navigation/use-sidebar-navigation.js';
-import BuyerReceivingAlerts from '@/features/receiving/components/BuyerReceivingAlerts.jsx';
 import WorkspacePageHeader from '@/components/WorkspacePageHeader.jsx';
 import React from 'react';
 import { usePurchases } from '../workspace/PurchasesProvider.jsx';
@@ -18,20 +17,16 @@ const filterScreens = new Set([
 ]);
 
 export default function PurchaseLayout({ title, beforeFilters, children }) {
-  const { screen, setActiveScreen, navigateTo, role } = useSidebarNavigation();
-  const receivingReports = canRoleAccessScreen(role, SCREEN.RECEIVING_REPORTS);
+  const { screen, setActiveScreen } = useSidebarNavigation();
   const {
     requestsView,
     boot,
-    api,
-    company,
     setSelectedIds,
     setOrderGroups,
     setEditing,
     setForm,
     empty,
     sessionError,
-    occurrences,
     period,
     setPeriod,
     supplier,
@@ -84,17 +79,6 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
               </div>
             )}
           </WorkspacePageHeader>
-          {api && company && (
-            <BuyerReceivingAlerts
-              api={api}
-              reportsLabel={
-                receivingReports ? 'Ver relatórios de conferência' : 'Ver relatórios de compras'
-              }
-              onOpenReports={() =>
-                navigateTo(receivingReports ? SCREEN.RECEIVING_REPORTS : SCREEN.BUYER_REPORTS)
-              }
-            />
-          )}
           {beforeFilters}
           {sessionError && <SonnerAlert message={sessionError} />}
           {filterScreens.has(screen) &&
@@ -133,7 +117,6 @@ export default function PurchaseLayout({ title, beforeFilters, children }) {
               </div>
             )}
           {children}
-          {occurrences}
         </main>
       </div>
     </div>

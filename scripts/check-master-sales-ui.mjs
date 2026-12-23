@@ -43,6 +43,22 @@ try {
       ]);
     if (name === 'load_buyer_workspace')
       return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
+    if (name === 'purchase_occurrences')
+      return reply([
+        {
+          id: 'oc',
+          company_id: body.target_company,
+          invoice_number: '43',
+          product_name: 'Tinta teste',
+          product_code: 'FISCAL-09',
+          supplier_name: 'Fornecedor',
+          quantity: 2,
+          description: 'Falta física',
+          status: 'open',
+          destinations: [{ customer: 'Cliente fiscal', batch: 27, code: 'SOL-000111' }],
+        },
+        { id: 'oc2', company_id: 'outra', description: 'Fora de escopo' },
+      ]);
     if (name === 'receiving_details')
       return reply([
         {
@@ -285,6 +301,12 @@ try {
   const rowA = page.locator('li').filter({ hasText: 'Produto A' }).last();
   assert.match(await rowA.innerText(), /Saldo a comprar: 3/);
   assert.ok(await rowA.getByRole('button', { name: 'Registrar compra' }).isEnabled());
+  assert.equal(
+    await page
+      .getByText(/Ocorrências de conferência|Alertas de conferência ativos|FISCAL-09/)
+      .count(),
+    0,
+  );
   const quick = rowA.getByLabel('Usar saldo e referência');
   const amount = rowA.getByLabel('Quantidade comprada');
   assert.equal(await amount.isVisible(), false);
@@ -416,7 +438,15 @@ try {
   console.log('HOM-01 sidebar uniforme nos quatro setores e largura móvel');
   await page.goto(base + 'pendencias-compras');
   await page.getByText(/SOL-000111 · Lote 27 · A receber 4/).waitFor();
-  console.log('F09-23');
+  await page.getByText(/FISCAL-09 · Tinta teste · Fornecedor · NF-e 43/).waitFor();
+  await page.getByText(/Cliente fiscal · Lote 27 · SOL-000111/).waitFor();
+  assert.equal(await page.getByText(/Fora de escopo/).count(), 0);
+  const filterAlerts = page.getByLabel('Pesquisar', { exact: true }).first();
+  await filterAlerts.fill('inexistente');
+  assert.equal(await page.getByText(/FISCAL-09/).count(), 0);
+  await filterAlerts.fill('');
+  await page.getByText(/FISCAL-09/).waitFor();
+  console.log('END-02 END-05 F09-23');
   await page.getByText(/Saldo total a comprar 2/).waitFor();
   assert.equal(await page.getByText('Produto B', { exact: true }).count(), 0);
   await rowA.getByText('Reservar saldo em outro fornecedor').click();

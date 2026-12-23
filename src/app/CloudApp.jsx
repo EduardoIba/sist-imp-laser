@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router';
-import { Occurrences } from '../features/receiving/components/ReceivingShared.jsx';
 import ReceivingScreen from '../features/receiving/screens/index.jsx';
 import { ReceivingProvider } from '../features/receiving/workspace/ReceivingProvider.jsx';
 import LoginScreen from '../features/auth/LoginScreen.jsx';
@@ -100,7 +99,6 @@ function AuthenticatedCloudApp({ api, session, error, setError, companyContext }
     loading: workspaceLoading,
     ready: workspaceReady,
     saveBuyer,
-    resolve,
   } = usePurchaseCloudData(api, session, role, workspaceArea, setError, screen);
 
   useEffect(() => {
@@ -168,7 +166,6 @@ function AuthenticatedCloudApp({ api, session, error, setError, companyContext }
       cloudData={workspace}
       saveCloud={saveBuyer}
       sessionError={error}
-      occurrences={<Occurrences alerts={workspace.alerts || []} onResolve={resolve} />}
       company={activeCompany}
       companyOptions={companies}
       onCompanyChange={selectCompany}

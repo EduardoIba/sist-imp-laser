@@ -1,3 +1,4 @@
+import BuyerReceivingAlerts from '../../receiving/components/BuyerReceivingAlerts.jsx';
 import { readPages } from '../../receiving/workspace/pagination.js';
 import OrderMessages from './OrderMessages.jsx';
 import { quoteMessage, availableBalance } from '../domain/quoteMessage.js';
@@ -330,6 +331,14 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                       </p>
                     ))}
         </section>
+      )}
+      {isPending && (
+        <BuyerReceivingAlerts
+          key={company.company_id}
+          api={api}
+          companyId={company.company_id}
+          query={query}
+        />
       )}
       {mode !== 'overview' && (
         <>

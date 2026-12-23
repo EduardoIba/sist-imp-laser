@@ -2,13 +2,36 @@ import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import React from 'react';
 
-export function Occurrences({ alerts, onResolve }) {
+export function Occurrences({ alerts, onResolve, saving }) {
   return (
     <section className="mb-5 min-w-0 [overflow-wrap:anywhere] rounded-[15px] border border-[#e6ebf2] bg-white p-[23px] shadow-[0_5px_20px_#233d6410]">
       <h2 className="mb-5 text-[17px] font-semibold">Ocorrências de conferência</h2>
       {!alerts.length && <p className="text-sm text-gray-400">Nenhuma ocorrência registrada.</p>}
       {alerts.map((alert) => (
-        <div key={alert.id} className="min-w-0">
+        <div key={alert.id} className="min-w-0 border-t py-3">
+          <strong>
+            {[
+              alert.product_code,
+              alert.product_name,
+              alert.supplier_name,
+              'NF-e ' + alert.invoice_number,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </strong>
+          {alert.quantity != null && (
+            <p>
+              Quantidade da ocorrência{' '}
+              {Number(alert.quantity).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}
+            </p>
+          )}
+          {(alert.destinations ?? []).map((d, index) => (
+            <p key={index}>
+              {[d.customer, d.batch != null && 'Lote ' + d.batch, d.code]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          ))}
           <p>
             {alert.description} · {alert.status === 'resolved' ? 'Resolvida' : 'Em aberto'}
           </p>
@@ -29,7 +52,10 @@ export function Occurrences({ alerts, onResolve }) {
                   required
                 />
               </label>
-              <Button className="min-h-[42px] rounded-lg border border-[#d6deeb] bg-white px-[14px] py-2.5 font-semibold text-[#34445b] hover:bg-[#f5f8fc]">
+              <Button
+                disabled={saving}
+                className="min-h-[42px] rounded-lg border border-[#d6deeb] bg-white px-[14px] py-2.5 font-semibold text-[#34445b] hover:bg-[#f5f8fc]"
+              >
                 Registrar resolução
               </Button>
             </form>

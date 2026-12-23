@@ -203,6 +203,17 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
     actor,
   );
   console.log('F09-10 F09-12 F09-13 F09-14 F09-16 concorrência, confirmação e proteção de RPC');
+  const occurrences = (client, companyId) =>
+    client.query('select * from purchase_occurrences($1)', [companyId]);
+  await assert.rejects(occurrences(inspector, company), { code: '42501' });
+  await assert.rejects(occurrences(purchases, id()), { code: '42501' });
+  const alert = (await occurrences(purchases, company)).rows[0];
+  assert.equal(alert.invoice_number, '42');
+  assert.equal(alert.product_code, '12761');
+  assert.equal(Number(alert.quantity), 2);
+  assert.equal(alert.destinations.length, 2);
+  assert.ok(alert.destinations.every((d) => d.customer && d.batch && /^SOL-/.test(d.code)));
+  console.log('END-02 ocorrência por empresa, destinos comprovados e perfil');
   const dist = (await inspector.query('select * from distribution_items order by customer_name'))
     .rows;
   assert.deepEqual(

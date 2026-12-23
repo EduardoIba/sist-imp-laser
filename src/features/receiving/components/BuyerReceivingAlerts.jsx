@@ -1,93 +1,79 @@
-import { Button } from '@/components/ui/button.jsx';
-import { SonnerAlert } from '@/components/ui/sonner-alert.jsx';
-import React, { useEffect, useState } from 'react';
-import { CircleAlert } from 'lucide-react';
-import { date, noteLabel } from '../domain/receivingReports.js';
+import React, { useEffect, useState, useRef } from 'react';
+import { readPages } from '../workspace/pagination.js';
+import { normalizeProductText } from '@/shared/domain/productIdentity.js';
+import { Occurrences } from './ReceivingShared.jsx';
 
-const textButtonClassName =
-  'inline-flex shrink-0 items-center justify-center gap-[7px] border-0 bg-transparent px-0 py-[5px] text-[13px] font-semibold text-[#075fcf] hover:underline';
-
-export default function BuyerReceivingAlerts({ api, onOpenReports, reportsLabel }) {
-  const [alerts, setAlerts] = useState([]);
-  const [notes, setNotes] = useState(new Map());
+export default function BuyerReceivingAlerts({ api, companyId, query }) {
+  const [alerts, setAlerts] = useState(null);
   const [error, setError] = useState('');
-
+  const [saving, setSaving] = useState(false);
+  const reload = useRef(null);
   useEffect(() => {
-    let active = true;
+    let revision = 0;
     async function load() {
+      const current = ++revision;
       try {
-        const rows = await api.select('occurrences', {
-          status: 'eq.open',
-          order: 'created_at.desc,id',
-          limit: 5,
-        });
-        const invoiceIds = [...new Set(rows.map((row) => row.invoice_id))];
-        const invoices = invoiceIds.length
-          ? await api.select('invoices', {
-              id: 'in.(' + invoiceIds.join(',') + ')',
-              select: 'id,invoice_number,series,access_key,issued_at',
-            })
-          : [];
-        if (!active) return;
-        setAlerts(rows);
-        setNotes(new Map(invoices.map((note) => [note.id, note])));
-        setError('');
-      } catch (failure) {
-        if (active) setError(failure.message);
+        const data = await readPages((page) =>
+          api.rpc(
+            'purchase_occurrences',
+            { target_company: companyId },
+            { ...page, order: 'created_at.desc,id' },
+          ),
+        );
+        if (current === revision) setAlerts(data.filter((row) => row.company_id === companyId));
+      } catch {
+        if (current === revision) setAlerts(false);
       }
     }
+    reload.current = load;
     load();
-    const refresh = window.setInterval(load, 60000);
+    const timer = setInterval(load, 60000);
+    window.addEventListener('focus', load);
     return () => {
-      active = false;
-      window.clearInterval(refresh);
+      revision++;
+      reload.current = null;
+      clearInterval(timer);
+      window.removeEventListener('focus', load);
     };
-  }, [api]);
+  }, [api, companyId]);
 
-  if (!alerts.length && !error) return null;
+  async function resolve(target, justification) {
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await api.rpc('resolve_occurrence', { target, justification });
+      await reload.current?.();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  if (alerts === null) return <p>Carregando ocorrências…</p>;
+  if (alerts === false)
+    return (
+      <p role="alert">
+        Falha ao carregar ocorrências.{' '}
+        <button onClick={() => reload.current?.()}>Tentar novamente</button>
+      </p>
+    );
+  const visible = alerts.filter((a) =>
+    normalizeProductText(
+      [
+        a.invoice_number,
+        a.supplier_name,
+        a.product_name,
+        a.product_code,
+        a.description,
+        ...(a.destinations ?? []).flatMap((d) => [d.customer, d.code, d.batch]),
+      ].join(' '),
+    ).includes(query),
+  );
   return (
-    <section
-      className="min-w-0 rounded-[14px] border border-slate-200 bg-white p-5 shadow-sm"
-      aria-label="Alertas ativos de conferência"
-    >
-      <div className="flex items-center gap-3 max-[640px]:flex-wrap max-[640px]:items-start">
-        <CircleAlert size={18} />
-        <div className="min-w-0 flex-1">
-          <h2 className="m-0 text-base font-semibold">
-            {error ? 'Não foi possível carregar os alertas' : 'Alertas de conferência ativos'}
-          </h2>
-          {!error && (
-            <p className="m-0 text-sm text-slate-500">
-              {alerts.length} ocorrência(s) aguardando análise de Compras.
-            </p>
-          )}
-        </div>
-        {!error && (
-          <Button className={textButtonClassName} onClick={onOpenReports}>
-            {reportsLabel}
-          </Button>
-        )}
-      </div>
-      {error ? (
-        <SonnerAlert message={error} />
-      ) : (
-        <ul className="mt-3.5 grid list-none gap-2 p-0">
-          {alerts.map((alert) => {
-            const note = notes.get(alert.invoice_id);
-            return (
-              <li
-                className="flex justify-between gap-4 border-t border-slate-200 pt-2 max-[640px]:flex-col max-[640px]:gap-1"
-                key={alert.id}
-              >
-                <span>{alert.description}</span>
-                <small className="whitespace-nowrap text-slate-500">
-                  {note ? noteLabel(note) : 'NF-e'} · {date(alert.created_at)}
-                </small>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+    <>
+      {error && <p role="alert">{error}</p>}
+      <Occurrences alerts={visible} onResolve={resolve} saving={saving} />
+    </>
   );
 }
