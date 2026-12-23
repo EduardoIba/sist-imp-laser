@@ -65,6 +65,7 @@ export default function Distribution({ rows, completed, estimate }) {
                 <span className="text-[#075fcf]">
                   {row.batch_sequence ? batchLabel(row.batch_sequence) + ' · ' : ''}
                   {row[other]}
+                  {row.request_code && ' · ' + row.request_code}
                 </span>
                 <strong>{number.format(row.allocated_quantity)}</strong>
               </li>

@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog.jsx';
 import { inspectPlan, physicalValid, unitary } from '../../../domain/inspectionPlan.js';
 import Exceptions from './Exceptions.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -10,13 +11,7 @@ import { ChevronDown, Download } from 'lucide-react';
 import Badge from '../../shared/reports/components/Badge.jsx';
 import Stat from '../../shared/reports/components/Stat.jsx';
 import { noteLabel } from '../../../domain/receivingReports.js';
-import {
-  localCandidates,
-  physicalBalance,
-  checkedQuantity,
-  number,
-  previewDistribution,
-} from '../../../domain/receivingWorkflow.js';
+import { localCandidates, physicalBalance, number } from '../../../domain/receivingWorkflow.js';
 import Distribution from './Distribution.jsx';
 import ReceivingPageHeader from '../../../layout/ReceivingPageHeader.jsx';
 
@@ -40,6 +35,8 @@ export default function Inspection({
   alerts,
   busy,
   change,
+  review,
+  setReview,
   save,
   download,
   userId,
@@ -56,7 +53,15 @@ export default function Inspection({
     rows: suggested,
     issues,
     estimate,
-  } = inspectPlan(items, pending, products, note.supplier_id, completed ? rows : null);
+  } = inspectPlan(
+    items,
+    completed ? (note.inspection?.confirmed_plan?.balances ?? []) : pending,
+    products,
+    note.supplier_id,
+    completed ? rows : null,
+  );
+  const confirmation =
+    review && inspectPlan(items, review.balances, products, note.supplier_id, review.rows);
   const definitions = new Map(products.map((product) => [product.id, product]));
   const mismatch = (item) => {
     const product = definitions.get(item.productId);
@@ -106,6 +111,11 @@ export default function Inspection({
           </Button>
         </div>
       </section>
+      {completed && (
+        <p role="status">
+          Esta NF-e já foi conferida e finalizada. Disponível apenas para consulta.
+        </p>
+      )}
       {locked && (
         <div className="mt-[18px] rounded-lg bg-[#e7effe] px-4 py-[13px] text-[13px] text-[#234f90]">
           Esta conferência está atribuída a outro usuário. A visualização está disponível.
@@ -366,6 +376,36 @@ export default function Inspection({
           </div>
         )}
       </form>
+      {confirmation && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReview(null);
+          }}
+        >
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogTitle>Revisar conferência</DialogTitle>
+            <DialogDescription>
+              Confira os destinos e saldos antes de gravar. A finalização é definitiva.
+            </DialogDescription>
+            <Distribution rows={confirmation.rows} />
+            <Exceptions issues={confirmation.issues} note={note} />
+            {review.alerts.map((alert, i) => (
+              <p key={i}>{alert.description}</p>
+            ))}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="outline" onClick={() => setReview(null)}>
+                Cancelar
+              </Button>
+              <Button disabled={busy} onClick={() => save(true, review)}>
+                {confirmation.issues.length || review.alerts.length
+                  ? 'Finalizar mesmo assim'
+                  : 'Confirmar finalização'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }

@@ -24,6 +24,7 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
   const [selected, setSelected] = useState(null);
   const [items, setItems] = useState([]);
   const [distribution, setDistribution] = useState([]);
+  const [review, setReview] = useState(null);
   const [dirty, setDirty] = useState(false);
 
   async function open(note) {
@@ -38,19 +39,29 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
       }),
       current.select('receiving_inspections', {
         ...filter,
-        select: 'status,inspector_id,completed_at,local_links',
+        select: 'status,inspector_id,completed_at,local_links,confirmed_plan',
       }),
     ]);
     const byItem = new Map(saved.map((row) => [row.invoice_item_id, row]));
     setItems(
       original.map((item) => {
         const previous = byItem.get(item.id);
+        const productId = previous ? previous.product_id || '' : item.product_id || '';
+        const links = inspections[0]?.local_links?.[item.id];
+        const match =
+          note.status === 'received'
+            ? { ...item, localRequests: links ?? [] }
+            : associate(
+                { ...item, productId, company_id: note.company_id },
+                pending,
+                note.supplier_id,
+              );
         return {
-          ...item,
-          ...(note.status === 'received' || previous || inspections[0]?.local_links?.[item.id]
-            ? { localRequests: inspections[0]?.local_links?.[item.id] ?? [] }
-            : associate({ ...item, company_id: note.company_id }, pending, note.supplier_id)),
-          productId: previous ? previous.product_id || '' : item.product_id || '',
+          ...match,
+          productId,
+          ...(links && (match.ambiguous || !match.localRequests.length)
+            ? { localRequests: links }
+            : {}),
           received: previous ? String(previous.received_quantity) : '',
           notes: previous?.notes || '',
           substitutionDecision: previous?.substitution_decision || '',
@@ -58,6 +69,7 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
         };
       }),
     );
+    setReview(null);
     setDistribution(allocations);
     setDirty(false);
     setSelected({ ...note, inspection: inspections[0], canOverride: role === ROLE.ADMINISTRATOR });
@@ -74,7 +86,8 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
     setSelected(null);
   }, []);
 
-  function save(complete) {
+  function save(complete, approved = null) {
+    setReview(null);
     run(async () => {
       const filled = items.filter((item) => item.received !== '');
       if (complete && filled.length !== items.length)
@@ -104,7 +117,7 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
             undecidedSubstitution.description +
             '.',
         );
-      await apiRef.current.rpc('save_inspection', {
+      const payload = {
         note_id: selected.id,
         items: items
           .filter(
@@ -121,8 +134,35 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
             notes,
             substitutionDecision,
           })),
-        complete,
-      });
+      };
+      if (complete) {
+        const result = await apiRef.current.rpc('review_inspection', { ...payload, approved });
+        if (result.refresh) {
+          const next = await loadLists();
+          setItems(
+            items.map((item) => {
+              if (item.productId) return item;
+              const match = associate(item, next.pending, selected.supplier_id);
+              return match.ambiguous
+                ? {
+                    ...match,
+                    localRequests: item.localRequests.filter((id) =>
+                      next.pending.some(
+                        (r) => r.request_id === id && r.supplier_id === selected.supplier_id,
+                      ),
+                    ),
+                  }
+                : match;
+            }),
+          );
+          setFeedback('Os saldos mudaram. Revise a distribuição e confirme novamente.');
+          return;
+        }
+        if (!result.saved) {
+          setReview(result.plan);
+          return;
+        }
+      } else await apiRef.current.rpc('save_inspection', { ...payload, complete: false });
       setDirty(false);
       const note = complete ? { ...selected, status: 'received' } : selected;
       setSelected(note);
@@ -148,6 +188,8 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
   }
 
   return {
+    review,
+    setReview,
     selected,
     items,
     setItems,

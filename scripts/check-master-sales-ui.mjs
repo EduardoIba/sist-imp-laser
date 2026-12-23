@@ -43,6 +43,20 @@ try {
       ]);
     if (name === 'load_buyer_workspace')
       return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
+    if (name === 'receiving_details')
+      return reply([
+        {
+          company_id: body.target_company,
+          request_id: 'R1',
+          supplier_id: 's',
+          product_name: 'Toner',
+          supplier_name: 'Master',
+          customer_name: 'Cliente',
+          request_code: 'SOL-000111',
+          batch_sequence: 27,
+          pending_quantity: 4,
+        },
+      ]);
     if (name === 'purchase_followup') {
       const row = requests.find((r) => r.id === body.target);
       if (body.vendor)
@@ -401,6 +415,8 @@ try {
   await page.setViewportSize({ width: 1366, height: 800 });
   console.log('HOM-01 sidebar uniforme nos quatro setores e largura móvel');
   await page.goto(base + 'pendencias-compras');
+  await page.getByText(/SOL-000111 · Lote 27 · A receber 4/).waitFor();
+  console.log('F09-23');
   await page.getByText(/Saldo total a comprar 2/).waitFor();
   assert.equal(await page.getByText('Produto B', { exact: true }).count(), 0);
   await rowA.getByText('Reservar saldo em outro fornecedor').click();

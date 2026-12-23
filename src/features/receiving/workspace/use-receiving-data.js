@@ -50,9 +50,9 @@ export function useReceivingData({ api, company }) {
       }),
       readPages((page) =>
         current.rpc(
-          'receiving_pending_requests',
+          'receiving_details',
           { target_company: company.company_id },
-          { ...page, order: 'batch_sequence,created_at,request_id' },
+          { ...page, order: 'batch_sequence,created_at,request_id,supplier_id' },
         ),
       ),
       selectAll(current, 'invoice_items', { select: 'invoice_id,invoiced_quantity' }),

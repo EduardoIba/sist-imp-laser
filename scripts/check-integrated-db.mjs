@@ -100,12 +100,22 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
     "insert into invoice_items(id,invoice_id,item_number,supplier_product_code,description,unit,invoiced_quantity,unit_price,total_amount) values($1,$2,1,'12761','Tinta X-Full C/ L504/544 Black 70ml','UN',10,2,20)",
     [line, note],
   );
+  const review = async (db, key, rows, approved = null) =>
+    (
+      await db.query('select review_inspection($1,$2,$3) result', [
+        key,
+        JSON.stringify(rows),
+        approved,
+      ])
+    ).rows[0].result;
   const save = (links, received, complete = false, db = inspector) =>
-    db.query('select save_inspection($1,$2,null,$3) id', [
-      note,
-      JSON.stringify([{ id: line, localRequests: links, received }]),
-      complete,
-    ]);
+    complete
+      ? review(db, note, [{ id: line, localRequests: links, received }])
+      : db.query('select save_inspection($1,$2,null,$3) id', [
+          note,
+          JSON.stringify([{ id: line, localRequests: links, received }]),
+          complete,
+        ]);
   await assert.rejects(save(requests, 8), /incompatível/);
   await assert.rejects(save([], 8, false, purchases), { code: '42501' });
   await assert.rejects(inspector.query('select * from receiving_pending_requests($1)', [id()]), {
@@ -130,6 +140,13 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
       false,
     );
   }
+  await q('update invoice_items set invoiced_quantity=3 where id=$1', [line]);
+  const capped = await save(links, 4, true);
+  assert.deepEqual(
+    capped.plan.rows.map((r) => Number(r.allocated_quantity)),
+    [3],
+  );
+  await q('update invoice_items set invoiced_quantity=10 where id=$1', [line]);
   await save(links, '');
   assert.deepEqual(
     (await inspector.query('select local_links from receiving_inspections')).rows[0].local_links[
@@ -138,8 +155,46 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
     links,
   );
   assert.equal((await inspector.query('select * from inspection_items')).rowCount, 0);
+  for (const received of ['1.5', '-1', 'NaN', '3e0'])
+    await assert.rejects(save(links, received), /Quantidade/);
   await save(links, 8);
-  await Promise.all([save(links, 8, true), save(links, 8, true, await connect(actor))]);
+  await assert.rejects(
+    inspector.query("select save_inspection($1,'[]',null,true)", [note]),
+    /confirmação/,
+  );
+  await assert.rejects(inspector.query('select finalize_inspection($1)', [id()]), {
+    code: '42501',
+  });
+  const input = [{ id: line, localRequests: links, received: 8 }];
+  const preview = await save(links, 8, true);
+  assert.equal(preview.saved, false);
+  assert.equal((await q('select * from allocations')).rowCount, 0);
+  assert.equal(
+    (await review(inspector, note, input, { ...preview.plan, balances: [] })).refresh,
+    true,
+  );
+  const changed = await review(inspector, note, input, { ...preview.plan, rows: [] });
+  assert.equal(changed.saved, false);
+  assert.deepEqual(changed.plan, preview.plan);
+  const other = id();
+  await q('insert into auth.users(id) values($1)', [other]);
+  await q("insert into user_profiles(id,full_name,role) values($1,'Outro','conferente')", [other]);
+  await q('insert into company_memberships(user_id,company_id,granted_by) values($1,$2,$3)', [
+    other,
+    company,
+    buyer,
+  ]);
+  await assert.rejects(review(await connect(other), note, input, preview.plan), { code: '42501' });
+  await Promise.all([
+    review(inspector, note, input, preview.plan),
+    review(await connect(actor), note, input, preview.plan),
+  ]);
+  await assert.rejects(save(links, 7), /finalizada/);
+  assert.equal(
+    (await q('select confirmed_by from receiving_inspections')).rows[0].confirmed_by,
+    actor,
+  );
+  console.log('F09-10 F09-12 F09-13 F09-14 F09-16 concorrência, confirmação e proteção de RPC');
   const dist = (await inspector.query('select * from distribution_items order by customer_name'))
     .rows;
   assert.deepEqual(
@@ -314,7 +369,7 @@ values($1,$2,repeat('1',44),'42','1',$3,'98765432000199','12345678000195',now(),
 values($1,$2,repeat('2',44),'43','1',$3,'98765432000199','12345678000195',now(),'fixture-b','manual','validated')`,
     [fixture, company, alternate],
   );
-  const { localCandidates } = await import('../src/features/receiving/domain/receivingWorkflow.js');
+  const { associate } = await import('../src/features/receiving/domain/inspectionPlan.js');
   const items = [];
   const eligible = (await pending()).rows.filter((r) => r.supplier_id === alternate);
   assert.equal(eligible.length, 9);
@@ -333,13 +388,17 @@ values($1,$2,repeat('2',44),'43','1',$3,'98765432000199','12345678000195',now(),
     items.push({
       id: row.id,
       received: qty,
-      localRequests: localCandidates(row, eligible, alternate).map((r) => r.request_id),
+      localRequests: associate({ ...row, company_id: company }, eligible, alternate).localRequests,
     });
   }
-  await inspector.query('select save_inspection($1,$2,null,true)', [
-    fixture,
-    JSON.stringify(items),
-  ]);
+  const preview2 = await review(inspector, fixture, items);
+  assert.equal((await review(inspector, fixture, items, preview2.plan)).saved, true);
+  assert.equal(
+    items.reduce((sum, item) => sum + item.received, 0) -
+      preview2.plan.rows.reduce((sum, row) => sum + Number(row.allocated_quantity), 0),
+    230,
+  );
+  console.log('F09-17 F09-21 distribuição e histórico');
   assert.deepEqual(
     (
       await inspector.query(

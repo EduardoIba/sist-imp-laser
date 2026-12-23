@@ -1,3 +1,4 @@
+import { readPages } from '../../receiving/workspace/pagination.js';
 import OrderMessages from './OrderMessages.jsx';
 import { quoteMessage, availableBalance } from '../domain/quoteMessage.js';
 import { PurchaseFollowup, pendingPurchase } from './PurchaseFollowup.jsx';
@@ -208,6 +209,28 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
   }, [company.company_id]);
   const query = normalizeProductText(search);
   const isPending = mode === 'pending';
+  const [receipts, setReceipts] = useState(null);
+  useEffect(() => {
+    if (!isPending) return;
+    let active = true;
+    setReceipts(null);
+    readPages((page) =>
+      api.rpc(
+        'receiving_details',
+        { target_company: company.company_id },
+        { ...page, order: 'batch_sequence,created_at,request_id,supplier_id' },
+      ),
+    )
+      .then((rows) => {
+        if (active) setReceipts(rows);
+      })
+      .catch(() => {
+        if (active) setReceipts(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, company.company_id, isPending, model.requests]);
   const isLots = mode === 'lots' || isPending;
   const active = model.requests.filter((item) => item.status === 'open');
   const pending = active.filter((item) => !item.batch_id);
@@ -282,6 +305,32 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
           <strong>{openLots.length}</strong> lotes abertos
         </p>
       </div>
+      {isPending && (
+        <section className="grid gap-2">
+          <h2 className="font-semibold">Aguardando recebimento</h2>
+          {receipts === null
+            ? 'Carregando saldos…'
+            : receipts === false
+              ? 'Falha ao consultar recebimentos.'
+              : receipts.length === 0
+                ? 'Nenhuma compra aguardando recebimento.'
+                : receipts
+                    .filter(
+                      (r) =>
+                        r.company_id === company.company_id &&
+                        includesSearch({ ...r, description: r.product_name }),
+                    )
+                    .map((r) => (
+                      <p
+                        className="rounded-lg bg-blue-50 p-3 text-sm"
+                        key={r.request_id + r.supplier_id}
+                      >
+                        {r.product_name} · {r.supplier_name} · {r.customer_name} · {r.request_code}{' '}
+                        · Lote {r.batch_sequence} · A receber {r.pending_quantity}
+                      </p>
+                    ))}
+        </section>
+      )}
       {mode !== 'overview' && (
         <>
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">

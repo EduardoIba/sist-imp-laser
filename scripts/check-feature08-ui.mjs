@@ -64,9 +64,10 @@ try {
           product_id: null,
         },
       ]);
-    if (localMode && name === 'receiving_pending_requests')
+    if (localMode && name === 'receiving_details')
       return reply(
         [6, 4].map((pending_quantity, i) => ({
+          company_id: 'a',
           request_id: 'r' + i,
           supplier_id: 's',
           customer_name: 'Cliente ' + i,
@@ -88,7 +89,7 @@ try {
         },
       ]);
     if (stored && name === 'products') return reply([{ id: 'p', name: 'Toner', unit: 'UN' }]);
-    if (stored && name === 'receiving_pending_requests')
+    if (stored && name === 'receiving_details')
       return reply(
         [2, 1].map((n) => ({
           request_id: String(n),
@@ -100,15 +101,37 @@ try {
         })),
       );
     if (stored && name === 'inspection_items') return reply(saved);
-    if (name === 'save_inspection') {
+    if (name === 'save_inspection' || name === 'review_inspection') {
       assert.deepEqual(body.items, [
         { id: 'line', received: '10', productId: 'p', notes: '', substitutionDecision: '' },
       ]);
+      if (name === 'review_inspection' && !body.approved)
+        return reply({
+          saved: false,
+          plan: {
+            items: body.items,
+            balances: [1, 2].map((n) => ({
+              request_id: String(n),
+              supplier_id: 's',
+              product_id: 'p',
+              pending_quantity: 6,
+              customer_name: 'Cliente ' + n,
+            })),
+            rows: [6, 4].map((allocated_quantity, i) => ({
+              allocated_quantity,
+              item_id: 'line',
+              purchase_request_id: String(i + 1),
+              customer_name: 'Cliente ' + (i + 1),
+              product_name: 'Toner',
+            })),
+            alerts: [],
+          },
+        });
       saved = [
         { invoice_id: 'local', invoice_item_id: 'line', received_quantity: 10, product_id: 'p' },
       ];
-      complete = body.complete;
-      return reply({});
+      complete = !!body.approved;
+      return reply({ saved: complete });
     }
     if (stored && name === 'distribution_items') {
       assert.equal(new URL(req.url()).searchParams.get('invoice_id'), 'eq.local');
@@ -116,6 +139,7 @@ try {
       return reply(
         complete
           ? [6, 4].map((allocated_quantity, index) => ({
+              item_id: 'line',
               purchase_request_id: String(index + 1),
               allocated_quantity,
               customer_name: 'Cliente ' + (index + 1),
@@ -196,11 +220,11 @@ try {
   assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
   const count = (label) =>
     page.locator('article').filter({ hasText: label }).locator('strong').innerText();
-  assert.equal(await count('Pendências na prévia'), '2');
+  assert.equal(await count('Solicitações na prévia'), '2');
   await box.uncheck();
-  assert.equal(await count('Pendências na prévia'), '0');
+  assert.equal(await count('Solicitações previstas'), '2');
   assert.equal(await qty.inputValue(), '');
-  assert.equal(await allocations.count(), 0);
+  assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
   for (const value of ['0', '1.2345', '9']) {
     await qty.fill(value);
     await box.check();
@@ -223,7 +247,7 @@ try {
   assert.equal(await box.isChecked(), false);
   assert.equal(await qty.inputValue(), '11');
   assert.match(await line.innerText(), /Sobra 1/);
-  assert.deepEqual(await allocations.allTextContents(), ['6', '5']);
+  assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
   console.log('HOM-08 edição manual desmarca e preserva a entrada');
   console.log('HOM-09 indicadores e prévia respeitam saldos por prioridade');
   assert.equal(saved.length, 0);
@@ -234,6 +258,10 @@ try {
   assert.equal(await box.isChecked(), false);
   assert.equal(await qty.inputValue(), '10');
   await button('Finalizar conferência').click();
+  await button('Cancelar').click();
+  assert.equal(complete, false);
+  await button('Finalizar conferência').click();
+  await button('Finalizar mesmo assim').click();
   await page.getByText('Distribuição registrada', { exact: true }).waitFor();
   // The note becomes read-only before the confirmed allocations finish loading.
   await page.locator('main[aria-busy=false]').waitFor();
@@ -243,20 +271,27 @@ try {
   assert.ok(await box.isDisabled());
   assert.equal(await qty.isEditable(), false);
   console.log('HOM-06 rascunho sem marca e finalização somente leitura');
+  const calls = requests.length;
+  await page.goto(base + 'nova-conferencia');
+  await input.fill(key);
+  await input.press('Enter');
+  await page.getByText(/Esta NF-e já foi conferida/).waitFor();
+  assert.deepEqual(requests.slice(calls), ['distribution_items']);
+  assert.ok(await box.isDisabled());
+  console.log('F09-11 F09-12 F09-15 F09-22 F09-24');
   localMode = true;
   complete = false;
   saved = [];
   await page.goto(base + 'nova-conferencia');
   await input.fill(key);
   await input.press('Enter');
-  await page.getByText(/Associação ambígua/).waitFor();
+  await page.getByText(/Previsão pelo faturamento/).waitFor();
+  assert.equal(await qty.getAttribute('step'), '1');
+  assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
   await box.check();
-  assert.equal(await allocations.count(), 0);
-  await page.getByLabel(/Vincular · Lote 1/).check();
-  await page.getByLabel(/Vincular · Lote 2/).check();
   assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
   await box.uncheck();
-  assert.equal(await allocations.count(), 0);
+  assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
   await qty.fill('8');
   await button('Por cliente').click();
   assert.deepEqual(await allocations.allTextContents(), ['6', '2']);

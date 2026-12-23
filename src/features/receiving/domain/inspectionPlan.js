@@ -42,7 +42,11 @@ export function inspectPlan(items, pending, products, supplier, recorded) {
         ? i.received
         : '',
   }));
-  const rows = recorded ?? previewDistribution(input, pending, products, supplier);
+  const rows =
+    recorded?.map((row) => ({
+      ...pending.find((p) => p.request_id === row.purchase_request_id),
+      ...row,
+    })) ?? previewDistribution(input, pending, products, supplier);
   const issues = [];
   const seen = new Set();
   for (const item of items) {
@@ -60,7 +64,13 @@ export function inspectPlan(items, pending, products, supplier, recorded) {
       add(item.ambiguous ? 'ambiguous' : 'unknown', received);
     if (item.productId && item.productId !== item.product_id) add('substitution', received);
     if (received - distributed > 0.00005) add('unassigned', received - distributed);
-    if (recorded) continue;
+    const product = products.find((p) => p.id === item.productId);
+    if (
+      product &&
+      (Number(product.package_quantity ?? 1) !== 1 ||
+        product.unit?.trim().toUpperCase() !== item.unit?.trim().toUpperCase())
+    )
+      add('packaging', received);
     for (const r of pending) {
       if (
         r.supplier_id !== supplier ||
@@ -76,7 +86,7 @@ export function inspectPlan(items, pending, products, supplier, recorded) {
         Number(r.pending_quantity) -
         rows
           .filter((a) => a.purchase_request_id === r.request_id)
-          .reduce((n, a) => n + a.allocated_quantity, 0);
+          .reduce((n, a) => n + Number(a.allocated_quantity), 0);
       if (left > 0.00005) add('waiting', left, r);
     }
   }

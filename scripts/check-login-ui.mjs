@@ -90,9 +90,15 @@ try {
         [{invoice_id:'note',invoice_item_id:'item',product_id:'product',received_quantity:window.saved.items[0].received}] : []);
       if (url.pathname === '/rest/v1/distribution_items') return json(window.completed ?
         [{purchase_request_id:'request',product_name:'Toner de teste',customer_name:'Cliente A',allocated_quantity:4}] : []);
-      if (url.pathname === '/rest/v1/rpc/receiving_pending_requests') return json([demand]);
+      if (url.pathname === '/rest/v1/rpc/receiving_details') return json([demand]);
       if (url.pathname === '/rest/v1/occurrences') return json([{id:'issue', invoice_id:'note',
         description:'Divergência de quantidade', status:'open', created_at:'2026-11-19T15:00:00Z'}]);
+      if(url.pathname==='/rest/v1/rpc/review_inspection'){
+        const data=JSON.parse(options.body);
+        if(!data.approved)return json({saved:false,plan:{items:data.items,balances:[demand],alerts:[],rows:[{item_id:'item',purchase_request_id:'request',product_name:'Toner de teste',customer_name:'Cliente A',allocated_quantity:4}]}})
+        window.completed=true;
+        return json({saved:true});
+      }
       if (url.pathname === '/rest/v1/rpc/save_inspection') {
         window.saved = JSON.parse(options.body);
         window.completed = saved.complete;
@@ -318,7 +324,13 @@ try {
   );
   await evaluate("document.querySelector('button[value=finalize]').click()");
   await wait(
-    "document.querySelector('form section:nth-child(2) h2')?.textContent === 'Distribuição registrada' && !!document.querySelector('form ol li')",
+    "document.querySelector('[role=dialog]')?.innerText.includes('Finalizar mesmo assim')",
+  );
+  await evaluate(
+    "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='Finalizar mesmo assim').click()",
+  );
+  await wait(
+    "[...document.querySelectorAll('form h2')].find(h=>h.textContent==='Distribuição registrada')?.textContent === 'Distribuição registrada' && !!document.querySelector('form ol li')",
   );
   await evaluate(
     "[...document.querySelectorAll('.il-sidebar nav button')].find(b => b.textContent === 'Relatórios de conferência').click()",
