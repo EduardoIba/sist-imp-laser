@@ -1,6 +1,6 @@
 # Import Laser | Continuidade do desenvolvimento
 
-**23/12/2026 · [Feature 09](feature-09.md)** em validação local. A nova migration e o frontend devem ser publicados juntos após autorização. Preservar o lote 3 e a NF-e 361338. O roteiro e as lacunas do aceite global estão no documento da feature.
+**23/12/2026 · [Feature 09](feature-09.md)** implantada em homologação. Banco com 45 versões, frontend local em http://localhost:5173/. Iniciar o aceite pelo histórico da NF-e 361338, somente leitura. Preservar o lote 3. O cancelamento de reservas bloqueia a produção.
 
 Revisão de 18/12/2026 · [PR #7](https://github.com/EduardoIba/sist-imp-laser/pull/7) · base `main` em `1457238` · código revisado em `f3d0451`.
 

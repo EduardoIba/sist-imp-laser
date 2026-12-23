@@ -1,5 +1,11 @@
 # Histórico funcional do Import Laser
 
+## 23/12/2026 · Feature 09 implantada em homologação
+
+- Migration `20261223090000_inspection_review.sql` aplicada no Supabase compartilhado Import-Laser-NF-e. As 45 versões estão sincronizadas. Frontend `6cb6983` disponível no [Vite de homologação](http://localhost:5173/).
+- Os 523 registros originais e as 20 políticas permaneceram iguais. RLS ativo nas 25 tabelas. NF-e 361338 preservada, com 122 unidades distribuídas e quatro ocorrências históricas.
+- [Validação e roteiro manual](feature-09.md#aceite-dirigido-em-homologação). Começar pelo histórico. Não havia nota validada aberta para o teste de gravação. **Cancelamento de reservas continua bloqueando a produção.**
+
 ## 23/12/2026 · Feature 09 em validação local
 
 - Conferência com previsão por lote, associação automática com verificação de cor e tonalidade, limite pelo faturado, contagem inteira para UN e confirmação das exceções antes da gravação.
