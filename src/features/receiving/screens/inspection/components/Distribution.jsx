@@ -6,7 +6,7 @@ import { number } from '../../../domain/receivingWorkflow.js';
 const cardClassName =
   'min-w-0 rounded-[14px] bg-white p-[22px] px-6 max-[1100px]:p-[18px] max-[640px]:p-[14px]';
 
-export default function Distribution({ rows, completed }) {
+export default function Distribution({ rows, completed, estimate }) {
   const [view, setView] = useState('product');
   const field = view === 'product' ? 'product_name' : 'customer_name';
   const other = view === 'product' ? 'customer_name' : 'product_name';
@@ -19,7 +19,11 @@ export default function Distribution({ rows, completed }) {
   return (
     <section className={cardClassName}>
       <h2 className="mb-[14px] text-[17px] tracking-[-0.015em]">
-        {completed ? 'Distribuição registrada' : 'Distribuição sugerida'}
+        {completed
+          ? 'Distribuição registrada'
+          : estimate
+            ? 'Previsão pelo faturamento · estimativa'
+            : 'Distribuição sugerida'}
       </h2>
       <div
         className="flex flex-wrap gap-[7px]"
@@ -45,9 +49,7 @@ export default function Distribution({ rows, completed }) {
       </div>
       {!groups.size && (
         <p className="p-4 text-center text-[13px] text-[#586e8d]">
-          {completed
-            ? 'Nenhuma alocação registrada.'
-            : 'Informe as quantidades físicas para ver as alocações previstas.'}
+          {completed ? 'Nenhuma alocação registrada.' : 'Nenhuma compra elegível para distribuir.'}
         </p>
       )}
       {[...groups].map(([name, group]) => (

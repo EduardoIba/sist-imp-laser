@@ -1,3 +1,5 @@
+import { inspectPlan, physicalValid, unitary } from '../../../domain/inspectionPlan.js';
+import Exceptions from './Exceptions.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
@@ -50,9 +52,11 @@ export default function Inspection({
     note.inspection.inspector_id !== userId &&
     !note.canOverride;
   const readOnly = completed || locked;
-  const suggested = completed
-    ? rows
-    : previewDistribution(items, pending, products, note.supplier_id);
+  const {
+    rows: suggested,
+    issues,
+    estimate,
+  } = inspectPlan(items, pending, products, note.supplier_id, completed ? rows : null);
   const definitions = new Map(products.map((product) => [product.id, product]));
   const mismatch = (item) => {
     const product = definitions.get(item.productId);
@@ -61,10 +65,11 @@ export default function Inspection({
       (product &&
         (Number(product.package_quantity ?? 1) !== 1 ||
           product.unit.trim().toUpperCase() !== item.unit.trim().toUpperCase())) ||
-      (checkedQuantity(item.received) && Number(item.received) !== Number(item.invoiced_quantity))
+      (physicalValid(item.received, item.unit) &&
+        Number(item.received) !== Number(item.invoiced_quantity))
     );
   };
-  const issues = items.filter(mismatch);
+
   const invoiceAlerts = alerts.filter((row) => row.invoice_id === note.id);
   const label = (item, prefix) => prefix + ' — ' + item.description;
   return (
@@ -114,9 +119,15 @@ export default function Inspection({
             items.reduce((total, item) => total + (Number(item.received) || 0), 0),
           )}
         />
-        <Stat label="Divergências" value={completed ? invoiceAlerts.length : issues.length} />
+        <Stat label="Divergências" value={issues.length} />
         <Stat
-          label={completed ? 'Solicitações atendidas' : 'Pendências na prévia'}
+          label={
+            completed
+              ? 'Solicitações atendidas'
+              : estimate
+                ? 'Solicitações previstas'
+                : 'Solicitações na prévia'
+          }
           value={new Set(suggested.map((row) => row.purchase_request_id)).size}
         />
       </div>
@@ -142,7 +153,7 @@ export default function Inspection({
               const stale = item.localRequests.filter(
                 (id) => !options.some((r) => r.request_id === id),
               );
-              const known = checkedQuantity(item.received);
+              const known = physicalValid(item.received, item.unit);
               const difference = known
                 ? Math.round((Number(item.received) - Number(item.invoiced_quantity)) * 10000) /
                   10000
@@ -181,8 +192,9 @@ export default function Inspection({
                       aria-label={label(item, 'Quantidade conferida')}
                       type="number"
                       min="0"
-                      step="0.0001"
-                      inputMode="decimal"
+                      step={unitary(item.unit) ? 1 : 0.0001}
+                      aria-invalid={item.received !== '' && !known}
+                      inputMode={unitary(item.unit) ? 'numeric' : 'decimal'}
                       value={item.received}
                       placeholder="—"
                       disabled={busy}
@@ -215,12 +227,13 @@ export default function Inspection({
                       <strong>
                         {item.localRequests.length
                           ? 'Vínculo restrito a esta nota'
-                          : options.length > 1
+                          : item.ambiguous
                             ? 'Associação ambígua · confirme as compras'
                             : 'Produto sem vínculo'}
                       </strong>
                     )}
                     {!readOnly &&
+                      item.ambiguous &&
                       options.map((row) => (
                         <label key={row.request_id} className="flex items-center gap-2 py-1">
                           <input
@@ -327,44 +340,11 @@ export default function Inspection({
               </p>
             )}
           </section>
-          <Distribution rows={suggested} completed={completed} />
+          <div className="grid gap-3">
+            <Distribution rows={suggested} completed={completed} estimate={estimate} />
+            <Exceptions issues={issues} note={note} completed={completed} alerts={invoiceAlerts} />
+          </div>
         </div>
-        {(completed ? invoiceAlerts.length > 0 : issues.length > 0) && (
-          <section className={`${cardClassName} mt-4 grid gap-2`} aria-label="Divergências">
-            {completed
-              ? invoiceAlerts.map((row) => (
-                  <div
-                    className="flex items-center gap-2.5 text-xs max-[640px]:items-start"
-                    key={row.id}
-                  >
-                    <Badge tone={row.status === 'resolved' ? 'success' : 'danger'}>
-                      {row.status === 'resolved' ? 'Resolvida' : 'Divergência'}
-                    </Badge>
-                    <span>
-                      {row.description}
-                      {row.resolution_notes && ' · ' + row.resolution_notes}
-                    </span>
-                  </div>
-                ))
-              : issues.map((item) => (
-                  <div
-                    className="flex items-center gap-2.5 text-xs max-[640px]:items-start"
-                    key={item.id}
-                  >
-                    <Badge tone="warning">Revisar item</Badge>
-                    <span>
-                      {item.description} · NF-e: {number.format(item.invoiced_quantity)}
-                      {checkedQuantity(item.received)
-                        ? ' · Conferido: ' + number.format(item.received)
-                        : ''}
-                      {!item.productId && !item.localRequests.length
-                        ? ' · Produto sem vínculo'
-                        : ''}
-                    </span>
-                  </div>
-                ))}
-          </section>
-        )}
         {!readOnly && (
           <div className="mt-[17px] flex flex-wrap justify-end gap-2.5">
             <Button

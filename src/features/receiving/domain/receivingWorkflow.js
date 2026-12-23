@@ -94,7 +94,9 @@ export function previewDistribution(items, pending, products, supplier) {
       !checkedQuantity(item.received)
     )
       continue;
-    let available = Math.round(Number(item.received) * 10000);
+    let available = Math.round(
+      Math.min(Number(item.received), Number(item.invoiced_quantity ?? item.received)) * 10000,
+    );
     for (const row of balances) {
       if (!available) break;
       if (

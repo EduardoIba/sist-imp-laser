@@ -1,0 +1,84 @@
+import { budgetIdentity, budgetAffinity } from '../../purchases/domain/budgetIdentity.js';
+import { checkedQuantity, localCandidates, previewDistribution } from './receivingWorkflow.js';
+
+export const unitary = (unit) => /^(UN|UND|UNID|UNIDADE)$/i.test(unit?.trim());
+export const physicalValid = (value, unit) =>
+  checkedQuantity(value) && (!unitary(unit) || /^\d+$/.test(String(value)));
+
+export function associate(item, pending, supplier) {
+  const options = localCandidates(item, pending, supplier);
+  const source = budgetIdentity(item.description, item.supplier_product_code);
+  const safe =
+    options.length > 0 &&
+    options.every((row) => {
+      const target = budgetIdentity(row.product_name);
+      return (
+        ['model', 'attributes'].includes(budgetAffinity(source, target)) &&
+        target.colors.length === source.colors.length &&
+        (source.family === target.family || (!source.family && !target.family)) &&
+        target.models.length <= 1
+      );
+    });
+  const identities = new Set(
+    options.map((row) => {
+      const p = budgetIdentity(row.product_name);
+      return JSON.stringify([p.models, p.family, p.colors, p.volumes, p.variants]);
+    }),
+  );
+  const automatic = safe && identities.size === 1;
+  return {
+    ...item,
+    ambiguous: options.length > 0 && !automatic,
+    localRequests: automatic ? options.map((r) => r.request_id) : [],
+  };
+}
+export function inspectPlan(items, pending, products, supplier, recorded) {
+  const estimate = !recorded && items.every((i) => i.received === '');
+  const input = items.map((i) => ({
+    ...i,
+    received: estimate
+      ? String(i.invoiced_quantity)
+      : physicalValid(i.received, i.unit)
+        ? i.received
+        : '',
+  }));
+  const rows = recorded ?? previewDistribution(input, pending, products, supplier);
+  const issues = [];
+  const seen = new Set();
+  for (const item of items) {
+    if (!physicalValid(item.received, item.unit)) continue;
+    const received = Number(item.received),
+      billed = Number(item.invoiced_quantity);
+    const distributed = rows
+      .filter((r) => r.item_id === item.id)
+      .reduce((n, r) => n + Number(r.allocated_quantity), 0);
+    const add = (type, n, row) =>
+      issues.push({ type, quantity: Number(n.toFixed(4)), item, distributed, row });
+    if (received !== billed)
+      add(received < billed ? 'shortage' : 'excess', Math.abs(received - billed));
+    if (!item.productId && !item.localRequests?.length)
+      add(item.ambiguous ? 'ambiguous' : 'unknown', received);
+    if (item.productId && item.productId !== item.product_id) add('substitution', received);
+    if (received - distributed > 0.00005) add('unassigned', received - distributed);
+    if (recorded) continue;
+    for (const r of pending) {
+      if (
+        r.supplier_id !== supplier ||
+        seen.has(r.request_id) ||
+        !(
+          item.localRequests?.includes(r.request_id) ||
+          (item.productId && item.productId === r.product_id)
+        )
+      )
+        continue;
+      seen.add(r.request_id);
+      const left =
+        Number(r.pending_quantity) -
+        rows
+          .filter((a) => a.purchase_request_id === r.request_id)
+          .reduce((n, a) => n + a.allocated_quantity, 0);
+      if (left > 0.00005) add('waiting', left, r);
+    }
+  }
+  return { estimate, rows, issues };
+}

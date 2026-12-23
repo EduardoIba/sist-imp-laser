@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { ROLE } from '@/shared/auth/roles.js';
-import { checkedQuantity } from '../../domain/receivingWorkflow.js';
+import { associate, physicalValid } from '../../domain/inspectionPlan.js';
 import { selectAll } from '../../workspace/pagination.js';
 
 function editItem(item, field, value) {
@@ -18,7 +18,7 @@ function editItem(item, field, value) {
   };
 }
 
-export function useInspection({ api, role, run, loadLists, setFeedback }) {
+export function useInspection({ api, pending, role, run, loadLists, setFeedback }) {
   const apiRef = useRef(api);
   apiRef.current = api;
   const [selected, setSelected] = useState(null);
@@ -47,7 +47,9 @@ export function useInspection({ api, role, run, loadLists, setFeedback }) {
         const previous = byItem.get(item.id);
         return {
           ...item,
-          localRequests: inspections[0]?.local_links?.[item.id] ?? [],
+          ...(note.status === 'received' || previous || inspections[0]?.local_links?.[item.id]
+            ? { localRequests: inspections[0]?.local_links?.[item.id] ?? [] }
+            : associate({ ...item, company_id: note.company_id }, pending, note.supplier_id)),
           productId: previous ? previous.product_id || '' : item.product_id || '',
           received: previous ? String(previous.received_quantity) : '',
           notes: previous?.notes || '',
@@ -79,8 +81,10 @@ export function useInspection({ api, role, run, loadLists, setFeedback }) {
         throw new Error('Informe a quantidade física de todos os itens, inclusive zero.');
       if (items.some((item) => item.saved && item.received === ''))
         throw new Error('Informe a nova quantidade para o item já salvo, inclusive zero.');
-      if (filled.some((item) => !checkedQuantity(item.received)))
-        throw new Error('Informe quantidades não negativas com até quatro casas decimais.');
+      if (filled.some((item) => !physicalValid(item.received, item.unit)))
+        throw new Error(
+          'Informe quantidades não negativas. Produtos unitários exigem números inteiros.',
+        );
       const substitute = filled.find(
         (item) => item.productId && item.productId !== item.product_id && !item.notes.trim(),
       );

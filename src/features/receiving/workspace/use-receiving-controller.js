@@ -17,6 +17,7 @@ export function useReceivingController({ api, role, company }) {
   const preserveInspectionRouteChange = useRef(false);
   const data = useReceivingData({ api, company });
   const inspection = useInspection({
+    pending: data.data.pending,
     api,
     role,
     run: data.run,

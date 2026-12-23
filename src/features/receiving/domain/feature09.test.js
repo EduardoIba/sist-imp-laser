@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { associate, physicalValid, inspectPlan } from './inspectionPlan.js';
+const line = {
+  id: 'x',
+  item_number: 1,
+  unit: 'UN',
+  description: 'Tinta X-Full L504/544 Black 70ML',
+  supplier_product_code: '12761',
+  product_id: null,
+  productId: '',
+  received: '',
+  invoiced_quantity: 3,
+  company_id: 'a',
+};
+const row = (id, n) => ({
+  request_id: id,
+  customer_name: 'Cliente ' + id,
+  batch_sequence: id,
+  product_name: 'Tinta 544 BK',
+  supplier_id: 's',
+  company_id: 'a',
+  pending_quantity: n,
+});
+const purchases = [row(2, 1), row(1, 2)];
+const plan = (received, p = purchases, invoice = 3) =>
+  inspectPlan([associate({ ...line, received, invoiced_quantity: invoice }, p, 's')], p, [], 's');
+const quantities = (result) => result.rows.map((r) => r.allocated_quantity);
+test('F09-01 previsão com dois clientes', () => {
+  const result = plan('');
+  assert.equal(result.estimate, true);
+  assert.deepEqual(quantities(result), [2, 1]);
+  assert.deepEqual(result.issues, []);
+});
+test('F09-02 nunca escolher modelos ou cores conflitantes', () => {
+  for (const name of ['Tinta 664 BK', 'Tinta 544 CY', 'Cilindro 544 BK', 'Tinta 544 BK 80ML'])
+    assert.deepEqual(quantities(plan('3', [{ ...row(1, 3), product_name: name }])), []);
+});
+test('F09-03 dois lotes preservam prioridade', () => {
+  const result = plan('4', [row(2, 3), row(1, 2)], 5);
+  assert.deepEqual(quantities(result), [2, 2]);
+  assert.equal(result.issues.find((i) => i.type === 'waiting').quantity, 1);
+});
+test('F09-04 escopo e saldo', () =>
+  assert.deepEqual(
+    quantities(
+      plan('3', [{ ...row(1, 2), company_id: 'b' }, { ...row(2, 2), supplier_id: 'z' }, row(3, 0)]),
+    ),
+    [],
+  ));
+test('F09-05 falta física e saldo a receber', () => {
+  const result = plan('1', [row(1, 3)]);
+  assert.deepEqual(quantities(result), [1]);
+  assert.deepEqual(
+    result.issues.map((i) => [i.type, i.quantity]),
+    [
+      ['shortage', 2],
+      ['waiting', 2],
+    ],
+  );
+});
+test('F09-06 faturamento parcial', () =>
+  assert.deepEqual(
+    plan('1', [row(1, 3)], 1).issues.map((i) => [i.type, i.quantity]),
+    [['waiting', 2]],
+  ));
+test('F09-07 excedente limitado ao faturado mesmo com cinco compradas', () => {
+  for (const n of [3, 5]) {
+    const result = plan('4', [row(1, n)]);
+    assert.deepEqual(quantities(result), [3]);
+    assert.equal(result.issues.find((i) => i.type === 'excess').quantity, 1);
+    assert.equal(result.issues.find((i) => i.type === 'unassigned').quantity, 1);
+    if (n === 5) assert.equal(result.issues.find((i) => i.type === 'waiting').quantity, 2);
+  }
+});
+test('F09-08 sem destino', () => assert.equal(plan('3', [row(1, 2)]).issues[0].quantity, 1));
+test('F09-09 sem compra', () => assert.ok(plan('3', []).issues.some((i) => i.type === 'unknown')));
+test('F09-10 quantidade por unidade', () => {
+  for (const n of ['', '3.1', '-1', 'NaN', 'Infinity', '1e2'])
+    assert.equal(physicalValid(n, 'UN'), false);
+  for (const n of ['0', '3']) assert.ok(physicalValid(n, 'UN'));
+  assert.ok(physicalValid('3.1', 'KG'));
+});
+test('F09-20 duas linhas compartilham um saldo', () => {
+  const lines = [line, { ...line, id: 'y', item_number: 2 }].map((x) =>
+    associate({ ...x, received: '2', invoiced_quantity: 2 }, purchases, 's'),
+  );
+  const result = inspectPlan(lines, purchases, [], 's');
+  assert.deepEqual(
+    result.rows.map((r) => [r.item_id, r.allocated_quantity]),
+    [
+      ['x', 2],
+      ['y', 1],
+    ],
+  );
+});
