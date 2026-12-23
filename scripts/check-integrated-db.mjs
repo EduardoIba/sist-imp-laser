@@ -564,4 +564,98 @@ values($1,$2,repeat('2',44),'361338','1',$3,'98765432000199','12345678000195',no
   console.log(
     'END-03 END-04 END-05 liberação integral e residual, concorrência, prioridade e histórico',
   );
+  {
+    const origin = id();
+    await q("insert into suppliers(id,legal_name) values($1,'Origem')", [origin]);
+    const submission = (
+      await sales.query("select save_seller_submission($1,null,$2,$3,'{}') id", [
+        company,
+        'Teste lotes',
+        JSON.stringify(
+          ['TN217 BK', 'TN419 CY', 'TN419 BK'].map((description) => ({
+            description,
+            quantity: 10,
+            unitPrice: 25.99,
+          })),
+        ),
+      ])
+    ).rows[0].id;
+    const ids = (
+      await q('select id from purchase_requests where seller_submission_id=$1 order by id', [
+        submission,
+      ])
+    ).rows.map((r) => r.id);
+    for (const request of ids)
+      await purchases.query('select classify_seller_request($1,$2)', [request, origin]);
+    const lot = (await q('select batch_id from purchase_requests where id=$1', [ids[0]])).rows[0]
+      .batch_id;
+    await purchases.query('select close_purchase_lot($1)', [lot]);
+    const send = (lines, op = id(), client = purchases, bulk = lines.length > 1, org = company) =>
+      client.query('select record_lot_purchases($1,$2,$3,$4,$5) id', [
+        org,
+        lot,
+        op,
+        JSON.stringify(lines),
+        bulk,
+      ]);
+    const [a, b, c] = ids.map((request_id) => ({
+      request_id,
+      expected_balance: 10,
+      supplier_id: vendor,
+      quantity: 6,
+      price: '27.50',
+    }));
+    const original = () =>
+      q(
+        'select batch_id,requested_quantity,quoted_unit_price,created_at from purchase_requests where id=$1',
+        [ids[0]],
+      ).then((r) => r.rows);
+    const prior = await original();
+    await assert.rejects(send([a, a]), /repetida/);
+    await assert.rejects(send([a, b], id(), purchases, false), /incompatível/);
+    await assert.rejects(send([a], id(), sales), /negado/);
+    await assert.rejects(send([a], id(), inspector), /negado/);
+    await assert.rejects(send([a], id(), purchases, false, id()), /negado/);
+    await assert.rejects(purchases.query('select * from lot_purchase_operations'), /permission/);
+    await assert.rejects(send([a, { ...b, price: '0' }]), /Linha 2/);
+    assert.equal(
+      (await q('select * from purchase_followups where request_id=$1', [ids[0]])).rowCount,
+      0,
+    );
+    const key = id();
+    for (const result of await Promise.all([send([a], key), send([a], key, otherBuyer)]))
+      assert.equal(result.rows[0].id, key);
+    await assert.rejects(send([b], key), /utilizada/);
+    assert.deepEqual(await original(), prior);
+    const paidRow = (
+      await q(
+        'select supplier_id,quantity*unit_price total,quantity from purchase_entries where purchase_request_id=$1',
+        [ids[0]],
+      )
+    ).rows;
+    assert.equal(paidRow.length, 1);
+    assert.equal(Number(paidRow[0].total), 165);
+    assert.equal(10 - paidRow[0].quantity, 4);
+    assert.equal(paidRow[0].supplier_id, vendor);
+    assert.equal(
+      Number(
+        (await pending()).rows.find((r) => r.request_id === ids[0] && r.supplier_id === vendor)
+          .pending_quantity,
+      ),
+      6,
+    );
+    const group = [b, { ...c, quantity: 10, supplier_id: origin, price: '2.123456' }];
+    const attempts = await Promise.allSettled([
+      send(group),
+      send(group.toReversed(), id(), otherBuyer),
+    ]);
+    assert.equal(attempts.filter((r) => r.status === 'fulfilled').length, 1);
+    await purchases.query("select purchase_followup($1,'indisponível')", [ids[1]]);
+    const rest = { ...b, quantity: 4, expected_balance: 4, reviewed: true };
+    await assert.rejects(send([rest], id(), purchases, true), /indisponibilidade/);
+    await send([rest], id(), admin);
+    console.log(
+      'LOT-06 LOT-07 LOT-09 LOT-10 LOT-11 LOT-13 troca, atomicidade, recebíveis, concorrência e escopo',
+    );
+  }
 }, initialize);
