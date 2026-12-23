@@ -182,6 +182,10 @@ test('LOT-15 LOT-11 lote 5: grafia TN, cor, capacidade, família e revisão 2612
     );
   }
   for (const text of [
+    'CILINDRO PARA TONER TN-217 BK',
+    'CHIP TN-217 BK',
+    'TN-217 BK 2K',
+    'TONER TN-217 BK 2000 PÁGINAS',
     'TN217 / TN218 BK',
     'TN218 BK',
     'TN217 CY',

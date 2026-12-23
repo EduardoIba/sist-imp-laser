@@ -342,10 +342,19 @@ try {
   assert.equal(await rowA.getByLabel('Valor unitário pago (R$)').inputValue(), '2.78');
   await amount.fill('1');
   await rowA.getByLabel('Valor unitário pago (R$)').fill('2,780001');
+  const searchLot = page.getByPlaceholder('Cliente, produto, vendedor ou fornecedor');
+  await searchLot.fill('Produto B');
+  assert.equal(await rowA.count(), 0);
+  assert.ok(await button('Registrar selecionados').isDisabled());
+  await searchLot.fill('Produto A');
+  assert.equal(await amount.inputValue(), '1');
+  assert.equal(await rowA.getByLabel('Valor unitário pago (R$)').inputValue(), '2,780001');
   await rowA.getByText('Registrar compra').click();
   await rowA.getByText('Saldo a comprar: 2').waitFor();
   assert.equal(purchases.length, 1);
   assert.equal(purchases[0].paid_unit_price, '2.780001');
+  assert.equal(purchases[0].quantity, '1');
+  await searchLot.fill('Potencial');
   await page.evaluate(() => {
     let copied = '';
     Object.defineProperty(navigator, 'clipboard', {

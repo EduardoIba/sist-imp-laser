@@ -199,12 +199,14 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
   useEffect(() => {
     if (model.busy) setHistoryId(null);
   }, [model.busy]);
+  const [drafts, setDrafts] = useState({});
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkSupplierId, setBulkSupplierId] = useState('');
   useEffect(() => {
     setSelectedIds([]);
     setBulkSupplierId('');
-  }, [company.company_id]);
+    setDrafts({});
+  }, [company.company_id, buyerId]);
   const query = normalizeProductText(search);
   const isPending = mode === 'pending';
   const [receipts, setReceipts] = useState(null);
@@ -469,7 +471,9 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
               )}
               {mode === 'lots' && group.status === 'confirmed' ? (
                 <ClosedLot
-                  key={JSON.stringify([buyerId, company.company_id, group.id, query])}
+                  key={JSON.stringify([buyerId, company.company_id, group.id])}
+                  drafts={drafts}
+                  setDrafts={setDrafts}
                   rows={group.rows}
                   model={model}
                   api={api}

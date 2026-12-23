@@ -661,6 +661,14 @@ values($1,$2,repeat('2',44),'361338','1',$3,'98765432000199','12345678000195',no
   for (const [source, target, ok] of [
     ['TONER TN-217 BK', 'TN217 BK', true],
     ['TN217 BK', 'TONER TN 217 BK', true],
+    ...[
+      'CILINDRO PARA TONER TN-217 BK',
+      'CHIP TN-217 BK',
+      'TN-217 BK 2K',
+      'TONER TN-217 BK 2000 PÁGINAS',
+      'TN217 BK 10G',
+      'TN217 BK / TN218 BK',
+    ].map((name) => [name, 'TN217 BK', false]),
     ['TN217 BK', 'TN-217 CY', false],
     ['TONER TN217', 'CILINDRO TN217', false],
     ['TN-217 BK', 'TN218 BK', false],

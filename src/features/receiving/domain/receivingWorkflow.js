@@ -11,6 +11,7 @@ export function localCandidates(item, pending, supplier) {
       !row.product_id &&
       Number(row.pending_quantity) > 0 &&
       (item.company_id == null || row.company_id === item.company_id) &&
+      fiscal.yieldMark === budgetIdentity(row.product_name).yieldMark &&
       (reviewReference(item.description, row.product_name) ||
         (!(
           described.models.length &&

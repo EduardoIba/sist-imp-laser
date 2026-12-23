@@ -21,11 +21,20 @@ function summary(lines) {
     formatScaled(cents, 2, false).replace('.', ',')
   );
 }
-export default function ClosedLot({ rows, model, api, company, buyerId, Legacy, stored }) {
+export default function ClosedLot({
+  rows,
+  model,
+  api,
+  company,
+  buyerId,
+  Legacy,
+  stored,
+  drafts,
+  setDrafts,
+}) {
   const batch = rows[0].batch_id;
   const storage = JSON.stringify(['lot', buyerId, company, batch]);
   const [retry, setRetry] = useState(() => stored(storage));
-  const [drafts, setDrafts] = useState({});
   const [history, setHistory] = useState(null);
   const [message, setMessage] = useState('');
   const confirm = useConfirm();
