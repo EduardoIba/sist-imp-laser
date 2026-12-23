@@ -166,7 +166,10 @@ try {
           });
       return reply({ classified_count: ids.length });
     }
-    if (name === 'record_company_purchase') {
+    if (name === 'record_lot_purchases') {
+      assert.equal(body.lines.length, 1);
+      body.purchased_quantity = body.lines[0].quantity;
+      body.paid_unit_price = body.lines[0].price;
       if (fail) {
         fail = false;
         return reply({ code: 'P0001', message: 'Falha simulada' }, 400);
@@ -223,36 +226,34 @@ try {
   await text('Lotes abertos', { exact: true }).first().click();
   await page.getByRole('option', { name: 'Lotes fechados' }).click();
   await page.locator('summary').filter({ hasText: 'Fechado' }).first().click();
-  const form = page.locator('form').filter({ hasText: 'Quantidade comprada' }).first();
   const product = page.locator('li').filter({ hasText: 'Cartucho 122XL Black' }).last();
-  await form.getByText('Editar quantidade ou valor').click();
+  const form = product;
+  await form.getByText('Editar compra').click();
   const qty = form.getByLabel('Quantidade comprada');
   const price = form.getByLabel('Valor unitário pago (R$)');
   const submit = () => form.getByRole('button', { name: 'Registrar compra' }).click();
   await qty.fill('1.5');
   await price.fill('51');
-  await submit();
+  assert.ok(await form.getByRole('button', { name: 'Registrar compra' }).isDisabled());
   await text(/quantidade inteira/)
     .first()
     .waitFor();
   await qty.fill('5');
-  await submit();
+  await product.getByRole('checkbox').check();
+  await button('Registrar selecionados').click();
   await button('Cancelar').click();
   assert.equal(entries.length, 0);
   await submit();
-  await button('Confirmar').click();
   await text('Falha simulada').first().waitFor();
   assert.equal(await qty.inputValue(), '5');
   await submit();
-  await button('Confirmar').click();
   await product.getByText('Compradas: 5', { exact: true }).waitFor();
   assert.match(await product.innerText(), /Saldo a comprar: 7/);
-  assert.equal(await qty.inputValue(), '');
-  await form.getByText('Editar quantidade ou valor').click();
+  await form.getByText('Editar compra').click();
+  assert.equal(await qty.inputValue(), '7');
   await qty.fill('7');
   await price.fill('51');
   await submit();
-  await button('Confirmar').click();
   await product.getByText('Compradas: 12', { exact: true }).waitFor();
   assert.match(await product.innerText(), /Saldo a comprar: 0/);
   console.log('BUY-03 BUY-05 BUY-09 cancelamento, falha e parcelas OK');

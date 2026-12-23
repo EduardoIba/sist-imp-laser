@@ -116,7 +116,11 @@ export function useBuyerLots(api, companyId) {
         lock,
         () =>
           api.rpc(
-            payload.reservation ? 'record_reserved_purchase' : 'record_company_purchase',
+            payload.lines
+              ? 'record_lot_purchases'
+              : payload.reservation
+                ? 'record_reserved_purchase'
+                : 'record_company_purchase',
             payload,
           ),
         load,

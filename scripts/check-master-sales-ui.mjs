@@ -107,6 +107,13 @@ try {
       else row.unavailable = body.reason_text;
       return reply('recorded');
     }
+    if (name === 'record_lot_purchases') {
+      for (const line of body.lines) {
+        purchases.push({ ...line, bulk: body.bulk, paid_unit_price: line.price });
+        requests.find((r) => r.id === line.request_id).purchased_quantity += Number(line.quantity);
+      }
+      return reply(body.operation_id);
+    }
     if (name === 'record_company_purchase') {
       purchases.push(body);
       requests.find((r) => r.id === body.target).purchased_quantity += Number(
@@ -325,17 +332,17 @@ try {
   const quick = rowA.getByLabel('Usar saldo e referência');
   const amount = rowA.getByLabel('Quantidade comprada');
   assert.equal(await amount.isVisible(), false);
-  await quick.check();
-  assert.equal(await amount.inputValue(), '3');
-  assert.equal(await rowA.getByLabel('Valor unitário pago (R$)').inputValue(), '2.78');
-  await rowA.getByText('Registrar compra').click();
+  assert.equal(await quick.count(), 0);
+  await rowA.getByRole('checkbox').check();
+  await button('Registrar selecionados').click();
   await button('Cancelar').click();
   assert.equal(purchases.length, 0);
-  await rowA.getByText('Editar quantidade ou valor').click();
+  await rowA.getByText('Editar compra').click();
+  assert.equal(await amount.inputValue(), '3');
+  assert.equal(await rowA.getByLabel('Valor unitário pago (R$)').inputValue(), '2.78');
   await amount.fill('1');
   await rowA.getByLabel('Valor unitário pago (R$)').fill('2,780001');
   await rowA.getByText('Registrar compra').click();
-  await button('Confirmar').click();
   await rowA.getByText('Saldo a comprar: 2').waitFor();
   assert.equal(purchases.length, 1);
   assert.equal(purchases[0].paid_unit_price, '2.780001');
@@ -353,8 +360,8 @@ try {
   const snapshot = structuredClone(requests);
   await button('Gerar solicitação de orçamento').click();
   const message = await page.getByLabel('Pedido para Potencial').inputValue();
-  assert.match(message, /Produto A — 2 un/);
-  assert.doesNotMatch(message, /Cliente teste|R\$/);
+  assert.match(message, /02 un. — Produto A — R\$ 2,78/);
+  assert.doesNotMatch(message, /Cliente teste|SOL-/);
   await button('Copiar mensagem Potencial').click();
   assert.equal(
     (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\\r', ''),
@@ -366,11 +373,11 @@ try {
   console.log('INT-12 cópia de saldo sem dados internos ou gravações');
   console.log('INT-10 sugestão, cancelamento e edição de parcela');
   const rowB = page.locator('li').filter({ hasText: 'Produto B' }).last();
-  await rowB.getByLabel('Usar saldo e referência').check();
+  assert.ok(await rowB.getByRole('checkbox').isDisabled());
   const manual = rowB.getByLabel('Valor unitário pago (R$)');
   assert.ok(await manual.isVisible());
   assert.equal(await manual.inputValue(), '');
-  await rowB.getByLabel('Usar saldo e referência').uncheck();
+  assert.ok(await rowB.getByRole('checkbox').isDisabled());
   const rowC = page.locator('li').filter({ hasText: 'Produto C' }).last();
   await rowC.getByText('Sem disponibilidade').click();
   await rowC.getByLabel('Motivo da indisponibilidade').fill('Sem estoque');
@@ -521,6 +528,46 @@ try {
   assert.equal(await page.getByText('Produto A', { exact: true }).count(), 0);
   console.log('INT-05 troca de lote oculta o orçamento antigo');
   console.log('CHECK-02 Master 226040072 diferença de R$ 0,34 OK');
+  requests.splice(3);
+  requests.forEach((r) =>
+    Object.assign(r, {
+      purchased_quantity: 0,
+      reservations: [],
+      unavailable: null,
+      quoted_unit_price: 2.78,
+      quantity: 5,
+    }),
+  );
+  await page.goto(base + 'lotes-de-compra');
+  await page.getByText('Lotes abertos', { exact: true }).first().click();
+  await page.getByRole('option', { name: 'Lotes fechados' }).click();
+  await page.locator('summary').filter({ hasText: 'Potencial' }).first().click();
+  await page.getByLabel('Selecionar todos').check();
+  await rowA.getByText('Editar compra').click();
+  await rowA.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'Alternativo' }).click();
+  await rowA.getByLabel('Quantidade comprada').fill('2');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 960 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.LOT_CAPTURE)
+      await page.screenshot({
+        animations: 'disabled',
+        path: process.env.LOT_CAPTURE + '/lotes-' + width + '.png',
+        fullPage: true,
+      });
+  }
+  await rowB.getByRole('checkbox').uncheck();
+  await button('Registrar selecionados').click();
+  await button('Confirmar').click();
+  await rowA.getByText('Saldo a comprar: 3').waitFor();
+  assert.equal(purchases.length, 4);
+  assert.equal(purchases.findLast((p) => p.request_id === 'A').supplier_id, 'alt');
+  await button('Registrar todas as compras').click();
+  await button('Confirmar').click();
+  await rowA.getByText('Saldo a comprar: 0').waitFor();
+  assert.equal(purchases.length, 6);
+  console.log('LOT-03 LOT-04 LOT-05 LOT-07 LOT-08 LOT-12 individual, selecionados e todas');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(-700));
   throw e;
