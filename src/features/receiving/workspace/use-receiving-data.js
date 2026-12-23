@@ -41,7 +41,8 @@ export function useReceivingData({ api, company }) {
         order: 'legal_name,id',
       }),
       selectAll(current, 'occurrences', {
-        select: 'id,invoice_id,description,status,resolution_notes,created_at',
+        select:
+          'id,invoice_id,invoice_item_id,occurrence_type,expected_quantity,received_quantity,description,status,resolution_notes,created_at',
         order: 'created_at.desc,id',
       }),
       selectAll(current, 'receiving_inspections', {

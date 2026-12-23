@@ -1,5 +1,10 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog.jsx';
-import { inspectPlan, physicalValid, unitary } from '../../../domain/inspectionPlan.js';
+import {
+  groupExceptions,
+  inspectPlan,
+  physicalValid,
+  unitary,
+} from '../../../domain/inspectionPlan.js';
 import Exceptions from './Exceptions.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
@@ -76,6 +81,9 @@ export default function Inspection({
   };
 
   const invoiceAlerts = alerts.filter((row) => row.invoice_id === note.id);
+  const groups = groupExceptions(items, issues, completed ? invoiceAlerts : [], suggested);
+  const reviewGroups =
+    confirmation && groupExceptions(items, confirmation.issues, review.alerts, confirmation.rows);
   const label = (item, prefix) => prefix + ' — ' + item.description;
   return (
     <>
@@ -129,7 +137,7 @@ export default function Inspection({
             items.reduce((total, item) => total + (Number(item.received) || 0), 0),
           )}
         />
-        <Stat label="Divergências" value={issues.length} />
+        <Stat label="Itens com pendências" value={groups.length} />
         <Stat
           label={
             completed
@@ -352,7 +360,7 @@ export default function Inspection({
           </section>
           <div className="grid gap-3">
             <Distribution rows={suggested} completed={completed} estimate={estimate} />
-            <Exceptions issues={issues} note={note} completed={completed} alerts={invoiceAlerts} />
+            <Exceptions groups={groups} note={note} completed={completed} />
           </div>
         </div>
         {!readOnly && (
@@ -389,10 +397,7 @@ export default function Inspection({
               Confira os destinos e saldos antes de gravar. A finalização é definitiva.
             </DialogDescription>
             <Distribution rows={confirmation.rows} />
-            <Exceptions issues={confirmation.issues} note={note} />
-            {review.alerts.map((alert, i) => (
-              <p key={i}>{alert.description}</p>
-            ))}
+            <Exceptions groups={reviewGroups} note={note} />
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="outline" onClick={() => setReview(null)}>
                 Cancelar

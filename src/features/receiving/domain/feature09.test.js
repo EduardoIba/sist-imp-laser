@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { associate, physicalValid, inspectPlan } from './inspectionPlan.js';
+import { groupExceptions, associate, physicalValid, inspectPlan } from './inspectionPlan.js';
 const line = {
   id: 'x',
   item_number: 1,
@@ -122,4 +122,35 @@ test('F09-02 cores, tonalidades e termos desconhecidos não autorizam rateio', (
     ).localRequests,
     [1],
   );
+});
+
+test('END-01 mantém duas linhas iguais e reúne todos os motivos e resoluções', () => {
+  const items = [
+    { ...line, received: '4' },
+    { ...line, id: 'y', received: '3' },
+  ];
+  const result = inspectPlan(items, [], [], 's');
+  const groups = groupExceptions(
+    items,
+    result.issues,
+    [
+      {
+        invoice_item_id: 'x',
+        occurrence_type: 'unknown_product',
+        status: 'resolved',
+        resolution_notes: 'Conferido',
+      },
+      { item_id: 'x', type: 'excess' },
+    ],
+    result.rows,
+  );
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].difference, 1);
+  assert.equal(groups[0].item.supplier_product_code, '12761');
+  assert.deepEqual(
+    groups[0].reasons.map((r) => r.type),
+    ['excess', 'unknown', 'unassigned'],
+  );
+  assert.equal(groups[0].reasons[1].records[0].resolution_notes, 'Conferido');
+  assert.equal(groupExceptions([], [], [{ id: 'old', description: 'Legado' }], []).length, 1);
 });

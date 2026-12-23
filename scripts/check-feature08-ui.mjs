@@ -248,6 +248,13 @@ try {
   assert.equal(await qty.inputValue(), '11');
   assert.match(await line.innerText(), /Sobra 1/);
   assert.deepEqual(await allocations.allTextContents(), ['6', '4']);
+  const panel = page.getByRole('region', { name: 'Pendências e divergências' });
+  assert.equal(await panel.locator(':scope > div').count(), 1);
+  assert.match(await panel.innerText(), /Diferença \+1/);
+  assert.match(await panel.innerText(), /Excedente físico/);
+  assert.match(await panel.innerText(), /Sem destinação/);
+  assert.equal(await count('Itens com pendências'), '1');
+  console.log('END-01');
   console.log('HOM-08 edição manual desmarca e preserva a entrada');
   console.log('HOM-09 indicadores e prévia respeitam saldos por prioridade');
   assert.equal(saved.length, 0);

@@ -95,3 +95,50 @@ export function inspectPlan(items, pending, products, supplier, recorded) {
   }
   return { estimate, rows, issues };
 }
+
+// The preview, confirmation RPC and saved occurrences use different line keys.
+export function groupExceptions(items, issues, alerts, rows) {
+  const groups = new Map();
+  const lines = new Map(items.map((item) => [item.id, item]));
+  function group(id, key = id) {
+    if (!groups.has(key)) {
+      const item = lines.get(id);
+      const distributed = rows
+        .filter((r) => r.item_id === id)
+        .reduce((sum, r) => sum + Number(r.allocated_quantity), 0);
+      groups.set(key, {
+        key,
+        item,
+        distributed,
+        difference:
+          item && item.received !== ''
+            ? Number((Number(item.received) - Number(item.invoiced_quantity)).toFixed(4))
+            : null,
+        reasons: [],
+      });
+    }
+    return groups.get(key);
+  }
+  for (const issue of issues) group(issue.item.id).reasons.push({ ...issue, records: [] });
+  for (const alert of alerts) {
+    const id = alert.invoice_item_id ?? alert.item_id;
+    const { item, reasons } = group(id, id ?? alert.id);
+    const kind = alert.occurrence_type ?? alert.type;
+    const type = kind === 'unknown_product' ? (item?.ambiguous ? 'ambiguous' : 'unknown') : kind;
+    let reason = reasons.find((r) => r.type === type);
+    if (!reason) {
+      const received = alert.received_quantity ?? item?.received;
+      const billed = alert.expected_quantity ?? item?.invoiced_quantity;
+      const quantity =
+        received == null
+          ? null
+          : ['shortage', 'excess'].includes(type) && billed != null
+            ? Math.abs(received - billed)
+            : received;
+      reason = { type, quantity, records: [] };
+      reasons.push(reason);
+    }
+    reason.records.push(alert);
+  }
+  return [...groups.values()];
+}
