@@ -47,6 +47,7 @@ declare
 begin
  foreach pattern in array array['\m(BROTHER|HP|EPSON|CANON|SAMSUNG|LEXMARK|XEROX|RICOH)\M',
  '\m(BYQUALY|PREMIUM|MULTILASER|ELGIN|MASTERPRINT|CHINAMATE)\M'] loop
+  if pattern like '%BROTHER%' and a ~ '\mTINTA\M' and a ~ '\m(UNI|UNIVERSAL)\M' then continue; end if;
   if (select count(distinct m[1]) from regexp_matches(a||' '||b,pattern,'g') m)>1 then return false; end if;
  end loop;
  a:=regexp_replace(a,'\mTN[ -]*217\s*/\s*(TN[ -]*)?213\M','TN217','g');

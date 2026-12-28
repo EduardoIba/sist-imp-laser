@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID as id } from 'node:crypto';
 export async function checkBudgetLots({ q, connect, buyer, company, sales, purchases, inspector }) {
+  assert.ok(
+    (
+      await q(
+        "select budget_compatible('Tinta universal EPSON CANON HP BROTHER Black 100ml','Tinta universal preta Black 100ml',null) ok",
+      )
+    ).rows[0].ok,
+  );
   const vendor = id();
   await q("insert into suppliers(id,legal_name) values($1,'Potencial teste')", [vendor]);
   const row = {

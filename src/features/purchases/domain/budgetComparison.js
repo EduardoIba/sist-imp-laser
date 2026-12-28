@@ -12,23 +12,35 @@ import {
   formatScaled,
 } from './budgetDecimals.js';
 
-export function confirmedBudgetDescriptions(budgets, requests, supplierId) {
+export function confirmedBudgetDescriptions(budgets, requests, supplierId, companyId) {
   const requestsById = new Map(requests.map((request) => [request.id, request]));
   return budgets
-    .filter((budget) => budget.supplier_id === supplierId)
+    .filter(
+      (budget) =>
+        budget.supplier_id === supplierId && (!companyId || budget.company_id === companyId),
+    )
     .flatMap((budget) =>
       (budget.items || []).flatMap((item) => {
-        const request = requestsById.get(item.matched_request_id);
-        return ['accepted', 'corrected'].includes(item.decision) && request
-          ? [
-              {
-                original: normalizeProductText(item.description),
-                code: normalizeProductText(item.supplier_code),
-                requested: normalizeProductText(request.description),
-                budgetId: budget.id,
-              },
-            ]
-          : [];
+        return (item.splits ?? [{ requestId: item.matched_request_id }]).flatMap(
+          ({ requestId }) => {
+            const request = requestsById.get(requestId);
+            if (
+              companyId &&
+              (request?.company_id !== companyId || request.supplier_id !== supplierId)
+            )
+              return [];
+            return ['accepted', 'corrected'].includes(item.decision) && request
+              ? [
+                  {
+                    original: normalizeProductText(item.description),
+                    code: normalizeProductText(item.supplier_code),
+                    requested: normalizeProductText(request.description),
+                    budgetId: budget.id,
+                  },
+                ]
+              : [];
+          },
+        );
       }),
     );
 }
@@ -103,7 +115,7 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
       matchReason: ambiguous
         ? 'Mais de uma correspondência ou histórico divergente.'
         : !request
-          ? 'Sem vínculo seguro. Confira modelo, cor, capacidade e versão.'
+          ? 'Sem vínculo seguro. Confira modelo, cor, capacidade, marca e versão.'
           : confirmed
             ? 'Vínculo confirmado anteriormente para este fornecedor.'
             : matchType === 'exact'
@@ -242,6 +254,7 @@ export function suggestSplit(quantity, requests) {
   return [...requests]
     .sort(
       (a, b) =>
+        Number(a.batch_sequence ?? 0) - Number(b.batch_sequence ?? 0) ||
         String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) ||
         String(a.id).localeCompare(String(b.id)),
     )
@@ -259,8 +272,8 @@ export function compareBudget(budget, requests) {
   if (!budget) return { demand: [], lines: [], missing: [] };
   const demand = requests.filter(
     (row) =>
-      budget.batch_id &&
-      row.batch_id === budget.batch_id &&
+      row.batch_id &&
+      (budget.batch_ids ?? [budget.batch_id]).includes(row.batch_id) &&
       row.supplier_id === budget.supplier_id &&
       (!budget.company_id || !row.company_id || row.company_id === budget.company_id) &&
       (!row.status || row.status === 'open'),

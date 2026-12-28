@@ -94,6 +94,8 @@ try {
       return reply(
         [4, 110, 50].map((quantity, index) => ({
           ...item,
+          batch_id: index === 0 ? item.batch_id : 'second',
+          batch_sequence: index === 0 ? 1 : 2,
           description: 'Tinta 544 BK',
           quantity,
           id: 'request' + index,
@@ -339,9 +341,14 @@ try {
   assert.equal(await confirmLine.isDisabled(), true);
   console.log('PDF-02 edição exige nova escolha OK');
   rateio = true;
+  budget.batch_ids = [item.batch_id, 'second'];
   budget.items = [];
   await page.reload();
   await button('Reler PDF original').click();
+  const lots = page.getByRole('group', { name: /Lotes relacionados/ });
+  assert.equal(await lots.locator('input:checked').count(), 2);
+  await page.getByText('Solicitações dos lotes selecionados (3)').waitFor();
+  console.log('BUD-04 escopo multilote restaurado');
   const split = page.locator('fieldset').filter({ hasText: 'Rateio por prioridade' });
   await split.waitFor({ timeout: 15000 });
   const card = split.locator('xpath=ancestor::form');

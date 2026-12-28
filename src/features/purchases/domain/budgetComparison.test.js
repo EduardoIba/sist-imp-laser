@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compareBudget,
+  confirmedBudgetDescriptions,
+  suggestSplit,
   compareExtractedBudgetLines,
   reconcileBudgetCandidates,
 } from './budgetComparison.js';
@@ -111,4 +113,75 @@ test('sugestões de linhas extraídas mantêm os vínculos sob revisão humana',
   assert.equal(result[1].ambiguous, true);
   assert.equal(result[1].suggestedRequest, null);
   assert.equal(result[2].suggestedRequest, null);
+});
+
+test('BUD-03 BUD-04 toner TN217, rateio entre lotes, histórico e conflitos', () => {
+  const doc = {
+    id: 'doc',
+    company_id: 'a',
+    supplier_id: 'v',
+    batch_id: 'l1',
+    batch_ids: ['l1', 'l2'],
+  };
+  const rows = ['Toner Brother TN-217', 'Toner 217 Black'].map((description, i) => ({
+    id: String(i),
+    description,
+    batch_id: doc.batch_ids[i],
+    batch_sequence: i + 1,
+    company_id: 'a',
+    supplier_id: 'v',
+    quantity: 3 - i,
+  }));
+  const offer = { description: 'Toner TN217/213 Black 3K Byqualy', quantity: 5 };
+  const demand = compareBudget(doc, [
+    ...rows,
+    { ...rows[0], company_id: 'x' },
+    { ...rows[1], batch_id: 'l3' },
+  ]).demand;
+  assert.deepEqual(demand, rows);
+  const result = compareExtractedBudgetLines([offer], demand)[0];
+  assert.deepEqual(result.alternatives, rows);
+  const splits = suggestSplit(5, result.alternatives);
+  assert.deepEqual(
+    splits.map((p) => p.quantity),
+    [3, 2],
+  );
+  assert.deepEqual(
+    suggestSplit(4, rows).map((p) => p.quantity),
+    [3, 1],
+  );
+  const saved = {
+    ...doc,
+    items: [{ ...offer, decision: 'accepted', matched_request_id: '0', splits }],
+  };
+  const history = confirmedBudgetDescriptions(
+    [saved, { ...saved, company_id: 'x' }],
+    rows,
+    'v',
+    'a',
+  );
+  assert.equal(history.length, 2);
+  assert.equal(
+    compareExtractedBudgetLines([offer], [rows[1]], history.slice(1))[0].confirmedBudgetId,
+    'doc',
+  );
+  for (const description of [
+    'Toner TN218',
+    'Toner TN217 Cyan',
+    'Toner TN217 6K',
+    'Toner TN217 Elgin',
+    'Cilindro TN217',
+  ]) {
+    assert.equal(
+      compareExtractedBudgetLines([offer], [{ ...rows[0], description }], history)[0].alternatives
+        .length,
+      0,
+      description,
+    );
+  }
+  assert.equal(
+    compareExtractedBudgetLines([offer], [{ ...rows[0], description: 'Toner TN217' }])[0]
+      .suggestedRequest.id,
+    '0',
+  );
 });

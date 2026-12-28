@@ -21,8 +21,8 @@ export default function BuyerBudgets({ api, company }) {
     budgets,
     supplierId,
     setSupplierId,
-    batchId,
-    setBatchId,
+    batchIds,
+    setBatchIds,
     file,
     preparePdf,
     extractedLines,
@@ -35,6 +35,7 @@ export default function BuyerBudgets({ api, company }) {
     busy,
     selected,
     supplierLots,
+    selectedRequests,
     matchedRequests,
     compared,
     missing,
@@ -64,7 +65,7 @@ export default function BuyerBudgets({ api, company }) {
             className="mt-1"
             onChange={(event) => {
               setSupplierId(event.target.value);
-              setBatchId('');
+              setBatchIds([]);
             }}
           >
             <option value="">Selecione</option>
@@ -81,35 +82,34 @@ export default function BuyerBudgets({ api, company }) {
             )}
           </SelectField>
         </div>
-        <div className="text-xs font-semibold text-[#53647c]">
-          Lote relacionado
-          <SelectField
-            disabled={busy}
-            value={batchId}
-            required
-            onChange={(event) => setBatchId(event.target.value)}
-            className="mt-1"
-          >
-            <option value="">Selecione o lote</option>
-            {supplierLots.length === 0 ? (
-              <option value="__no_supplier_lots__" disabled>
-                Nenhum lote disponível para este fornecedor
-              </option>
-            ) : (
-              supplierLots.map((row) => (
-                <option key={row.batch_id} value={row.batch_id}>
-                  Lote {row.batch_sequence ?? row.batch_id.slice(0, 8)} · {row.supplier_name} ·{' '}
-                  {row.batch_status === 'confirmed' ? 'Fechado' : 'Aberto'}
-                </option>
-              ))
-            )}
-          </SelectField>
-        </div>
+        <fieldset className="text-xs text-slate-700" disabled={busy || extracting}>
+          <legend className="font-semibold">Lotes relacionados ({batchIds.length})</legend>
+          <div className="mt-1 max-h-40 overflow-auto rounded-lg border border-slate-200 p-2">
+            {!supplierLots.length && 'Nenhum lote disponível para este fornecedor'}
+            {supplierLots.map((row) => (
+              <label key={row.batch_id} className="flex items-center gap-2 py-1">
+                <input
+                  type="checkbox"
+                  checked={batchIds.includes(row.batch_id)}
+                  onChange={(e) =>
+                    setBatchIds(
+                      e.target.checked
+                        ? [...batchIds, row.batch_id]
+                        : batchIds.filter((id) => id !== row.batch_id),
+                    )
+                  }
+                />
+                Lote {row.batch_sequence ?? row.batch_id.slice(0, 8)} ·{' '}
+                {row.batch_status === 'confirmed' ? 'Fechado' : 'Aberto'}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div className="text-xs font-semibold text-[#53647c]">
           PDF
           <span className="relative mt-1 flex min-h-11 cursor-pointer items-center gap-3 overflow-hidden rounded-[9px] border border-[#d8e0eb] bg-white p-[5px] has-[:focus-visible]:border-[#176fe0] has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[#176fe044] has-[:focus-visible]:outline-offset-1">
             <Input
-              key={supplierId + batchId}
+              key={supplierId + batchIds}
               type="file"
               className="!absolute !inset-0 !z-[1] !m-0 !h-full !w-full !cursor-pointer !border-0 !p-0 !opacity-0"
               accept="application/pdf,.pdf"
@@ -133,7 +133,7 @@ export default function BuyerBudgets({ api, company }) {
         </div>
         <Button
           className="w-1/3 rounded-[10px] border border-[#176fe0] bg-[#176fe0] px-[17px] py-3 font-semibold text-white hover:bg-[#0f5cc2]"
-          disabled={busy || extracting || !supplierId || !batchId || !file}
+          disabled={busy || extracting || !supplierId || !batchIds.length || !file}
         >
           Anexar orçamento
         </Button>
@@ -142,6 +142,18 @@ export default function BuyerBudgets({ api, company }) {
         <p className="text-sm text-[#7c899c]" role="status">
           Lendo texto do PDF localmente…
         </p>
+      )}
+      {batchIds.length > 0 && (
+        <details className="my-3 text-sm">
+          <summary className="cursor-pointer">
+            Solicitações dos lotes selecionados ({selectedRequests.length})
+          </summary>
+          {selectedRequests.map((r) => (
+            <p key={r.id}>
+              Lote {r.batch_sequence} · {r.customer_name} · {r.description} · {r.quantity} un.
+            </p>
+          ))}
+        </details>
       )}
       {extractMessage && (
         <p className="text-sm text-[#7c899c]" role="status">
@@ -196,7 +208,7 @@ export default function BuyerBudgets({ api, company }) {
                         Linhas extraídas do PDF
                       </h3>
                       <p className="m-0 mt-1 text-xs text-slate-600">
-                        Revise valores e vincule cada linha a uma solicitação de Vendas.
+                        Revise valores e confirme o rateio entre as solicitações.
                       </p>
                     </div>
                     <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">

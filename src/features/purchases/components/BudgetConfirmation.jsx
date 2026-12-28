@@ -181,7 +181,7 @@ export default function BudgetConfirmation({
                 className="text-left underline"
                 onClick={() => setRequestId(row.id)}
               >
-                {row.description} · {row.customer_name} · {row.quantity}
+                {row.description} · {row.customer_name} · Lote {row.batch_sequence} · {row.quantity}
               </button>
             </li>
           ))}
@@ -301,7 +301,8 @@ export default function BudgetConfirmation({
               const row = candidate.alternatives.find((r) => r.id === part.requestId);
               return (
                 <label key={row.id} className="grid grid-cols-[1fr_6rem] items-center gap-2">
-                  {row.customer_name} · {row.description} · solicitado {row.quantity}
+                  Lote {row.batch_sequence} · {row.customer_name} · {row.description} · solicitado{' '}
+                  {row.quantity}
                   <Input
                     type="number"
                     min="0"

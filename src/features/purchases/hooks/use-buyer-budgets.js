@@ -13,7 +13,7 @@ export function useBuyerBudgets(api, companyId) {
   const [requests, setRequests] = useState([]);
   const [budgets, setBudgets] = useState([]);
   const [supplierId, setSupplierId] = useState('');
-  const [batchId, setBatchId] = useState('');
+  const [batchIds, setBatchIds] = useState([]);
   const [file, setFile] = useState(null);
   const [extractedLines, setExtractedLines] = useState([]);
   const [extractionBudgetId, setExtractionBudgetId] = useState('');
@@ -109,10 +109,10 @@ export function useBuyerBudgets(api, companyId) {
     setBudgets(documents);
     const doc =
       documents.find((row) => row.id === preferredBudget) ??
-      (!supplierId && !batchId ? documents[0] : null);
+      (!supplierId && !batchIds.length ? documents[0] : null);
     if (doc) {
       setSupplierId(doc.supplier_id);
-      setBatchId(doc.batch_id ?? '');
+      setBatchIds(doc.batch_ids ?? (doc.batch_id ? [doc.batch_id] : []));
       setActiveBudget(doc.id);
     }
   }
@@ -122,7 +122,7 @@ export function useBuyerBudgets(api, companyId) {
     setRequests([]);
     setActiveBudget('');
     setSupplierId('');
-    setBatchId('');
+    setBatchIds([]);
     load('').catch((failure) => setError(failure.message));
     return () => {
       loadVersion.current++;
@@ -141,10 +141,16 @@ export function useBuyerBudgets(api, companyId) {
     (row) =>
       (!row.company_id || row.company_id === companyId) &&
       row.supplier_id === supplierId &&
-      row.batch_id === batchId,
+      (row.batch_ids ?? [row.batch_id]).length === batchIds.length &&
+      (row.batch_ids ?? [row.batch_id]).every((id) => batchIds.includes(id)),
   );
   const selected = file ? null : (scoped.find((row) => row.id === activeBudget) ?? scoped[0]);
-  const supplierRequests = requests.filter((row) => row.supplier_id === supplierId && row.batch_id);
+  const supplierRequests = requests.filter(
+    (row) =>
+      row.supplier_id === supplierId &&
+      (!row.company_id || row.company_id === companyId) &&
+      row.batch_id,
+  );
   const supplierLots = [...new Map(supplierRequests.map((row) => [row.batch_id, row])).values()];
   const {
     demand: matchedRequests,
@@ -157,7 +163,7 @@ export function useBuyerBudgets(api, companyId) {
     const candidates = compareExtractedBudgetLines(
       extractedLines,
       matchedRequests.map((row) => ({ ...row, alreadyQuoted: quoted?.get(row.id) })),
-      confirmedBudgetDescriptions(budgets, requests, selected?.supplier_id),
+      confirmedBudgetDescriptions(budgets, requests, selected?.supplier_id, companyId),
     );
     return {
       comparedCandidates: reconcileBudgetCandidates(
@@ -167,12 +173,15 @@ export function useBuyerBudgets(api, companyId) {
       ),
       manualSources,
     };
-  }, [extractedLines, matchedRequests, budgets, requests, selected]);
+  }, [extractedLines, matchedRequests, budgets, requests, selected, companyId]);
 
   async function upload(event) {
     event.preventDefault();
     if (extracting) return;
-    if (!supplierLots.some((row) => row.batch_id === batchId)) {
+    if (
+      !batchIds.length ||
+      batchIds.some((id) => !supplierLots.some((row) => row.batch_id === id))
+    ) {
       setError('Selecione o lote correspondente ao orçamento.');
       return;
     }
@@ -187,13 +196,18 @@ export function useBuyerBudgets(api, companyId) {
       await api.uploadObject('supplier-budgets', objectPath, file);
       let id;
       try {
-        id = await api.rpc('register_supplier_budget', {
-          target_company: companyId,
-          target_supplier: supplierId,
-          target_batch: batchId,
-          object_path: objectPath,
-          filename: file.name,
-        });
+        id = await api.rpc(
+          batchIds.length === 1 ? 'register_supplier_budget' : 'register_budget_lots',
+          {
+            target_company: companyId,
+            target_supplier: supplierId,
+            ...(batchIds.length === 1
+              ? { target_batch: batchIds[0] }
+              : { target_batches: batchIds }),
+            object_path: objectPath,
+            filename: file.name,
+          },
+        );
       } catch (failure) {
         // A conexão pode cair depois de o banco registrar o orçamento.
         if (failure.status >= 400 && failure.status < 500 && failure.status !== 408)
@@ -268,10 +282,10 @@ export function useBuyerBudgets(api, companyId) {
       selectBudget('');
       setSupplierId(id);
     },
-    batchId,
-    setBatchId: (id) => {
+    batchIds,
+    setBatchIds: (id) => {
       selectBudget('');
-      setBatchId(id);
+      setBatchIds(id);
     },
     file,
     preparePdf,
@@ -285,6 +299,9 @@ export function useBuyerBudgets(api, companyId) {
     busy,
     selected,
     supplierLots,
+    selectedRequests: supplierRequests.filter(
+      (row) => batchIds.includes(row.batch_id) && row.status === 'open',
+    ),
     matchedRequests,
     compared:
       selected?.id === extractionBudgetId

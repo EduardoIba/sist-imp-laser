@@ -65,6 +65,9 @@ const variants = [
 function tokens(value) {
   return (
     normalizeProductText(value)
+      .replace(/\bTN[\s-]+(\d{3,5})\b/g, 'TN$1')
+      .replace(/\bTN217\s*\/\s*(?:TN)?213\b/g, 'TN217')
+      .replace(/(\d)\s+K\b/g, '$1K')
       .replace(
         /\b(\d+)[.,](\d{1,3})\s*L\b/g,
         (_, whole, fraction) => Number(whole) * 1000 + Number(fraction.padEnd(3, '0')) + 'ML',
@@ -89,7 +92,13 @@ export function budgetIdentity(description, code) {
   const models = [...words].filter((word) => /\d/.test(word) && !volumes.includes(word));
   return {
     words,
-    models,
+    models: models.filter((m) => !/^\d+K$/.test(m)),
+    yields: models.filter((m) => /^\d+K$/.test(m)),
+    printers:
+      words.has('TINTA') && words.has('UNIVERSAL')
+        ? []
+        : pick(['BROTHER', 'HP', 'EPSON', 'CANON', 'SAMSUNG', 'LEXMARK', 'XEROX', 'RICOH']),
+    brands: pick(['BYQUALY', 'PREMIUM', 'MULTILASER', 'ELGIN', 'MASTERPRINT', 'CHINAMATE']),
     volumes: [
       ...new Set(
         volumes.map((value) =>
@@ -113,7 +122,7 @@ export function budgetAffinity(a, b) {
     if ((a.words.has(first) && b.words.has(second)) || (a.words.has(second) && b.words.has(first)))
       return 'conflict';
   }
-  for (const key of ['colors', 'volumes']) {
+  for (const key of ['colors', 'volumes', 'yields', 'printers', 'brands']) {
     if (
       a[key].length > 1 ||
       b[key].length > 1 ||
@@ -130,6 +139,7 @@ export function budgetAffinity(a, b) {
     )
   )
     return 'conflict';
+  if (b.yields.length && !a.yields.length) return 'conflict';
   if (a.models.length && b.models.length) {
     if (b.colors.length > a.colors.length || b.volumes.length > a.volumes.length) return 'none';
     // A bare model can omit the vendor prefix, never a digit or version suffix.
