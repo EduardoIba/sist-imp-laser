@@ -8,6 +8,13 @@ export async function checkBudgetLots({ q, connect, buyer, company, sales, purch
       )
     ).rows[0].ok,
   );
+  for (const value of ['1.5K', '1,5K', '1,5 K']) {
+    const { rows } = await q(
+      "select budget_compatible($1,'Toner TN217 Black 5K',null) bad, budget_compatible($1,'Toner TN217 Black 1.5K',null) ok",
+      ['Toner TN217/213 Black ' + value],
+    );
+    assert.deepEqual(rows, [{ bad: false, ok: true }]);
+  }
   const vendor = id();
   await q("insert into suppliers(id,legal_name) values($1,'Potencial teste')", [vendor]);
   const row = {

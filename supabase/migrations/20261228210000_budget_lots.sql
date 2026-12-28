@@ -50,6 +50,8 @@ begin
   if pattern like '%BROTHER%' and a ~ '\mTINTA\M' and a ~ '\m(UNI|UNIVERSAL)\M' then continue; end if;
   if (select count(distinct m[1]) from regexp_matches(a||' '||b,pattern,'g') m)>1 then return false; end if;
  end loop;
+ a:=regexp_replace(a,'\m([0-9]+),([0-9]+)\s*K\M','\1.\2K','g');
+ b:=regexp_replace(b,'\m([0-9]+),([0-9]+)\s*K\M','\1.\2K','g');
  a:=regexp_replace(a,'\mTN[ -]*217\s*/\s*(TN[ -]*)?213\M','TN217','g');
  if a ~ '\mTN[ -]*217\M' and b ~ '\m(TN[ -]*)?217\M' and b ~ '\mTONER\M' then
   if a ~ '\m(BLACK|PRETO|BK)\M' and a ~ '\m(CYAN|CIANO|MAGENTA|YELLOW|AMARELO|C|M|Y)\M' then return false; end if;

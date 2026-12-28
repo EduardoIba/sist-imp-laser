@@ -185,3 +185,16 @@ test('BUD-03 BUD-04 toner TN217, rateio entre lotes, histórico e conflitos', ()
     '0',
   );
 });
+
+test('BUD-03 rendimento decimal não vira outro modelo ou 5K', () => {
+  for (const value of ['1.5K', '1,5K', '1,5 K']) {
+    const offer = { description: 'Toner TN217/213 Black ' + value, quantity: 1 };
+    const match = (yieldText) =>
+      compareExtractedBudgetLines(
+        [offer],
+        [{ id: 'tn', description: 'Toner TN217 Black ' + yieldText, quantity: 1 }],
+      )[0].alternatives.length;
+    assert.equal(match('5K'), 0);
+    assert.equal(match('1.5K'), 1);
+  }
+});

@@ -78,8 +78,8 @@ function tokens(value) {
       )
       .replace(/([A-Z0-9])-(?=[A-Z0-9])/g, '$1')
       .replace(/(\d)\s+(ML|L|KG|G|XL|XXL)\b/g, '$1$2')
-      .replace(/(\d),(\d+)(ML|G|KG)\b/g, '$1.$2$3')
-      .match(/\d+\.\d+(?:ML|G|KG)\b|[A-Z0-9]+/g)
+      .replace(/(\d),(\d+)(ML|G|KG|K)\b/g, '$1.$2$3')
+      .match(/\d+\.\d+(?:ML|G|KG|K)\b|[A-Z0-9]+/g)
       ?.map((word) => aliases.get(word) ?? word) ?? []
   );
 }
@@ -92,8 +92,8 @@ export function budgetIdentity(description, code) {
   const models = [...words].filter((word) => /\d/.test(word) && !volumes.includes(word));
   return {
     words,
-    models: models.filter((m) => !/^\d+K$/.test(m)),
-    yields: models.filter((m) => /^\d+K$/.test(m)),
+    models: models.filter((m) => !/^\d+(?:\.\d+)?K$/.test(m)),
+    yields: models.filter((m) => /^\d+(?:\.\d+)?K$/.test(m)),
     printers:
       words.has('TINTA') && words.has('UNIVERSAL')
         ? []
