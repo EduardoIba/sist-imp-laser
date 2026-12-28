@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { exportCsv, number } from '../../../domain/receivingWorkflow.js';
 import { batchLabel, date, noteLabel, statusOf } from '../../../domain/receivingReports.js';
 
-export function useReceivingReports({ screen, notes, pending, alerts }) {
+export function useReceivingReports({ screen, notes, pending, alerts, movements }) {
   const [tab, setTab] = useSectorFilter(
     `receiving.${screen}.tab`,
     screen === 'pending' ? 'pending' : screen === 'history' ? 'all' : 'completed',
@@ -12,6 +12,8 @@ export function useReceivingReports({ screen, notes, pending, alerts }) {
   const [supplier, setSupplier] = useSectorFilter(`receiving.${screen}.supplier`, '');
   const [term, setTerm] = useSectorFilter(`receiving.${screen}.term`, '');
   const [exportOpen, setExportOpen] = useState(false);
+  const [byProduct, setByProduct] = useState(false);
+  const issues = ['issues', 'active', 'excess'].includes(tab);
   const notesById = new Map(notes.map((note) => [note.id, note]));
   const query = term.trim().toLocaleLowerCase('pt-BR');
   const matches = (...fields) => fields.join(' ').toLocaleLowerCase('pt-BR').includes(query);
@@ -19,7 +21,7 @@ export function useReceivingReports({ screen, notes, pending, alerts }) {
   const dateMatches = (value) => {
     if (!period || period === 'todos') return true;
     if (!value) return false;
-    const dateOnly = String(value).match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+    const dateOnly = String(value).match(/^\d{4}-\d{2}-\d{2}$/)?.[0];
     const candidate = dateOnly ? new Date(`${dateOnly}T00:00:00`) : new Date(value);
     if (Number.isNaN(candidate.getTime())) return false;
     if (period === 'hoje') return candidate.toDateString() === today.toDateString();
@@ -31,6 +33,38 @@ export function useReceivingReports({ screen, notes, pending, alerts }) {
     return true;
   };
   const vendorMatches = (id) => !supplier || id === supplier;
+  const completed = notes.filter(
+    (note) =>
+      note.status === 'received' &&
+      vendorMatches(note.supplier_id) &&
+      dateMatches(note.inspection?.completed_at) &&
+      matches(note.invoice_number, note.access_key, note.supplierName),
+  );
+  const allocations = (movements || [])
+    .filter((row) => {
+      const note = notesById.get(row.invoice_id);
+      return (
+        row.kind !== 'shortage' &&
+        note &&
+        vendorMatches(note.supplier_id) &&
+        dateMatches(row.occurred_at) &&
+        matches(
+          row.customer_name,
+          row.product_name,
+          batchLabel(row.batch_sequence),
+          noteLabel(note),
+          note.supplierName,
+        )
+      );
+    })
+    .map((row) => {
+      const note = notesById.get(row.invoice_id);
+      return {
+        ...row,
+        note,
+        origin: row.kind === 'late' ? 'Recebimento posterior' : 'Conferência original',
+      };
+    });
   const filteredNotes = notes.filter(
     (note) =>
       vendorMatches(note.supplier_id) &&
@@ -58,6 +92,9 @@ export function useReceivingReports({ screen, notes, pending, alerts }) {
     );
   });
 
+  const active = filteredAlerts.filter((r) => r.status === 'open');
+  const excess = filteredAlerts.filter((r) => r.occurrence_type === 'excess');
+  const visibleAlerts = tab === 'active' ? active : tab === 'excess' ? excess : filteredAlerts;
   const quantityTotals = filteredNotes.reduce(
     (totals, note) => {
       const summary = note.quantitySummary || {};
@@ -68,75 +105,100 @@ export function useReceivingReports({ screen, notes, pending, alerts }) {
     },
     { fiscal: 0, physical: 0, allocated: 0 },
   );
+  if (movements) quantityTotals.allocated = allocations.reduce((n, r) => n + Number(r.quantity), 0);
   const pendingDemand = filteredPending.reduce(
     (sum, row) => sum + Number(row.pending_quantity || 0),
     0,
   );
-  const excessQuantity = Math.max(0, quantityTotals.physical - quantityTotals.fiscal);
+  const excessQuantity = excess.reduce(
+    (n, r) => n + Math.max(0, r.received_quantity - r.expected_quantity),
+    0,
+  );
 
+  const titles = byProduct ? ['Produto', 'Cliente'] : ['Cliente', 'Produto'];
+  const allocationHeaders = [
+    'Data',
+    ...titles,
+    'Quantidade',
+    'Fornecedor',
+    'Lote',
+    'NF-e',
+    'Origem',
+  ];
+  const allocationRows = allocations.map((row) => [
+    date(row.occurred_at),
+    ...(byProduct ? [row.product_name, row.customer_name] : [row.customer_name, row.product_name]),
+    number.format(row.quantity),
+    row.note.supplierName,
+    batchLabel(row.batch_sequence),
+    noteLabel(row.note),
+    row.origin,
+  ]);
   function download() {
     const [headers, rows] =
-      tab === 'pending'
-        ? [
-            ['Prioridade', 'Fornecedor', 'Cliente', 'Produto', 'Saldo', 'Status'],
-            filteredPending.map((row) => [
-              batchLabel(row.batch_sequence),
-              row.supplier_name,
-              row.customer_name,
-              row.product_name,
-              number.format(row.pending_quantity),
-              'Pendente',
-            ]),
-          ]
-        : tab === 'issues'
+      tab === 'allocations'
+        ? [allocationHeaders, allocationRows]
+        : tab === 'pending'
           ? [
-              ['Nota fiscal', 'Ocorrência', 'Data', 'Status', 'Resolução'],
-              filteredAlerts.map((row) => [
-                notesById.get(row.invoice_id)?.invoice_number,
-                row.description,
-                date(row.created_at),
-                row.status === 'resolved' ? 'Resolvida' : 'Em aberto',
-                row.resolution_notes,
+              ['Prioridade', 'Fornecedor', 'Cliente', 'Produto', 'Saldo', 'Status'],
+              filteredPending.map((row) => [
+                batchLabel(row.batch_sequence),
+                row.supplier_name,
+                row.customer_name,
+                row.product_name,
+                number.format(row.pending_quantity),
+                'Pendente',
               ]),
             ]
-          : [
-              [
-                'Nota fiscal',
-                'Fornecedor',
-                'Data',
-                'Chave de acesso',
-                'Status',
-                'Fiscal',
-                'Fisica',
-                'Alocada',
-                'Pendente',
-                'Excesso',
-              ],
-              filteredNotes.map((note) => [
-                noteLabel(note),
-                note.supplierName,
-                date(note.issued_at),
-                note.access_key,
-                statusOf(note)[0],
-                number.format(note.quantitySummary?.fiscal || 0),
-                number.format(note.quantitySummary?.physical || 0),
-                number.format(note.quantitySummary?.allocated || 0),
-                number.format(
-                  Math.max(
-                    0,
-                    Number(note.quantitySummary?.fiscal || 0) -
-                      Number(note.quantitySummary?.allocated || 0),
+          : issues
+            ? [
+                ['Nota fiscal', 'Ocorrência', 'Data', 'Status', 'Resolução'],
+                visibleAlerts.map((row) => [
+                  notesById.get(row.invoice_id)?.invoice_number,
+                  row.description,
+                  date(row.created_at),
+                  row.status === 'resolved' ? 'Resolvida' : 'Em aberto',
+                  row.resolution_notes,
+                ]),
+              ]
+            : [
+                [
+                  'Nota fiscal',
+                  'Fornecedor',
+                  'Data',
+                  'Chave de acesso',
+                  'Status',
+                  'Fiscal',
+                  'Fisica',
+                  'Alocada',
+                  'Pendente',
+                  'Excesso',
+                ],
+                filteredNotes.map((note) => [
+                  noteLabel(note),
+                  note.supplierName,
+                  date(note.issued_at),
+                  note.access_key,
+                  statusOf(note)[0],
+                  number.format(note.quantitySummary?.fiscal || 0),
+                  number.format(note.quantitySummary?.physical || 0),
+                  number.format(note.quantitySummary?.allocated || 0),
+                  number.format(
+                    Math.max(
+                      0,
+                      Number(note.quantitySummary?.fiscal || 0) -
+                        Number(note.quantitySummary?.allocated || 0),
+                    ),
                   ),
-                ),
-                number.format(
-                  Math.max(
-                    0,
-                    Number(note.quantitySummary?.physical || 0) -
-                      Number(note.quantitySummary?.fiscal || 0),
+                  number.format(
+                    Math.max(
+                      0,
+                      Number(note.quantitySummary?.physical || 0) -
+                        Number(note.quantitySummary?.fiscal || 0),
+                    ),
                   ),
-                ),
-              ]),
-            ];
+                ]),
+              ];
     const url = URL.createObjectURL(
       new Blob([exportCsv(headers, rows)], { type: 'text/csv;charset=utf-8' }),
     );
@@ -167,6 +229,14 @@ export function useReceivingReports({ screen, notes, pending, alerts }) {
     setExportOpen,
     notesById,
     filteredNotes,
+    completed,
+    visibleAlerts,
+    issues,
+    allocations,
+    allocationHeaders,
+    allocationRows,
+    byProduct,
+    setByProduct,
     filteredPending,
     filteredAlerts,
     quantityTotals,

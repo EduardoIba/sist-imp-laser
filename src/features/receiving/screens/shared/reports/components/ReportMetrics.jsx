@@ -12,9 +12,10 @@ import { number } from '../../../../domain/receivingWorkflow.js';
 import Stat from './Stat.jsx';
 
 export default function ReportMetrics({
+  go,
+  completed,
   filteredPending,
   filteredAlerts,
-  filteredNotes,
   quantityTotals,
   pendingDemand,
   excessQuantity,
@@ -28,19 +29,22 @@ export default function ReportMetrics({
         <div className="grid grid-cols-3 gap-4 max-[900px]:grid-cols-2 max-[540px]:grid-cols-1 max-[640px]:gap-2">
           <Stat
             label="Pendências em aberto"
+            onClick={go && (() => go('pending'))}
             value={filteredPending.length}
             tone="amber"
             icon={Clock3}
           />
           <Stat
             label="Divergências ativas"
+            onClick={go && (() => go('active'))}
             value={filteredAlerts.filter((row) => row.status === 'open').length}
             tone="rose"
             icon={TriangleAlert}
           />
           <Stat
             label="Conferências concluídas"
-            value={filteredNotes.filter((note) => note.status === 'received').length}
+            onClick={go && (() => go('completed'))}
+            value={completed.length}
             tone="green"
             icon={CircleCheck}
           />
@@ -65,18 +69,21 @@ export default function ReportMetrics({
           />
           <Stat
             label="Quantidade alocada"
+            onClick={go && (() => go('allocations'))}
             value={number.format(quantityTotals.allocated)}
             tone="cyan"
             icon={PackageCheck}
           />
           <Stat
             label="Saldo pendente de solicitações"
+            onClick={go && (() => go('pending'))}
             value={number.format(pendingDemand)}
             tone="amber"
             icon={Clock3}
           />
           <Stat
             label="Excesso físico"
+            onClick={go && (() => go('excess'))}
             value={number.format(excessQuantity)}
             tone="rose"
             icon={TrendingUp}

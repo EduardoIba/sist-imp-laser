@@ -5,11 +5,13 @@ import ReceivingCompanySelector from '../../layout/ReceivingCompanySelector.jsx'
 import ReceivingReports from '../shared/reports/ReceivingReports.jsx';
 
 export default function PendingScreen() {
-  const { data, openNote, resolve, busy, role } = useReceiving();
+  const { data, openNote, recordReceipt, resolve, busy, role } = useReceiving();
 
   return (
     <ReceivingReports
       screen="pending"
+      movements={data.movements}
+      recordReceipt={recordReceipt}
       notes={data.notes}
       pending={data.pending}
       alerts={data.alerts}

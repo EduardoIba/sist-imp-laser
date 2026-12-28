@@ -22,6 +22,8 @@ let localMode = false;
 let stored = false;
 let saved = [];
 let complete = false;
+let followUp = false,
+  posted = false;
 let profile = 'administrador';
 const key = '35261198765432000199550010000001231111111110';
 const button = (name) => page.getByRole('button', { name, exact: true });
@@ -40,6 +42,50 @@ try {
     const body = req.postDataJSON?.() || {};
     const reply = (json, status = 200) => route.fulfill({ json, status });
     if (name === 'current_profile_role') return reply(profile);
+    if (followUp) {
+      const now = new Date().toISOString();
+      const row = {
+        invoice_id: 'local',
+        request_id: 'r0',
+        supplier_id: 's',
+        supplier_name: 'Fixture',
+        customer_name: 'Cliente 0',
+        product_name: 'Tinta 544 BK',
+        batch_sequence: 1,
+        confirmed_at: now,
+        occurred_at: now,
+      };
+      if (name === 'suppliers') return reply([{ id: 's', trade_name: 'Fixture' }]);
+      if (name === 'receiving_inspections')
+        return reply([{ invoice_id: 'local', status: 'completed', completed_at: now }]);
+      if (name === 'receiving_details')
+        return reply(posted ? [] : [{ ...row, pending_quantity: 2 }]);
+      if (name === 'occurrences')
+        return reply([
+          {
+            invoice_id: 'local',
+            id: 'x',
+            status: posted ? 'resolved' : 'open',
+            description: 'Falta física',
+            occurrence_type: 'shortage',
+            created_at: now,
+          },
+        ]);
+      if (name === 'receiving_movements')
+        return reply([
+          { ...row, event_id: 'x', kind: posted ? 'late' : 'shortage', quantity: 2 },
+          { ...row, event_id: 'y', kind: 'original', quantity: 8 },
+        ]);
+      if (name === 'record_late_receipt') {
+        assert.equal(body.target_company, 'a');
+        assert.equal(body.amount, '2');
+        assert.equal(body.issue_id, 'x');
+        assert.equal(body.observation, 'Entrega');
+        assert.equal(posted, false);
+        posted = true;
+        return reply(body.operation_id);
+      }
+    }
     if (stored && name === 'invoices')
       return reply([
         {
@@ -303,6 +349,47 @@ try {
   await button('Por cliente').click();
   assert.deepEqual(await allocations.allTextContents(), ['6', '2']);
   console.log('INT-01 INT-02 INT-03 associação explícita por nota e prévia por cliente');
+  followUp = true;
+  complete = true;
+  saved = [];
+  await page.goto(base + 'historico');
+  const metric = (name) => page.getByRole('button', { name: new RegExp('^' + name) });
+  const filters = page
+    .locator('section')
+    .filter({ has: page.getByPlaceholder('NF-e, chave ou fornecedor') })
+    .last();
+  await filters.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: 'Todo o histórico' }).click();
+  await filters.getByRole('combobox').last().click();
+  await page.getByRole('option', { name: 'Fixture' }).click();
+  await metric('Conferências concluídas').click();
+  await page.getByRole('heading', { name: 'Conferências concluídas' }).waitFor();
+  await metric('Excesso físico').click();
+  await page.getByText('Nenhuma divergência encontrada.').waitFor();
+  await metric('Divergências ativas').click();
+  await page.getByText('Falta física', { exact: true }).waitFor();
+  await metric('Pendências em aberto').click();
+  await metric('Registrar recebimento').click();
+  await page.getByLabel('Quantidade recebida').fill('2');
+  await page.getByLabel('Observação').fill('Entrega');
+  await button('Revisar recebimento').click();
+  assert.equal(posted, false);
+  await button('Confirmar recebimento').click();
+  await page.getByText('Nenhuma solicitação pendente encontrada.').waitFor();
+  await metric('Quantidade alocada 10').click();
+  await button('Por produto').click();
+  assert.equal(await page.locator('tbody tr:has(td)').count(), 2);
+  await page.getByText('Recebimento posterior', { exact: true }).waitFor();
+  await page.getByText('Tinta 544 BK · 10 un.').waitFor();
+  await button('Por cliente').click();
+  await page.getByText('Cliente 0 · 10 un.').waitFor();
+  await page.getByRole('combobox').filter({ hasText: 'Todo o histórico' }).waitFor();
+  await page.getByRole('combobox').filter({ hasText: 'Fixture' }).waitFor();
+  await page.getByPlaceholder('Cliente, produto, lote ou NF-e').fill('ausente');
+  await page.getByText('Nenhuma alocação encontrada.').waitFor();
+  await metric('Saldo pendente de solicitações').click();
+  await page.getByText('Nenhuma solicitação pendente encontrada.').waitFor();
+  console.log('LATE-04 LATE-05 LATE-06 confirmação, indicadores e alocações');
   console.log('PASS FIS-01 FIS-07 FIS-09');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(0, 480));

@@ -1,5 +1,6 @@
 import React from 'react';
 import WorkspacePageHeader from '@/components/WorkspacePageHeader.jsx';
+import Allocations from './components/Allocations.jsx';
 import IssuesList from './components/IssuesList.jsx';
 import NotesTable from './components/NotesTable.jsx';
 import PendingRequestsTable from './components/PendingRequestsTable.jsx';
@@ -14,6 +15,8 @@ const cardClassName =
 
 export default function ReceivingReports({
   screen,
+  movements,
+  recordReceipt,
   notes,
   pending,
   alerts,
@@ -25,8 +28,11 @@ export default function ReceivingReports({
   canResolve = true,
   companySelector,
 }) {
-  const report = useReceivingReports({ screen, notes, pending, alerts });
+  const report = useReceivingReports({ screen, notes, pending, alerts, movements });
   const sectionTitle = {
+    active: 'Divergências ativas',
+    excess: 'Excesso físico',
+    allocations: 'Alocações',
     pending: 'Solicitações pendentes por prioridade',
     issues: 'Divergências de conferência',
     completed: 'Conferências concluídas',
@@ -50,7 +56,18 @@ export default function ReceivingReports({
         </div>
       </WorkspacePageHeader>
 
-      <ReportTabs screen={screen} tab={report.tab} setTab={report.setTab} />
+      {movements === null && (
+        <p role="alert">
+          Histórico de alocações e baixas indisponível. Atualize a página para tentar novamente.
+        </p>
+      )}
+      {!readOnly && (
+        <ReportTabs
+          screen={screen}
+          tab={report.issues ? 'issues' : report.tab}
+          setTab={report.setTab}
+        />
+      )}
       <ReportFilters
         period={report.period}
         setPeriod={report.setPeriod}
@@ -64,7 +81,8 @@ export default function ReceivingReports({
       <ReportMetrics
         filteredPending={report.filteredPending}
         filteredAlerts={report.filteredAlerts}
-        filteredNotes={report.filteredNotes}
+        completed={report.completed}
+        go={!readOnly && movements ? report.setTab : undefined}
         quantityTotals={report.quantityTotals}
         pendingDemand={report.pendingDemand}
         excessQuantity={report.excessQuantity}
@@ -72,23 +90,26 @@ export default function ReceivingReports({
 
       <section className={`${cardClassName} print:break-inside-avoid`}>
         <h2 className="mb-[14px] text-[17px] tracking-[-0.015em] font-semibold!">{sectionTitle}</h2>
-        {report.tab === 'pending' ? (
-          <PendingRequestsTable rows={report.filteredPending} />
-        ) : report.tab === 'issues' ? (
+        {report.tab === 'allocations' ? (
+          <Allocations report={report} open={open} />
+        ) : report.tab === 'pending' ? (
+          <PendingRequestsTable
+            rows={report.filteredPending}
+            movements={movements}
+            notes={report.notesById}
+            record={recordReceipt}
+            busy={busy}
+          />
+        ) : report.issues ? (
           <IssuesList
-            rows={report.filteredAlerts}
+            rows={report.visibleAlerts}
             notesById={report.notesById}
             resolve={resolve}
             busy={busy}
             canResolve={canResolve}
           />
         ) : (
-          <NotesTable
-            notes={report.filteredNotes}
-            open={open}
-            busy={busy}
-            readOnly={readOnly}
-          />
+          <NotesTable notes={report.filteredNotes} open={open} busy={busy} readOnly={readOnly} />
         )}
       </section>
     </div>

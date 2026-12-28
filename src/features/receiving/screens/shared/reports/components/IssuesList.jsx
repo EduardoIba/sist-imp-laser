@@ -19,6 +19,16 @@ export default function IssuesList({ rows, notesById, resolve, busy, canResolve 
               {row.status === 'resolved' ? 'Resolvida' : 'Em aberto'}
             </Badge>
             <strong>{repairMojibake(row.description)}</strong>
+            {row.occurrence_type === 'excess' && (
+              <span>
+                +
+                {Number((row.received_quantity - row.expected_quantity).toFixed(4)).toLocaleString(
+                  'pt-BR',
+                  { maximumFractionDigits: 4 },
+                )}{' '}
+                un.
+              </span>
+            )}
             <small className="text-[#586e8d]">
               {notesById.has(row.invoice_id)
                 ? repairMojibake(noteLabel(notesById.get(row.invoice_id))) + ' · '

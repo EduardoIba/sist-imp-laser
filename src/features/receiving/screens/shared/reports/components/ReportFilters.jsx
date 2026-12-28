@@ -52,7 +52,11 @@ export default function ReportFilters({
           value={term}
           onChange={(event) => setTerm(event.target.value)}
           placeholder={
-            tab === 'pending' ? 'Produto, cliente ou fornecedor' : 'NF-e, chave ou fornecedor'
+            tab === 'allocations'
+              ? 'Cliente, produto, lote ou NF-e'
+              : tab === 'pending'
+                ? 'Produto, cliente ou fornecedor'
+                : 'NF-e, chave ou fornecedor'
           }
         />
       </label>

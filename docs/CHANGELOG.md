@@ -1,5 +1,11 @@
 # Histórico funcional do Import Laser
 
+## 28/12/2026 · Conferência · Recebimentos posteriores
+
+- Pendências permite ao Conferente e ao Master registrar entregas posteriores parciais ou integrais por falta faturada comprovada. A confirmação registra o responsável, a observação e o vínculo com a solicitação, sem alterar o XML ou a distribuição original.
+- Histórico e Pendências oferecem atalhos pelo resumo. Alocações mostra as duas origens por cliente e por produto, com filtros, acesso à nota, CSV e impressão.
+- A migration 20261228190000_late_receipts.sql é necessária. A pendência da NF-e 827638 fica reservada para o aceite manual de Eduardo. [Regras e roteiro](recebimento-posterior.md).
+
 ## 23/12/2026 · Feature 10.1 em homologação
 
 - Lotes fechados com cotação por saldo e preço, registro individual direto, edição de quantidade, preço e fornecedor, seleção por filtro e confirmação única em massa. Operações atômicas com proteção contra reenvio.

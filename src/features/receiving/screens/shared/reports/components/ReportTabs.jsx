@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button.jsx';
 
 const tabs = [
+  ['allocations', 'Alocações'],
   ['completed', 'Concluídas'],
   ['issues', 'Divergências'],
   ['pending', 'Pendências'],
@@ -9,11 +10,7 @@ const tabs = [
 ];
 
 export default function ReportTabs({ screen, tab, setTab }) {
-  if (screen === 'history') return null;
-
-  const visibleTabs = screen === 'pending'
-    ? tabs.filter(([key]) => key === 'pending' || key === 'issues')
-    : tabs;
+  const visibleTabs = tabs;
   const requestStyleTabs = screen === 'pending' || screen === 'reports';
 
   return (

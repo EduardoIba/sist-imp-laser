@@ -9,10 +9,13 @@ const tones = {
   rose: 'border-rose-100 from-white to-rose-50 text-rose-700',
 };
 
-export default function Stat({ label, value, tone = 'blue', icon: Icon, className = '' }) {
+export default function Stat({ onClick, label, value, tone = 'blue', icon: Icon, className = '' }) {
+  const Card = onClick ? 'button' : 'article';
   return (
-    <article
-      className={`min-w-0 rounded-[14px] border bg-gradient-to-br p-[17px] max-[640px]:p-[14px] ${tones[tone] || tones.blue} ${className}`}
+    <Card
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`${onClick ? 'cursor-pointer text-left transition hover:shadow-md focus-visible:ring-2 focus-visible:ring-blue-600' : ''} min-w-0 rounded-[14px] border bg-gradient-to-br p-[17px] max-[640px]:p-[14px] ${tones[tone] || tones.blue} ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -27,6 +30,6 @@ export default function Stat({ label, value, tone = 'blue', icon: Icon, classNam
           </span>
         )}
       </div>
-    </article>
+    </Card>
   );
 }

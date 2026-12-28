@@ -150,6 +150,28 @@ export function useReceivingController({ api, role, company }) {
     canLeave,
     navigate,
     openNote,
+    recordReceipt: (fields, close) =>
+      data.run(async () => {
+        try {
+          await api.rpc('record_late_receipt', { ...fields, target_company: company.company_id });
+        } catch (error) {
+          close();
+          throw new Error(
+            /^(Saldo insuficiente|Falta indisponível|Operação já registrada|Informe uma quantidade)/.test(
+              error.message,
+            )
+              ? error.message
+              : 'Não foi possível confirmar o recebimento. Atualize as pendências antes de repetir.',
+          );
+        }
+        close();
+        try {
+          await data.loadLists();
+        } catch {
+          throw new Error('Recebimento registrado. Recarregue a página para atualizar os saldos.');
+        }
+        data.setFeedback('Recebimento posterior registrado.');
+      }),
     resolve,
   };
 }

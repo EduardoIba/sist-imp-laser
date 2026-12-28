@@ -5,11 +5,13 @@ import ReceivingCompanySelector from '../../layout/ReceivingCompanySelector.jsx'
 import ReceivingReports from '../shared/reports/ReceivingReports.jsx';
 
 export default function HistoryScreen() {
-  const { data, openNote, resolve, busy, role } = useReceiving();
+  const { data, openNote, recordReceipt, resolve, busy, role } = useReceiving();
 
   return (
     <ReceivingReports
       screen="history"
+      movements={data.movements}
+      recordReceipt={recordReceipt}
       notes={data.notes}
       pending={data.pending}
       alerts={data.alerts}

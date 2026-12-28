@@ -10,6 +10,7 @@ export function useReceivingData({ api, company }) {
     suppliers: [],
     alerts: [],
     pending: [],
+    movements: [],
   });
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -29,6 +30,7 @@ export function useReceivingData({ api, company }) {
       fiscalLines,
       physicalLines,
       allocations,
+      movements,
     ] = await Promise.all([
       selectAll(current, 'invoices', { order: 'created_at.desc,id' }),
       selectAll(current, 'products', {
@@ -61,6 +63,13 @@ export function useReceivingData({ api, company }) {
       selectAll(current, 'allocations', {
         select: 'allocated_quantity,inspection_items!inner(invoice_id)',
       }),
+      readPages((page) =>
+        current.rpc(
+          'receiving_movements',
+          { target_company: company.company_id },
+          { ...page, order: 'occurred_at.desc,event_id,request_id' },
+        ),
+      ).catch(() => null),
     ]);
     const bySupplier = new Map(suppliers.map((row) => [row.id, row.trade_name || row.legal_name]));
     const byInspection = new Map(inspections.map((row) => [row.invoice_id, row]));
@@ -80,6 +89,7 @@ export function useReceivingData({ api, company }) {
       }
     });
     const next = {
+      movements,
       products,
       suppliers,
       alerts,

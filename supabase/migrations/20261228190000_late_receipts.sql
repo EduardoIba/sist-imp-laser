@@ -92,7 +92,7 @@ revoke all on function public.shortage_shares(uuid,uuid) from public,anon,authen
 
 create function public.receiving_movements(target_company uuid)
 returns table(kind text,event_id uuid,invoice_id uuid,request_id uuid,quantity numeric,
- occurred_at timestamptz,customer_name text,product_name text,batch_sequence bigint,observation text,order_reference text)
+ occurred_at timestamptz,customer_name text,product_name text,batch_sequence bigint,customer_id uuid,product_id uuid,observation text,order_reference text)
 language plpgsql stable security definer set search_path='' as $$
 begin
  if coalesce(public.current_profile_role(),'') not in ('conferente','administrador')
@@ -113,7 +113,7 @@ begin
   from public.shortage_shares(target_company,null) s join public.occurrences o on o.id=s.issue
  )
  select e.origin,e.id,n.id,r.id,e.qty,e.at_time,c.name,
-  coalesce(p.name,r.original_product_description,i.description),b.batch_sequence,e.obs,e.ref
+  coalesce(p.name,r.original_product_description,i.description),b.batch_sequence,c.id,r.product_id,e.obs,e.ref
  from events e join public.invoice_items i on i.id=e.item
  join public.invoices n on n.id=i.invoice_id and n.company_id=target_company and n.status='received'
  join public.purchase_requests r on r.id=e.rid and r.company_id=n.company_id
