@@ -1,5 +1,5 @@
 const endOfItems =
-  /^(?:\d+\s+itens|sub[- ]?total|totais|total(?:\s+(?:geral|do\s+pedido|dos\s+produtos))?|valor\s+total|quantidade\s+de\s+itens|frete|observa[cç][oõ]es|condi[cç][oõ]es\s+de\s+pagamento)\b/i;
+  /^(?:\d+\s+itens|sub[- ]?total|totais|total(?:\s+(?:geral|do\s+pedido|dos\s+produtos))?|valor\s+total|quantidade\s+de\s+itens|frete|prazo\s+de\s+(?:entrega|pagamento)|observa[cç][oõ]es|condi[cç][oõ]es\s+de\s+pagamento)\b/i;
 const pageMetadata =
   /^(?:pedido\b|or[cç]amento\b|p[aá]gina\b|cliente\b|vendedor\b|cnpj\b|emiss[aã]o\b|validade\b|tributos\b|base\s+(?:de\s+)?icms\b)/i;
 const codeValue = /^[\p{L}\d][\p{L}\d./_+ -]*$/u;
@@ -273,6 +273,13 @@ export function extractPositionedBudgetLines(pages) {
         previous = null;
         pending = null;
         continue;
+      }
+      // Do not bridge a layout break to footer text in the description column.
+      // Older positioned fixtures without vertical metrics keep their original grouping.
+      const prior = rows[index - 1]?.[0];
+      if (prior && prior.y - cells[0].y > 2.1 * Math.max(prior.height, cells[0].height)) {
+        previous = null;
+        pending = null;
       }
       const fields = rowFields(cells, columns);
       const hasAmounts = Boolean(

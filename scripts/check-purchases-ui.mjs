@@ -320,6 +320,14 @@ try {
   await goto('orcamentos');
   const missing = page.getByRole('region', { name: 'Solicitações com quantidade faltante' });
   await missing.getByText(/Tinta Universal Yellow/).waitFor();
+  // Simulate an unavailable module separately from a valid PDF without a table.
+  await page.route('**/extractBudgetPdf.js*', (route) => route.abort('failed'), { times: 1 });
+  await button('Reler PDF original').click();
+  await page.getByText(/Não foi possível carregar o leitor de PDF/).waitFor();
+  assert.equal(confirmation, undefined);
+  await page.reload();
+  await missing.getByText(/Tinta Universal Yellow/).waitFor();
+  console.log('PDFR-03 recuperação após falha de carregamento do leitor');
   budget.items = colors.map((r, i) => ({
     id: 'line' + i,
     line_number: i + 1,

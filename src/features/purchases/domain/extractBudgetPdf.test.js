@@ -210,3 +210,41 @@ test('PDFR-01 valores centralizados entre linhas de descrição e cabeçalho com
       ['5', 'UN', '20.608', '3.25', '21.278', '106.39', '0.00', true],
     );
 });
+
+test('PDFR-01 rodapé na coluna de descrição fica fora da linha comercial', async () => {
+  for (const footer of [
+    [90, 'Prazo de entrega: 10 dias', 0],
+    [90, 'Conferir dados no recebimento', -25],
+  ]) {
+    const rows = await extractBudgetPdf(
+      tablePdf([
+        [
+          [20, 'Codigo'],
+          [90, 'Produto'],
+          [300, 'Qtd'],
+          [380, 'Vlr Unit'],
+          [480, 'Total'],
+        ],
+        [
+          [20, '111'],
+          [90, 'TONER AZUL'],
+          [300, '1'],
+          [380, '10,00'],
+          [480, '10,00'],
+        ],
+        [
+          [20, '222'],
+          [90, 'TINTA VERDE'],
+          [300, '1'],
+          [380, '11,00'],
+          [480, '11,00'],
+        ],
+        [footer],
+      ]),
+    );
+    assert.deepEqual(
+      rows.map((item) => item.description),
+      ['TONER AZUL', 'TINTA VERDE'],
+    );
+  }
+});
