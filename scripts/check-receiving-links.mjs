@@ -47,7 +47,15 @@ export async function checkReceiving({
     buyer,
   ]);
   const foreign = await connect(outsider);
+  const conflicts = [
+    ['LAMINA TONER DB HP 1010 (2612)', 'Lâmina WB 1010'],
+    ['TONER CE285-A', 'Toner 285A pó de toner'],
+    ['TONER CE285-A', 'Toner 285A película'],
+  ];
   for (const [source, target] of [
+    ...conflicts,
+    ['Lâmina WB 1010', 'LAMINA DB 1010'],
+    ['LAMINA TONER DB HP 1010', 'Lâmina DB WB 1010'],
     ['TONER CE285-A', 'Toner CE285X'],
     ['TONER CE285-X', 'Toner 285A'],
     ['TONER CE285-A BK', 'Toner CE285A CY'],
@@ -57,6 +65,15 @@ export async function checkReceiving({
     ['LAMINA TONER DB 1010', 'Cilindro 1010'],
     ['CHIP TONER CE285-A', 'Toner 285A'],
   ]) {
+    assert.deepEqual(
+      localCandidates(
+        { description: source, unit: 'UN' },
+        [{ supplier_id: 's', product_name: target, pending_quantity: 1 }],
+        's',
+      ),
+      [],
+      source + ' vs ' + target,
+    );
     assert.equal(
       (await q('select compatible_receiving_link($1,$2,null) ok', [source, target])).rows[0].ok,
       false,
@@ -239,6 +256,45 @@ values($1,$2,lpad($3,44,'9'),$3,'1',$4,'98765432000199','12345678000195',now(),$
         (await q('select * from receiving_inspections where invoice_id=$1', [extra.note])).rowCount,
         0,
       );
+      const submission = (
+        await sales.query("select save_seller_submission($1,null,'Conflitos',$2,'{}') id", [
+          company,
+          JSON.stringify(
+            conflicts.map(([, description]) => ({ description, quantity: 1, unitPrice: 1 })),
+          ),
+        ])
+      ).rows[0].id;
+      const invalid = (
+        await q(
+          'select id,original_product_description description from purchase_requests where seller_submission_id=$1',
+          [submission],
+        )
+      ).rows;
+      assert.equal(invalid.length, 3);
+      for (const request of invalid) {
+        lot = (
+          await purchases.query('select classify_seller_request($1,$2) id', [request.id, vendor])
+        ).rows[0].id;
+      }
+      await purchases.query('select close_purchase_lot($1)', [lot]);
+      for (const [index, [fiscal, description]] of conflicts.entries()) {
+        const request = invalid.find((r) => r.description === description);
+        await buy(request.id, 1);
+        const conflict = await makeNote(String(8400 + index), [{ fiscal, quantity: 0.5 }]);
+        const state = await snapshot();
+        await assert.rejects(
+          review(inspector, conflict.note, [
+            { id: conflict.input[0].id, received: '1', localRequests: [request.id] },
+          ]),
+          /Item 1.*incompatível/i,
+        );
+        assert.deepEqual(await snapshot(), state);
+        assert.equal(
+          (await q('select * from receiving_inspections where invoice_id=$1', [conflict.note]))
+            .rowCount,
+          0,
+        );
+      }
     }
     console.log(
       physical === 46

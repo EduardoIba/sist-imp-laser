@@ -3,9 +3,14 @@
 create function public.compatible_receiving_link(fiscal text, requested text, supplier_code text)
 returns boolean language plpgsql immutable set search_path='' as $$
 declare
- a text := regexp_replace(fiscal, '\mL[Ââ]MINA\M', 'LAMINA', 'gi');
- b text := regexp_replace(requested, '\mL[Ââ]MINA\M', 'LAMINA', 'gi');
+ -- Uppercase accented component names explicitly even under the C locale.
+ a text := translate(fiscal,'ÂâÍíÓó','AAIIOO');
+ b text := translate(requested,'ÂâÍíÓó','AAIIOO');
 begin
+ if a || ' ' || b ~* '\mLAMINA\M' and (
+   (a ~* '\mDB\M') <> (b ~* '\mDB\M') or
+   (a ~* '\mWB\M') <> (b ~* '\mWB\M')
+ ) then return false; end if;
  -- Preserve the variant letter. Never infer a missing suffix or strip arbitrary prefixes.
  a := regexp_replace(a, '\mCE285-A\M', 'CE285A', 'gi');
  b := regexp_replace(b, '\mCE285-A\M', 'CE285A', 'gi');

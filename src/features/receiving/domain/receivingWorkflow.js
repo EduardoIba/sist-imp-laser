@@ -5,23 +5,25 @@ export function localCandidates(item, pending, supplier) {
   if (item.product_id || item.productId || item.unit?.trim().toUpperCase() !== 'UN') return [];
   const described = budgetIdentity(item.description);
   const fiscal = budgetIdentity(item.description, item.supplier_product_code);
-  return pending.filter(
-    (row) =>
+  return pending.filter((row) => {
+    const target = budgetIdentity(row.product_name);
+    if (
+      (described.words.has('LAMINA') || target.words.has('LAMINA')) &&
+      ['DB', 'WB'].some((marker) => described.words.has(marker) !== target.words.has(marker))
+    )
+      return false;
+    return (
       row.supplier_id === supplier &&
       !row.product_id &&
       Number(row.pending_quantity) > 0 &&
       (item.company_id == null || row.company_id === item.company_id) &&
-      fiscal.yieldMark === budgetIdentity(row.product_name).yieldMark &&
+      fiscal.yieldMark === target.yieldMark &&
       (reviewReference(item.description, row.product_name) ||
-        (!(
-          described.models.length &&
-          budgetAffinity(described, budgetIdentity(row.product_name)) === 'conflict'
-        ) &&
-          (['model', 'attributes'].includes(
-            budgetAffinity(fiscal, budgetIdentity(row.product_name)),
-          ) ||
-            item.description.trim().toUpperCase() === row.product_name?.trim().toUpperCase()))),
-  );
+        (!(described.models.length && budgetAffinity(described, target) === 'conflict') &&
+          (['model', 'attributes'].includes(budgetAffinity(fiscal, target)) ||
+            item.description.trim().toUpperCase() === row.product_name?.trim().toUpperCase())))
+    );
+  });
 }
 export function physicalBalance(item, rows) {
   if (!checkedQuantity(item.received)) return null;
