@@ -684,4 +684,6 @@ values($1,$2,repeat('2',44),'361338','1',$3,'98765432000199','12345678000195',no
   console.log('LOT-15 equivalência TN e conflitos SQL');
   const { checkReceiving } = await import('./check-receiving-links.mjs');
   await checkReceiving({ q, connect, company, inspector, sales, purchases, buy, review, buyer });
+  const { checkBudgetLots } = await import('./check-budget-lots.mjs');
+  await checkBudgetLots({ q, connect, buyer, company, sales, purchases, inspector });
 }, initialize);
