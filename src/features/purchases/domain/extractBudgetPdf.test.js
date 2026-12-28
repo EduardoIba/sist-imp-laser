@@ -6,8 +6,8 @@ function tablePdf(rows) {
   const stream = rows
     .flatMap((row, index) =>
       row.map(
-        ([x, text]) =>
-          `BT /F1 9 Tf 1 0 0 1 ${x} ${740 - index * 17} Tm (${text.replace(/[()\\]/g, '\\$&')}) Tj ET`,
+        ([x, text, dy = 0]) =>
+          `BT /F1 9 Tf 1 0 0 1 ${x} ${740 - index * 17 + dy} Tm (${text.replace(/[()\\]/g, '\\$&')}) Tj ET`,
       ),
     )
     .join('\n');
@@ -156,4 +156,57 @@ test('preserva ICMS e descrição quebrada antes dos valores em layout com SKU',
     [line.supplierCode, line.description, line.icmsRate, line.unitPrice, line.lineTotal],
     ['AB 456', 'Rolo de pressão modelo 4000', '18', '15.1', '30.2'],
   );
+});
+
+test('PDFR-01 valores centralizados entre linhas de descrição e cabeçalho com impostos', async () => {
+  const header = [
+    [20, 'Referência'],
+    [90, 'Produto'],
+    [305, 'Qtde'],
+    [350, 'UN'],
+    [380, '% IPI'],
+    [420, 'Vlr Unitário'],
+    [497, 'Vlr Unit + Imp'],
+    [570, 'Vlr Total + Imp'],
+  ];
+  const row = (code, name, extra) => [
+    [20, code],
+    [90, name, 5],
+    [90, extra, -6],
+    [305, '5'],
+    [350, 'UN'],
+    [380, '3,25'],
+    [420, '20,608000'],
+    [497, '21,278000'],
+    [570, '106,39'],
+  ];
+  const lines = await extractBudgetPdf(
+    tablePdf([
+      header,
+      row('8331', 'CART DE TONER COMPATIVEL C/ TN217/213 BLACK', '3K BYQUALY'),
+      row('AB-42', 'TINTA UNIVERSAL', 'CIANO 100ML'),
+      [[20, 'Total do orçamento: R$ 212,78']],
+    ]),
+  );
+  assert.deepEqual(
+    lines.map((r) => [r.supplierCode, r.description]),
+    [
+      ['8331', 'CART DE TONER COMPATIVEL C/ TN217/213 BLACK 3K BYQUALY'],
+      ['AB-42', 'TINTA UNIVERSAL CIANO 100ML'],
+    ],
+  );
+  for (const r of lines)
+    assert.deepEqual(
+      [
+        r.quantity,
+        r.unit,
+        r.baseUnitPrice,
+        r.ipiRate,
+        r.unitPrice,
+        r.lineTotal,
+        r.totalDifference,
+        r.requiresReview,
+      ],
+      ['5', 'UN', '20.608', '3.25', '21.278', '106.39', '0.00', true],
+    );
 });

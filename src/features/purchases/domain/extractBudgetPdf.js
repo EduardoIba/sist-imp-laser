@@ -23,7 +23,7 @@ export async function extractBudgetPdf(file) {
           row = { y, items: [] };
           rows.push(row);
         }
-        row.items.push({ x, end: x + item.width, text: item.str.trim() });
+        row.items.push({ x, y, height: item.height, end: x + item.width, text: item.str.trim() });
       }
       pages.push(rows.sort((a, b) => b.y - a.y).map((row) => row.items.sort((a, b) => a.x - b.x)));
       page.cleanup();

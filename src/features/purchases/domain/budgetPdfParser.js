@@ -5,8 +5,14 @@ const pageMetadata =
 const codeValue = /^[\p{L}\d][\p{L}\d./_+ -]*$/u;
 
 const headerNames = [
-  ['grossPrice', /^(?:(?:VALOR|VLR|VL|PRECO)\s*)?UNIT(?:ARIO)?\s*(?:\+|C\/\s*IMP(?:OSTOS)?)$/],
-  ['grossTotal', /^(?:(?:VALOR|VLR|VL|PRECO)\s*)?TOTAL\s*(?:\+|C\/\s*IMP(?:OSTOS)?)$/],
+  [
+    'grossPrice',
+    /^(?:(?:VALOR|VLR|VL|PRECO)\s*)?UNIT(?:ARIO)?\s*(?:\+(?:\s*IMP(?:OSTOS)?)?|C\/\s*IMP(?:OSTOS)?)$/,
+  ],
+  [
+    'grossTotal',
+    /^(?:(?:VALOR|VLR|VL|PRECO)\s*)?TOTAL\s*(?:\+(?:\s*IMP(?:OSTOS)?)?|C\/\s*IMP(?:OSTOS)?)$/,
+  ],
   ['ipiRate', /^(?:%\s*IPI|IPI\s*%)$/],
   ['icmsRate', /^(?:%\s*ICMS|ICMS\s*%)$/],
   [
@@ -248,7 +254,7 @@ export function extractPositionedBudgetLines(pages) {
     columns = null;
     let pending = null;
     let previous = null;
-    for (const cells of rows) {
+    for (const [index, cells] of rows.entries()) {
       const rawText = cells.map((cell) => cell.text).join(' ');
       const header = columnsFor(wordsInHeader(cells));
       if (header) {
@@ -272,6 +278,27 @@ export function extractPositionedBudgetLines(pages) {
       const hasAmounts = Boolean(
         fields.quantity || fields.unitPrice || fields.grossPrice || fields.lineTotal,
       );
+      // A wrapped description can start just above the numeric baseline.
+      // Look ahead before treating that text as a continuation of the previous item.
+      if (!hasAmounts && fields.description && Object.keys(fields).length === 1 && !pending) {
+        const next = rows[index + 1];
+        const gap = cells[0].y - next?.[0]?.y;
+        if (gap > 0 && gap <= cells[0].height * 1.2 && /\p{L}/u.test(fields.description)) {
+          const anchor = rowFields(next, columns);
+          if (
+            !anchor.description &&
+            anchor.quantity &&
+            anchor.lineTotal &&
+            (anchor.unitPrice || anchor.grossPrice) &&
+            (!columns.some((c) => c.name === 'supplierCode') ||
+              codeValue.test(anchor.supplierCode || ''))
+          ) {
+            pending = { fields, rawText };
+            previous = null;
+            continue;
+          }
+        }
+      }
       if (!hasAmounts && !fields.supplierCode && fields.description && (previous || pending)) {
         const target = pending?.fields ?? previous;
         target.description += ' ' + fields.description;
@@ -289,14 +316,15 @@ export function extractPositionedBudgetLines(pages) {
         pending = { fields, rawText };
         continue;
       }
-      if (hasAmounts && pending && !fields.supplierCode) {
-        fields.supplierCode = pending.fields.supplierCode;
+      if (hasAmounts && pending && (!fields.supplierCode || !pending.fields.supplierCode)) {
+        fields.supplierCode ??= pending.fields.supplierCode;
         fields.description = [pending.fields.description, fields.description]
           .filter(Boolean)
           .join(' ');
       }
       const text =
-        pending && fields.supplierCode === pending.fields.supplierCode
+        pending &&
+        (!pending.fields.supplierCode || fields.supplierCode === pending.fields.supplierCode)
           ? pending.rawText + '\n' + rawText
           : rawText;
       pending = null;
