@@ -62,9 +62,16 @@ const variants = [
   'MAX',
 ];
 
+// Show the buyer exactly the commercial wording submitted to the existing RPC.
+// Keep the PDF's original wording separately for audit and reprocessing.
+export function commercialDescription(value) {
+  if (!/^\s*cart(?:ucho)?\.?\s+de\s+toner\b/i.test(value ?? '')) return value;
+  return value.replace(/^\s*cart(?:ucho)?\.?\s+de\s+/i, '').replace(/\bc\/\s+/gi, 'COM ');
+}
+
 function tokens(value) {
   return (
-    normalizeProductText(value)
+    normalizeProductText(commercialDescription(value))
       .replace(/\bTN[\s-]+(\d{3,5})\b/g, 'TN$1')
       .replace(/\bTN217\s*\/\s*(?:TN)?213\b/g, 'TN217')
       .replace(/(\d)\s+K\b/g, '$1K')

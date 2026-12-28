@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { SelectField } from '@/components/ui/select-field.jsx';
 import React, { useState } from 'react';
-import { budgetDescriptionDiffers } from '../domain/budgetIdentity.js';
+import { commercialDescription, budgetDescriptionDiffers } from '../domain/budgetIdentity.js';
 import {
   budgetLineDifference,
   calculateBudgetLine,
@@ -32,7 +32,8 @@ export default function BudgetConfirmation({
   const blocked = candidate.possibleDuplicate && !distinct;
   const [fields, setFields] = useState({
     supplierCode: candidate.supplierCode ?? candidate.supplier_code ?? '',
-    description: candidate.corrected_description ?? candidate.description ?? '',
+    description:
+      candidate.corrected_description ?? commercialDescription(candidate.description) ?? '',
     quantity: candidate.corrected_quantity ?? candidate.quantity ?? '',
     unitPrice: candidate.corrected_unit_price ?? candidate.unitPrice ?? candidate.unit_price ?? '',
     lineTotal: candidate.lineTotal ?? candidate.line_total ?? '',
@@ -103,6 +104,9 @@ export default function BudgetConfirmation({
                 {fields.description || 'Descrição não identificada'}
               </strong>
               <span className="text-xs text-slate-600">
+                {candidate.description && candidate.description !== fields.description && (
+                  <span className="block">Original do PDF · {candidate.description}</span>
+                )}
                 Código do fornecedor: {fields.supplierCode || 'não informado'}
               </span>
             </div>

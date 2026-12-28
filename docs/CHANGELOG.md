@@ -1,5 +1,10 @@
 # Histórico funcional do Import Laser
 
+## 28/12/2026 · Compras · Leitura de orçamentos PDF
+
+- O leitor reconhece descrições acima e abaixo dos valores e cabeçalhos com impostos. A revisão exibe a descrição original e a comercial de cartuchos de toner, mantendo a confirmação humana.
+- Na simulação 360359, a referência 8331 retornou 5 unidades, base de R$ 20,608, IPI de 3,25%, unitário final de R$ 21,278 e total de R$ 106,39. O navegador isolado sugeriu 2 + 3. [Testes e critérios](orcamento-multilote.md).
+
 ## 28/12/2026 · Conferência · Recebimentos posteriores
 
 - Pendências permite ao Conferente e ao Master registrar entregas posteriores parciais ou integrais por falta faturada comprovada. A confirmação registra o responsável, a observação e o vínculo com a solicitação, sem alterar o XML ou a distribuição original.

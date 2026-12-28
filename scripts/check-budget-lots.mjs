@@ -15,6 +15,17 @@ export async function checkBudgetLots({ q, connect, buyer, company, sales, purch
     );
     assert.deepEqual(rows, [{ bad: false, ok: true }]);
   }
+  const { commercialDescription } =
+    await import('../src/features/purchases/domain/budgetIdentity.js');
+  const original = 'CART DE TONER COMPATIVEL C/ TN217/213 BLACK 3K BYQUALY';
+  for (const requested of ['Toner TN217 BK', 'Toner 217 Black']) {
+    const test = await q("select budget_compatible($1,$2,'8331') ok", [
+      commercialDescription(original),
+      requested,
+    ]);
+    assert.equal(test.rows[0].ok, true);
+  }
+  console.log('PDFR-02 descrição comercial compatível com as duas solicitações');
   const vendor = id();
   await q("insert into suppliers(id,legal_name) values($1,'Potencial teste')", [vendor]);
   const row = {
@@ -117,6 +128,35 @@ export async function checkBudgetLots({ q, connect, buyer, company, sales, purch
   await assert.rejects(link({ quantity: 4 }), /Rateio/);
   const n = async () => Number((await q('select count(*) n from purchase_entries')).rows[0].n);
   const before = await n();
+  await purchases.query('begin');
+  try {
+    const source = {
+      description: original,
+      unit: 'UN',
+      supplierCode: '8331',
+      quantity: '5',
+      unitPrice: '21.278',
+      lineTotal: '106.39',
+    };
+    const { rows } = await link({
+      ...source,
+      description: commercialDescription(original),
+      original: source,
+    });
+    const saved = (
+      await purchases.query(
+        'select source_values, splits, line_total, unit_price from supplier_budget_items where id=$1',
+        [rows[0].id],
+      )
+    ).rows[0];
+    assert.deepEqual(saved.source_values, source);
+    assert.deepEqual(saved.splits, splits);
+    assert.equal(Number(saved.line_total), 106.39);
+    assert.equal(Number(saved.unit_price), 21.278);
+    console.log('PDFR-02 RPC de confirmação preserva original, valores e parcelas');
+  } finally {
+    await purchases.query('rollback');
+  }
   const ids = await Promise.all([link(), link({}, await connect(buyer))]);
   assert.equal(ids[0].rows[0].id, ids[1].rows[0].id);
   await assert.rejects(link({ sourceKey: 'pdf:2' }), /saldo/);

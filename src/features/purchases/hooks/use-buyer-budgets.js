@@ -43,8 +43,10 @@ export function useBuyerBudgets(api, companyId) {
     setError('');
     if (!getFile) return setExtracting(false);
     setExtracting(true);
+    let readerLoaded = false;
     try {
       const { extractBudgetPdf } = await import('../domain/extractBudgetPdf.js');
+      readerLoaded = true;
       const source = await getFile();
       if (version !== previewVersion.current) return;
       const lines = await extractBudgetPdf(source);
@@ -68,6 +70,15 @@ export function useBuyerBudgets(api, companyId) {
         );
     } catch (failure) {
       if (version !== previewVersion.current) return;
+      if (
+        !readerLoaded ||
+        /dynamically imported module|loading chunk|workerSrc|fake worker/i.test(failure.message)
+      ) {
+        setExtractMessage(
+          'Não foi possível carregar o leitor de PDF. Atualize a página e releia o arquivo já anexado ou selecione o PDF novamente.',
+        );
+        return;
+      }
       setExtractMessage('Não foi possível extrair texto do PDF. Revise e transcreva manualmente.');
       setError(failure.message);
     } finally {

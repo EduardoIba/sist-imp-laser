@@ -32,7 +32,9 @@ export function confirmedBudgetDescriptions(budgets, requests, supplierId, compa
             return ['accepted', 'corrected'].includes(item.decision) && request
               ? [
                   {
-                    original: normalizeProductText(item.description),
+                    original: normalizeProductText(
+                      item.source_values?.description ?? item.description,
+                    ),
                     code: normalizeProductText(item.supplier_code),
                     requested: normalizeProductText(request.description),
                     budgetId: budget.id,

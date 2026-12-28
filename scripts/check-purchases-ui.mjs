@@ -44,6 +44,7 @@ const pending = ['A', 'B', 'C'].map((id) => ({
   submission_id: 'group',
 }));
 const entries = [];
+let centered = false;
 let rateio = false;
 let confirmation;
 let fail = true,
@@ -90,6 +91,19 @@ try {
     if (name === 'load_buyer_workspace')
       return reply({ revision: 1, data: { requests: [], imports: [], sellers: [] } });
     if (name === 'suppliers') return reply([{ id: 's', legal_name: 'Potencial' }]);
+    if (centered && name === 'seller_request_details')
+      return reply(
+        [3, 2].map((n) => ({
+          ...item,
+          company_id: 'a',
+          quantity: n,
+          batch_sequence: n,
+          batch_id: 'lot' + n,
+          id: 'tn' + n,
+          description: n === 2 ? 'Toner TN217 BK' : 'Toner 217 Black',
+          customer_name: 'Cliente ' + n,
+        })),
+      );
     if (rateio && name === 'seller_request_details')
       return reply(
         [4, 110, 50].map((quantity, index) => ({
@@ -121,26 +135,50 @@ try {
     if (name === 'seller_request_details') return reply([item, ...pending, ...colors]);
     if (name === 'mock') return reply({ signedURL: '/storage/v1/cores.pdf' });
     if (name === 'cores.pdf') {
-      const stream = rateio
+      if (centered && process.env.LOCAL_QUOTE)
+        return route.fulfill({ contentType: 'application/pdf', path: process.env.LOCAL_QUOTE });
+      const stream = centered
         ? [
-            ['Codigo', 'Descricao do produto', 'Qtd', 'UN', 'Vlr unit', 'Vlr total'],
-            ['12761', 'Tinta 544 BLACK', '110', 'UN', '3,28', '360,80'],
-            ['88888', 'Toner 9999 MAGENTA', '1', 'UN', '2,00', '2,00'],
+            [20, 710, 'Referencia'],
+            [80, 710, 'Produto'],
+            [320, 710, 'Qtde'],
+            [355, 710, 'UN'],
+            [386, 710, '% IPI'],
+            [420, 710, 'Vlr Unitario'],
+            [478, 710, 'Vlr Unit + Imp'],
+            [547, 710, 'Vlr Total + Imp'],
+            [20, 680, '8331'],
+            [80, 685, 'CART DE TONER COMPATIVEL C/ TN217/213 BLACK'],
+            [80, 674, '3K BYQUALY'],
+            [320, 680, '5'],
+            [355, 680, 'UN'],
+            [386, 680, '3,25'],
+            [420, 680, '20,608000'],
+            [478, 680, '21,278000'],
+            [547, 680, '106,39'],
           ]
-            .flatMap((row, n) =>
-              row.map(
-                (value, i) =>
-                  'BT /F1 9 Tf ' +
-                  [20, n ? 64 : 160, 355, 400, 445, 520][i] +
-                  ' ' +
-                  (710 - n * 25) +
-                  ' Td (' +
-                  value +
-                  ') Tj ET',
-              ),
-            )
+            .map(([x, y, t]) => 'BT /F1 9 Tf ' + x + ' ' + y + ' Td (' + t + ') Tj ET')
             .join('\n')
-        : 'BT /F1 12 Tf 10 700 Td (Yellow Magenta) Tj ET';
+        : rateio
+          ? [
+              ['Codigo', 'Descricao do produto', 'Qtd', 'UN', 'Vlr unit', 'Vlr total'],
+              ['12761', 'Tinta 544 BLACK', '110', 'UN', '3,28', '360,80'],
+              ['88888', 'Toner 9999 MAGENTA', '1', 'UN', '2,00', '2,00'],
+            ]
+              .flatMap((row, n) =>
+                row.map(
+                  (value, i) =>
+                    'BT /F1 9 Tf ' +
+                    [20, n ? 64 : 160, 355, 400, 445, 520][i] +
+                    ' ' +
+                    (710 - n * 25) +
+                    ' Td (' +
+                    value +
+                    ') Tj ET',
+                ),
+              )
+              .join('\n')
+          : 'BT /F1 12 Tf 10 700 Td (Yellow Magenta) Tj ET';
       const pdf = [
         '%PDF-1.4',
         '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
@@ -383,6 +421,44 @@ try {
   await page.getByText('3 cotadas', { exact: false }).first().waitFor();
   assert.equal(await split.count(), 0);
   console.log('INT-06 INT-07 PDF sintético, rateio ajustado e releitura');
+  centered = true;
+  confirmation = null;
+  budget.items = [];
+  budget.batch_id = 'lot2';
+  budget.batch_ids = ['lot2', 'lot3'];
+  await page.reload();
+  for (let i = 0; i < 2; i++) {
+    await button('Reler PDF original').click();
+    await split.waitFor({ timeout: 15000 });
+    await button('Reler PDF original').evaluate((el) => {
+      if (el.disabled) throw Error('Extração pendente');
+    });
+    assert.deepEqual(await parts.evaluateAll((inputs) => inputs.map((i) => i.value)), ['2', '3']);
+    assert.equal(confirmation, null);
+    assert.match(await card.innerText(), /8331/);
+    assert.match(await card.innerText(), /106,39/);
+  }
+  await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/confirm_supplier_budget_link'),
+    ),
+    card.getByRole('button', { name: 'Confirmar', exact: true }).click(),
+  ]);
+  assert.equal(
+    confirmation.line_data.original.description,
+    'CART DE TONER COMPATIVEL C/ TN217/213 BLACK 3K BYQUALY',
+  );
+  assert.equal(
+    confirmation.line_data.description,
+    'TONER COMPATIVEL COM TN217/213 BLACK 3K BYQUALY',
+  );
+  assert.equal(confirmation.line_data.unitPrice, '21.278');
+  assert.equal(confirmation.line_data.lineTotal, '106.39');
+  assert.deepEqual(confirmation.line_data.splits, [
+    { requestId: 'tn2', quantity: 2 },
+    { requestId: 'tn3', quantity: 3 },
+  ]);
+  console.log('PDFR-02 PDFR-03 8331, descrição, valores, releitura e confirmação explícita 2+3');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(-800));
   throw e;
