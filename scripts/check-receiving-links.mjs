@@ -84,7 +84,7 @@ export async function checkReceiving({
     code: '42501',
   });
   console.log('REC-07 rejeita conflitos técnicos e acesso direto à função interna');
-  for (const physical of [46, 45]) {
+  for (const physical of [46, 45, 36]) {
     const vendor = id();
     await q('insert into suppliers(id,legal_name) values($1,$2)', [vendor, 'Fixture ' + physical]);
     const orders = [];
@@ -201,6 +201,37 @@ values($1,$2,lpad($3,44,'9'),$3,'1',$4,'98765432000199','12345678000195',now(),$
     await assert.rejects(review(inspector, note, broken), /Item 7.*incompatível.*285A/i);
     assert.deepEqual(await snapshot(), before);
     assert.deepEqual(await pending(), balances);
+    if (physical === 36) {
+      const split = await makeNote(
+        '8555',
+        [1, 2].map(() => ({ ...products[4], quantity: 11.5 })),
+      );
+      const lines = split.input.map(({ id, localRequests }, i) => ({
+        id,
+        localRequests,
+        received: i ? '16' : '20',
+      }));
+      await inspector.query('begin');
+      const splitPlan = (await review(inspector, split.note, lines)).plan;
+      assert.equal((await review(inspector, split.note, lines, splitPlan)).saved, true);
+      const shares = async () =>
+        (
+          await inspector.query(
+            "select * from receiving_movements($1) where invoice_id=$2 and kind='shortage' order by quantity",
+            [company, split.note],
+          )
+        ).rows;
+      const [first, last] = await shares();
+      assert.deepEqual([Number(first.quantity), Number(last.quantity)], [3, 7]);
+      await inspector.query("select record_late_receipt($1,$2,$3,3,3,'Entrega',null,$4)", [
+        company,
+        first.event_id,
+        first.request_id,
+        id(),
+      ]);
+      assert.deepEqual(await shares(), [last]);
+      await inspector.query('rollback');
+    }
     const saved = await review(inspector, note, payload, preview.plan);
     assert.equal(saved.saved, true);
     const after = await snapshot();
@@ -216,19 +247,99 @@ values($1,$2,lpad($3,44,'9'),$3,'1',$4,'98765432000199','12345678000195',now(),$
       rows.map((r) => [r.customer_name, r.n]),
       [
         ['Teste A', 37],
-        ['Teste B', physical === 46 ? 37 : 36],
+        ['Teste B', physical - 9],
       ],
     );
     const left = await pending();
-    assert.equal(left.length, 46 - physical);
+    assert.equal(left.length, Number(physical < 46));
     assert.equal(
       (
         await q("select * from occurrences where invoice_id=$1 and occurrence_type='shortage'", [
           note,
         ])
       ).rowCount,
-      46 - physical,
+      Number(physical < 46),
     );
+    const movements = async () =>
+      (
+        await inspector.query('select * from receiving_movements($1) where invoice_id=$2', [
+          company,
+          note,
+        ])
+      ).rows;
+    if (physical === 36) {
+      const initial = await movements();
+      const missing = initial.find((m) => m.kind === 'shortage');
+      assert.equal(Number(missing.quantity), 10);
+      assert.equal(missing.customer_name, 'Teste B');
+      const post = (
+        db,
+        n,
+        expected = 10,
+        key = id(),
+        obs = 'Entrega',
+        request = missing.request_id,
+      ) =>
+        db.query('select record_late_receipt($1,$2,$3,$4,$5,$6,$7,$8)', [
+          company,
+          missing.event_id,
+          request,
+          n,
+          expected,
+          obs,
+          'Pedido 12',
+          key,
+        ]);
+      for (const db of [foreign, sales, purchases]) {
+        await assert.rejects(post(db, 1), { code: '42501' });
+        await assert.rejects(db.query('select * from receiving_movements($1)', [company]), {
+          code: '42501',
+        });
+      }
+      await assert.rejects(inspector.query('select * from late_receipts'), { code: '42501' });
+      for (const n of [0, -1, null, 0.00001, 11, 'NaN'])
+        await assert.rejects(post(inspector, n), /quantidade|saldo/i);
+      await assert.rejects(post(inspector, 1, 10, id(), '   '), /observação/);
+      await assert.rejects(post(inspector, 1, 10, id(), 'Teste', id()), /Saldo/);
+      await inspector.query('begin');
+      await post(inspector, 10);
+      assert.equal((await movements()).filter((m) => m.kind === 'shortage').length, 0);
+      await inspector.query('rollback');
+      assert.deepEqual(await movements(), initial);
+      assert.deepEqual(await snapshot(), after);
+      const key = id();
+      const second = await connect((await inspector.query('select auth.uid() id')).rows[0].id);
+      const results = await Promise.allSettled([
+        post(inspector, 6, 10, key),
+        post(second, 6, 10, key),
+      ]);
+      assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+      await assert.rejects(post(inspector, 1, 4, key), /já registrada/);
+      await assert.rejects(post(inspector, 1, 10), /Saldo/);
+      assert.equal(Number((await pending())[0].pending_quantity), 4);
+      assert.equal(Number((await movements()).find((m) => m.kind === 'shortage').quantity), 4);
+      await post(inspector, 4, 4);
+      await assert.rejects(post(inspector, 1, 1), /resolvida/);
+      assert.deepEqual(await pending(), []);
+      const all = await movements();
+      assert.equal(
+        all.reduce((s, m) => s + Number(m.quantity), 0),
+        74,
+      );
+      assert.equal(
+        all.filter((m) => m.kind === 'late' && m.order_reference === 'Pedido 12').length,
+        2,
+      );
+      assert.equal((await snapshot()).allocations, after.allocations);
+      assert.deepEqual(
+        (await q('select confirmed_plan from receiving_inspections where invoice_id=$1', [note]))
+          .rows[0].confirmed_plan,
+        preview.plan,
+      );
+      console.log(
+        'LATE-01 LATE-02 LATE-03 LATE-06 10 = 6+4, concorrência, RLS, auditoria, rollback',
+      );
+    }
     if (physical === 45) {
       assert.equal(Number(left[0].pending_quantity), 1);
       assert.equal(left[0].customer_name, 'Teste B');
@@ -245,6 +356,7 @@ values($1,$2,lpad($3,44,'9'),$3,'1',$4,'98765432000199','12345678000195',now(),$
       );
       assert.equal((await review(inspector, late.note, lateInput, plan)).saved, true);
       assert.deepEqual(await pending(), []);
+      assert.ok(!(await movements()).some((m) => m.kind === 'shortage'));
       const extra = await makeNote('8300', [{ ...products[4], quantity: 1 }]);
       await assert.rejects(
         review(inspector, extra.note, [
