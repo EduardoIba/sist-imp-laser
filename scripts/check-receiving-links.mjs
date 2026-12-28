@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict';
+import { randomUUID as id } from 'node:crypto';
+import {
+  localCandidates,
+  previewDistribution,
+} from '../src/features/receiving/domain/receivingWorkflow.js';
+
+// Synthetic invoices, no XML, no provider. Each run uses a separate supplier.
+const products = [
+  ['CB541/CE321/211 C', 'CB541/Ciano', 1],
+  ['CB542/CE322/212 Y', 'CB542/ Yellow', 1],
+  ['CB543/CE323/213 M', 'CB543/ Magenta', 1],
+  ['CB540/CE320/210 BK', 'CB540/ Black', 1],
+  ['CE285-A', '285A', 23],
+  ['LAMINA TONER DB HP 1010 (2612)', 'Lâmina DB 1010', 5],
+  ['LAMINA TONER DB SAMSUNG D203/204/205/305', 'Lâmina DB  D203', 5],
+].map(([fiscal, name, quantity], i) => ({
+  fiscal: (i < 5 ? 'PTC-TONER COMPATIVEL HP ' : '') + fiscal + ' DER 4',
+  description: (i < 5 ? 'Toner ' : '') + name,
+  quantity,
+}));
+
+export async function checkReceiving({
+  q,
+  connect,
+  company,
+  inspector,
+  sales,
+  purchases,
+  buy,
+  review,
+  buyer,
+}) {
+  const otherCompany = id();
+  await q(
+    "insert into companies(id,legal_name,cnpj,created_by) values($1,'Outra empresa','11222333000181',$2)",
+    [otherCompany, buyer],
+  );
+  const outsider = id();
+  await q('insert into auth.users(id) values($1)', [outsider]);
+  await q("insert into user_profiles(id,full_name,role) values($1,'Isolado','conferente')", [
+    outsider,
+  ]);
+  await q('insert into company_memberships(user_id,company_id,granted_by) values($1,$2,$3)', [
+    outsider,
+    otherCompany,
+    buyer,
+  ]);
+  const foreign = await connect(outsider);
+  for (const [source, target] of [
+    ['TONER CE285-A', 'Toner CE285X'],
+    ['TONER CE285-X', 'Toner 285A'],
+    ['TONER CE285-A BK', 'Toner CE285A CY'],
+    ['TONER CE285-A 2K', 'Toner 285A 3K'],
+    ['LAMINA TONER DB 1010', 'Toner 1010'],
+    ['LAMINA TONER DB 1010', 'Lâmina DB 1020'],
+    ['LAMINA TONER DB 1010', 'Cilindro 1010'],
+    ['CHIP TONER CE285-A', 'Toner 285A'],
+  ]) {
+    assert.equal(
+      (await q('select compatible_receiving_link($1,$2,null) ok', [source, target])).rows[0].ok,
+      false,
+      source + ' vs ' + target,
+    );
+  }
+  await assert.rejects(inspector.query("select compatible_receiving_link('a','b',null)"), {
+    code: '42501',
+  });
+  console.log('REC-07 rejeita conflitos técnicos e acesso direto à função interna');
+  for (const physical of [46, 45]) {
+    const vendor = id();
+    await q('insert into suppliers(id,legal_name) values($1,$2)', [vendor, 'Fixture ' + physical]);
+    const orders = [];
+    let lot;
+    for (const client of ['A', 'B']) {
+      const lines = products.map(({ description, quantity }, i) => ({
+        description: client === 'A' ? description : i === 4 ? 'Toner CE285A -' : description + ' -',
+        quantity,
+        unitPrice: 2,
+      }));
+      const submission = (
+        await sales.query("select save_seller_submission($1,null,$2,$3,'{}') id", [
+          company,
+          'Teste ' + client,
+          JSON.stringify(lines),
+        ])
+      ).rows[0].id;
+      const { rows } = await q(
+        'select id,requested_quantity n from purchase_requests where seller_submission_id=$1',
+        [submission],
+      );
+      assert.equal(rows.length, 7);
+      for (const row of rows) {
+        lot = (await purchases.query('select classify_seller_request($1,$2) id', [row.id, vendor]))
+          .rows[0].id;
+        orders.push({ ...row, client });
+      }
+    }
+    await purchases.query('select close_purchase_lot($1)', [lot]);
+    for (const order of orders) {
+      if (order.client === 'A' && Number(order.n) === 23) {
+        await buy(order.id, 4);
+        await buy(order.id, 19);
+      } else await buy(order.id, Number(order.n));
+    }
+    // Match PostgREST's JSON timestamp precision and representation, including sub-millisecond priority.
+    const pending = async () =>
+      (
+        await inspector.query(
+          'select to_jsonb(r) as row from receiving_details($1) r where supplier_id=$2 order by created_at,request_id',
+          [company, vendor],
+        )
+      ).rows.map((r) => r.row);
+    const balances = await pending();
+    assert.equal(balances.length, 14);
+    assert.equal(
+      balances.reduce((sum, r) => sum + Number(r.pending_quantity), 0),
+      74,
+    );
+    const makeNote = async (number, items) => {
+      const note = id();
+      await q(
+        `insert into invoices(id,company_id,access_key,invoice_number,series,supplier_id,issuer_cnpj,recipient_cnpj,issued_at,xml_storage_path,xml_import_method,validation_status)
+values($1,$2,lpad($3,44,'9'),$3,'1',$4,'98765432000199','12345678000195',now(),$5,'manual','validated')`,
+        [note, company, number, vendor, 'fixture-' + number],
+      );
+      const input = [];
+      for (const [i, { fiscal, quantity }] of items.entries()) {
+        const row = (
+          await q(
+            "insert into invoice_items(invoice_id,item_number,supplier_product_code,description,unit,invoiced_quantity,unit_price,total_amount) values($1,$2,$3,$4,'UN',$5,1,$5) returning *",
+            [note, i + 1, 'TEST' + i, fiscal, quantity * 2],
+          )
+        ).rows[0];
+        const candidates = localCandidates(
+          { ...row, company_id: company },
+          await pending(),
+          vendor,
+        );
+        input.push({
+          ...row,
+          received: String(items.length === 7 && i === 4 ? physical : quantity * 2),
+          localRequests: candidates.map((r) => r.request_id),
+        });
+      }
+      return { note, input };
+    };
+    const { note, input } = await makeNote('82' + physical, products);
+    assert.deepEqual(
+      input.map((i) => i.localRequests.length),
+      Array(7).fill(2),
+    );
+    const payload = input.map(({ id, received, localRequests }) => ({
+      id,
+      received,
+      localRequests,
+    }));
+    const snapshot = async () =>
+      (
+        await q(
+          `select
+ (select count(*) from receiving_inspections where invoice_id=$1) inspections,
+ (select count(*) from inspection_items) items,(select count(*) from audit_logs) events,
+ (select count(*) from occurrences where invoice_id=$1) issues,
+ (select count(*) from allocations) allocations,
+ (select sum(allocated_quantity) from purchase_requests) distributed,
+ (select status from invoices where id=$1) status`,
+          [note],
+        )
+      ).rows[0];
+    const before = await snapshot();
+    await assert.rejects(review(foreign, note, payload), { code: '42501' });
+    const preview = await review(inspector, note, payload);
+    assert.equal(preview.saved, false);
+    assert.deepEqual(await snapshot(), before);
+    const compact = (rows) =>
+      rows.map((r) => [r.item_id, r.purchase_request_id, Number(r.allocated_quantity)]).sort();
+    assert.deepEqual(
+      compact(preview.plan.rows),
+      compact(previewDistribution(input, balances, [], vendor)),
+    );
+    const broken = structuredClone(payload);
+    broken[6].localRequests = [payload[4].localRequests[0]];
+    await assert.rejects(review(inspector, note, broken), /Item 7.*incompatível.*285A/i);
+    assert.deepEqual(await snapshot(), before);
+    assert.deepEqual(await pending(), balances);
+    const saved = await review(inspector, note, payload, preview.plan);
+    assert.equal(saved.saved, true);
+    const after = await snapshot();
+    assert.equal(after.status, 'received');
+    assert.ok(Number(after.events) > Number(before.events));
+    assert.equal((await review(inspector, note, payload, preview.plan)).saved, true);
+    assert.deepEqual(await snapshot(), after);
+    const { rows } = await inspector.query(
+      'select customer_name,sum(allocated_quantity)::int n from distribution_items where invoice_id=$1 group by 1 order by 1',
+      [note],
+    );
+    assert.deepEqual(
+      rows.map((r) => [r.customer_name, r.n]),
+      [
+        ['Teste A', 37],
+        ['Teste B', physical === 46 ? 37 : 36],
+      ],
+    );
+    const left = await pending();
+    assert.equal(left.length, 46 - physical);
+    assert.equal(
+      (
+        await q("select * from occurrences where invoice_id=$1 and occurrence_type='shortage'", [
+          note,
+        ])
+      ).rowCount,
+      46 - physical,
+    );
+    if (physical === 45) {
+      assert.equal(Number(left[0].pending_quantity), 1);
+      assert.equal(left[0].customer_name, 'Teste B');
+      const late = await makeNote('8299', [{ ...products[4], quantity: 1 }]);
+      const lateInput = late.input.map(({ id, received, localRequests }) => ({
+        id,
+        received,
+        localRequests,
+      }));
+      const plan = (await review(inspector, late.note, lateInput)).plan;
+      assert.deepEqual(
+        plan.rows.map((r) => Number(r.allocated_quantity)),
+        [1],
+      );
+      assert.equal((await review(inspector, late.note, lateInput, plan)).saved, true);
+      assert.deepEqual(await pending(), []);
+      const extra = await makeNote('8300', [{ ...products[4], quantity: 1 }]);
+      await assert.rejects(
+        review(inspector, extra.note, [
+          { id: extra.input[0].id, received: '1', localRequests: lateInput[0].localRequests },
+        ]),
+        /Item 1.*saldo/i,
+      );
+      assert.equal(
+        (await q('select * from receiving_inspections where invoice_id=$1', [extra.note])).rowCount,
+        0,
+      );
+    }
+    console.log(
+      physical === 46
+        ? 'REC-01 REC-04 REC-05 REC-06 integral 37+37, duas parcelas, reenvio, isolamento e rollback'
+        : 'REC-02 REC-03 falta 37+36 e posterior limitado a uma unidade',
+    );
+  }
+}
