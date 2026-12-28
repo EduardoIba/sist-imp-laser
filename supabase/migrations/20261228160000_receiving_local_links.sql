@@ -56,6 +56,9 @@ declare
    raise exception 'Item % (%): identificação de vínculo inválida.',original.item_number,left(original.description,100);
   end;$new$;
 begin
+ -- The migration and the deployed body may use different line endings.
+ previous_guard := replace(previous_guard,chr(13),'');
+ next_guard := replace(next_guard,chr(13),'');
  if strpos(definition, previous_guard)=0 then
   raise exception 'Versão inesperada da validação de vínculos da conferência';
  end if;
