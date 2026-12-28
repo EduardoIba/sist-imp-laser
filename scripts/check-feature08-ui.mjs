@@ -73,7 +73,7 @@ try {
         ]);
       if (name === 'receiving_movements')
         return reply([
-          { ...row, event_id: 'x', kind: posted ? 'late' : 'shortage', quantity: 2 },
+          { ...row, event_id: 'x', kind: posted ? 'late' : 'shortage', unit: 'UN', quantity: 2 },
           { ...row, event_id: 'y', kind: 'original', quantity: 8 },
         ]);
       if (name === 'record_late_receipt') {
@@ -370,6 +370,7 @@ try {
   await page.getByText('Falta física', { exact: true }).waitFor();
   await metric('Pendências em aberto').click();
   await metric('Registrar recebimento').click();
+  assert.equal(await page.getByLabel('Quantidade recebida').getAttribute('step'), '1');
   await page.getByLabel('Quantidade recebida').fill('2');
   await page.getByLabel('Observação').fill('Entrega');
   await button('Revisar recebimento').click();

@@ -297,9 +297,10 @@ values($1,$2,lpad($3,44,'9'),$3,'1',$4,'98765432000199','12345678000195',now(),$
         });
       }
       await assert.rejects(inspector.query('select * from late_receipts'), { code: '42501' });
-      for (const n of [0, -1, null, 0.00001, 11, 'NaN'])
+      for (const n of [0, -1, null, 0.00001, 0.0001, 1.5, 11, 'NaN'])
         await assert.rejects(post(inspector, n), /quantidade|saldo/i);
-      await assert.rejects(post(inspector, 1, 10, id(), '   '), /observação/);
+      for (const blank of ['   ', '\u00a0', '\u202f\u3000\t', null])
+        await assert.rejects(post(inspector, 1, 10, id(), blank), /observação/);
       await assert.rejects(post(inspector, 1, 10, id(), 'Teste', id()), /Saldo/);
       await inspector.query('begin');
       await post(inspector, 10);
@@ -339,6 +340,47 @@ values($1,$2,lpad($3,44,'9'),$3,'1',$4,'98765432000199','12345678000195',now(),$
       console.log(
         'LATE-01 LATE-02 LATE-03 LATE-06 10 = 6+4, concorrência, RLS, auditoria, rollback',
       );
+    }
+    if (physical === 36) {
+      const product = id();
+      await q("insert into products(id,internal_code,name,unit) values($1,'KG1','Pó preto','KG')", [
+        product,
+      ]);
+      const request = (
+        await q(
+          `insert into purchase_requests(product_id,company_id,customer_id,original_product_description,requested_quantity,customer_position,item_position,created_by,salesperson_id)
+      select $1,company_id,customer_id,'Pó preto',2,1,1,created_by,salesperson_id from purchase_requests where id=$2 returning id`,
+          [product, orders[0].id],
+        )
+      ).rows[0].id;
+      const kgLot = (
+        await purchases.query('select classify_seller_request($1,$2) id', [request, vendor])
+      ).rows[0].id;
+      await purchases.query('select close_purchase_lot($1)', [kgLot]);
+      await buy(request, 2);
+      const kg = await makeNote('8556', [{ fiscal: 'Pó preto', quantity: 1 }]);
+      await q(
+        "update invoice_items set unit='KG',product_id=$1,matching_status='matched' where id=$2",
+        [product, kg.input[0].id],
+      );
+      const lines = [{ id: kg.input[0].id, productId: product, received: '1.5' }];
+      const plan = (await review(inspector, kg.note, lines)).plan;
+      assert.equal((await review(inspector, kg.note, lines, plan)).saved, true);
+      const shortage = (
+        await inspector.query(
+          "select * from receiving_movements($1) where invoice_id=$2 and kind='shortage'",
+          [company, kg.note],
+        )
+      ).rows[0];
+      assert.equal(Number(shortage.quantity), 0.5);
+      await inspector.query("select record_late_receipt($1,$2,$3,0.5,0.5,'Entrega KG',null,$4)", [
+        company,
+        shortage.event_id,
+        request,
+        id(),
+      ]);
+      assert.deepEqual(await pending(), []);
+      console.log('LATE-02 UN inteiro, KG fracionado, observação Unicode');
     }
     if (physical === 45) {
       assert.equal(Number(left[0].pending_quantity), 1);

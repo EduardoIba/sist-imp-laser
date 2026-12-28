@@ -4,7 +4,7 @@ A baixa é operacional. Ela não importa XML, não cria compra e não reabre a c
 
 ## Elegibilidade
 
-Conferente ou administrador com acesso à empresa ativa. Uma falta física aberta de uma nota finalizada exige plano aprovado, fornecedor e solicitação comprovados. Descontar as distribuições originais do saldo aprovado e repartir as faltas por item em ordem fiscal e por prioridade de lote, criação e solicitação. Faltas já encerradas mantêm sua parcela nessa conta. O menor valor entre a parcela restante e a compra disponível limita a baixa. Não inferir destino de linhas antigas sem prova. A resolução administrativa existente não registra uma entrega.
+Conferente ou administrador com acesso à empresa ativa. Uma falta física aberta de uma nota finalizada exige plano aprovado, fornecedor e solicitação comprovados. Descontar as distribuições originais do saldo aprovado e repartir as faltas por item em ordem fiscal e por prioridade de lote, criação e solicitação. Faltas já encerradas mantêm sua parcela nessa conta. A unidade fiscal UN, UND, UNID ou UNIDADE exige quantidade inteira. Outras unidades admitem até quatro casas decimais. A observação precisa conter texto, mesmo se o usuário colar espaços especiais. O menor valor entre a parcela restante e a compra disponível limita a baixa. Não inferir destino de linhas antigas sem prova. A resolução administrativa existente não registra uma entrega.
 
 ## Registro e leitura
 

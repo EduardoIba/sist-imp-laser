@@ -92,7 +92,7 @@ revoke all on function public.shortage_shares(uuid,uuid) from public,anon,authen
 
 create function public.receiving_movements(target_company uuid)
 returns table(kind text,event_id uuid,invoice_id uuid,request_id uuid,quantity numeric,
- occurred_at timestamptz,customer_name text,product_name text,batch_sequence bigint,customer_id uuid,product_id uuid,observation text,order_reference text)
+ occurred_at timestamptz,customer_name text,product_name text,batch_sequence bigint,customer_id uuid,product_id uuid,unit text,observation text,order_reference text)
 language plpgsql stable security definer set search_path='' as $$
 begin
  if coalesce(public.current_profile_role(),'') not in ('conferente','administrador')
@@ -113,7 +113,7 @@ begin
   from public.shortage_shares(target_company,null) s join public.occurrences o on o.id=s.issue
  )
  select e.origin,e.id,n.id,r.id,e.qty,e.at_time,c.name,
-  coalesce(p.name,r.original_product_description,i.description),b.batch_sequence,c.id,r.product_id,e.obs,e.ref
+  coalesce(p.name,r.original_product_description,i.description),b.batch_sequence,c.id,r.product_id,i.unit,e.obs,e.ref
  from events e join public.invoice_items i on i.id=e.item
  join public.invoices n on n.id=i.invoice_id and n.company_id=target_company and n.status='received'
  join public.purchase_requests r on r.id=e.rid and r.company_id=n.company_id
@@ -132,23 +132,31 @@ declare
  vendor uuid;
  missing numeric;
  balance numeric;
+ fiscal_unit text;
+ -- Explicit trim set also works in databases using the C locale.
+ whitespace constant text := U&'\0009\000A\000B\000C\000D\0020\0085\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\200B\2028\2029\202F\205F\3000\FEFF';
 begin
  perform pg_advisory_xact_lock(674901);
  if coalesce(public.current_profile_role(),'') not in ('conferente','administrador')
   or public.has_company_access(target_company) is not true
   or not exists(select from public.companies where id=target_company and is_active)
  then raise exception 'Empresa indisponível' using errcode='42501'; end if;
+ observation:=btrim(observation,whitespace);
  if amount is null or amount<=0 or amount<>round(amount,4) or amount>='Infinity'::numeric
-   or operation_id is null or coalesce(observation,'') !~ '[^[:space:]]'
+   or operation_id is null or nullif(observation,'') is null
  then raise exception 'Informe uma quantidade válida e uma observação.'; end if;
  if exists(select from public.late_receipts where id=operation_id) then
   raise exception 'Operação já registrada. Atualize as pendências.';
  end if;
- select n.id,n.supplier_id,o.expected_quantity-o.received_quantity into origin,vendor,missing
+ select n.id,n.supplier_id,o.expected_quantity-o.received_quantity ,i.unit into origin,vendor,missing,fiscal_unit
  from public.occurrences o join public.invoices n on n.id=o.invoice_id
+ join public.invoice_items i on i.id=o.invoice_item_id and i.invoice_id=n.id
  where o.id=issue_id and n.company_id=target_company and o.status='open' and o.occurrence_type='shortage'
  for update of o;
  if not found then raise exception 'Falta indisponível ou já resolvida.'; end if;
+ if upper(trim(fiscal_unit)) in ('UN','UND','UNID','UNIDADE') and amount<>trunc(amount) then
+  raise exception 'Informe uma quantidade inteira para esta unidade fiscal.';
+ end if;
  perform 1 from public.purchase_requests where id=demand_id and company_id=target_company for update;
  select available into balance from public.shortage_shares(target_company,origin)
  where issue=issue_id and demand=demand_id;
@@ -158,7 +166,7 @@ begin
  insert into public.late_receipts(id,company_id,supplier_id,occurrence_id,request_id,customer_id,
   quantity,observation,order_reference,created_by)
  select operation_id,target_company,vendor,issue_id,demand_id,r.customer_id,amount,
-  btrim(observation),nullif(btrim(order_reference),''),auth.uid() from public.purchase_requests r where r.id=demand_id;
+  observation,nullif(btrim(order_reference),''),auth.uid() from public.purchase_requests r where r.id=demand_id;
  update public.purchase_requests set allocated_quantity=allocated_quantity+amount,updated_at=now()
  where id=demand_id and company_id=target_company and pending_quantity>=amount;
  if not found then raise exception 'Saldo insuficiente.'; end if;
@@ -166,11 +174,11 @@ begin
  if missing<0 then raise exception 'Quantidade superior à falta.'; end if;
  if missing=0 then
   update public.occurrences set status='resolved',resolved_by=auth.uid(),resolved_at=clock_timestamp(),
-   resolution_notes='Recebimento posterior integral. '||btrim(observation) where id=issue_id;
+   resolution_notes='Recebimento posterior integral. '||observation where id=issue_id;
  end if;
  insert into public.audit_logs(user_id,entity_type,entity_id,action,new_data,reason)
  values(auth.uid(),'late_receipts',operation_id,'insert',jsonb_build_object('company_id',target_company,
-  'occurrence_id',issue_id,'request_id',demand_id,'quantity',amount),btrim(observation));
+  'occurrence_id',issue_id,'request_id',demand_id,'quantity',amount),observation);
  return operation_id;
 end $$;
 

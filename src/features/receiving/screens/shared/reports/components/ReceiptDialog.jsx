@@ -1,3 +1,4 @@
+import { unitary } from '../../../../domain/inspectionPlan.js';
 import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -8,6 +9,7 @@ import { batchLabel, noteLabel } from '../../../../domain/receivingReports.js';
 export default function ReceiptDialog({ item, close, busy, record }) {
   const [review, setReview] = useState(null);
   const { row, share, note } = item;
+  const step = unitary(share.unit) ? 1 : 0.0001;
   function submit(event) {
     event.preventDefault();
     if (review) return record(review, close);
@@ -41,12 +43,12 @@ export default function ReceiptDialog({ item, close, busy, record }) {
         </div>
         <form className="grid gap-4 text-sm" onSubmit={submit}>
           <label>
-            Quantidade recebida
+            Quantidade recebida ({share.unit})
             <Input
               name="amount"
               type="number"
-              step="0.0001"
-              min="0.0001"
+              step={step}
+              min={step}
               max={share.quantity}
               required
               readOnly={!!review}
