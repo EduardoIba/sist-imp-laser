@@ -686,4 +686,16 @@ values($1,$2,repeat('2',44),'361338','1',$3,'98765432000199','12345678000195',no
   await checkReceiving({ q, connect, company, inspector, sales, purchases, buy, review, buyer });
   const { checkBudgetLots } = await import('./check-budget-lots.mjs');
   await checkBudgetLots({ q, connect, buyer, company, sales, purchases, inspector });
+  const { checkIdentification } = await import('./check-identification.mjs');
+  await checkIdentification({
+    q,
+    connect,
+    company,
+    actor,
+    inspector,
+    sales,
+    purchases,
+    buy,
+    review,
+  });
 }, initialize);
