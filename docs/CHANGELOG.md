@@ -1,5 +1,11 @@
 # Histórico funcional do Import Laser
 
+## 29/12/2026 · Compras e Conferência · Identificação de produtos
+
+- Identificação compartilhada por modelo e atributos, motivos de não distribuição e revisão explícita de referências incompletas. As solicitações compatíveis mantêm a prioridade individual.
+- Equivalências confirmadas passam a ter memória independente por empresa, fornecedor e origem. A governança permanente em AGENTS.md exige preservar conhecimento validado nas limpezas e autorização separada para excluí-lo.
+- Migration `20261229180000_product_matching.sql` aplicada em homologação. As 30 comparações preservaram a apresentação. A reprodução isolada da 827638 com compras completas distribuiu 73 de 73 unidades físicas. Na apresentação, faltam compras do CB541 e o CE285 exige revisão. [Evidências, métricas e roteiro de aceite](identificacao-produtos.md).
+
 ## 28/12/2026 · Compras · Leitura de orçamentos PDF
 
 - O leitor reconhece descrições acima e abaixo dos valores e cabeçalhos com impostos. A revisão exibe a descrição original e a comercial de cartuchos de toner, mantendo a confirmação humana.
