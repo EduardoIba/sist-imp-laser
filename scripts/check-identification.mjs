@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { randomUUID as id } from 'node:crypto';
 import { descriptions, codes, fresh } from '../src/features/receiving/domain/matching.fixture.js';
@@ -44,6 +45,17 @@ export async function checkIdentification({
       (await q('select compatible_receiving_link($1,$2,null) ok', [fiscal, requested])).rows[0].ok,
       ok,
     );
+  }
+  for (const [offer, request] of [
+    ['Toner CB542-X Y', 'Toner CB542 Y'],
+    ['Toner CB542 Y C', 'Toner CB542 Y'],
+    ['Toner CE285A V2', 'Toner CE285A'],
+  ]) {
+    const { rows } = await q(
+      'select compatible_receiving_link($1,$2,null) fiscal,budget_compatible($1,$2,null) commercial',
+      [offer, request],
+    );
+    assert.deepEqual(rows, [{ fiscal: false, commercial: false }]);
   }
   const vendor = id();
   await q("insert into suppliers(id,legal_name,cnpj) values($1,'Master simulada',$2)", [
@@ -210,6 +222,32 @@ export async function checkIdentification({
   );
   console.log(
     'MAT-03 XML 827638 sintético, 2 lotes, 14 compras, 7/7, 73/73, falta 1, 37+36, zero trocas, concorrência',
+  );
+  // Replay the exact migration seed against existing confirmations, in an empty temporary target.
+  const migration = readFileSync('supabase/migrations/20261229180000_product_matching.sql', 'utf8');
+  const seed = migration
+    .slice(migration.indexOf('-- Seed only'))
+    .replaceAll('public.confirmed_product_matches', 'pg_temp.seed_matches');
+  await q('create temp table seed_matches (like public.confirmed_product_matches including all)');
+  await q(seed);
+  await q(seed);
+  assert.equal(
+    (
+      await q('select * from seed_matches where supplier_id=$1 and confirmed_by=$2', [
+        vendor,
+        actor,
+      ])
+    ).rowCount,
+    14,
+  );
+  assert.ok((await q("select * from seed_matches where origin='budget'")).rowCount >= 2);
+  assert.equal(
+    (
+      await q(
+        'select company_id,supplier_id,origin,line_id,request_id,confirmed_by from confirmed_product_matches except select company_id,supplier_id,origin,line_id,request_id,confirmed_by from seed_matches',
+      )
+    ).rowCount,
+    0,
   );
   const before = await memory();
   assert.equal(before.length, 8);

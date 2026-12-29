@@ -9,19 +9,39 @@ begin
   t:=regexp_replace(regexp_replace(t,'^CART(UCHO)?\.? DE ',' '),'\mC/ ','COM ','g');
  end if;
  t:=regexp_replace(btrim(t),'\m(CB|CE|TN)[ -]+([0-9]{3,5}[A-Z0-9]*)\M','\1\2','g');
- t:=regexp_replace(t,'\m(CE[0-9]{3})[ -]([AX])\M','\1\2','g');
+ t:=regexp_replace(t,'\m([A-Z]+[0-9]{3,5})[ -]([AX])\M','\1\2','g');
  if t ~ '\mLAMINA\M' then t:=regexp_replace(t,'\mHP-?([0-9]{3,5})\M','HP \1','g'); end if;
  return regexp_replace(t,'^(TONER (HP )?)285A\M','\1CE285A');
 end $$;
 revoke all on function public.product_comparison_text(text) from public,anon,authenticated;
 
+-- Do not let a second colour or a version disappear behind a shared reference.
+create function public.match_attributes(a text,b text) returns boolean
+language plpgsql immutable set search_path='' as $$
+declare
+ shade text;
+ seen int:=0;
+ terms text:=regexp_replace(a||' '||b,'\mC/',' ','g');
+begin
+ if a is null or b is null then return false; end if;
+ foreach shade in array array['BLACK|PRETO|BK|K','CYAN|CIANO|CY|C','MAGENTA|MG|M','YELLOW|AMARELO|YL|Y',
+  'VERDE|GREEN','LARANJA|ORANGE','BRANCO|BRANCA|WHITE','CINZA|GREY|GRAY','VERMELHO|RED','AZUL|BLUE',
+  'ROSA|PINK','VIOLETA|VIOLET|ROXO|PURPLE','MARROM|BROWN','COLORIDO|COLORS|COLOR|CL|TRICOLOR'] loop
+  if terms ~ ('\m('||shade||')\M') then seen:=seen+1; end if;
+ end loop;
+ if seen>1 then return false; end if;
+ if (a ~ '\mLAMINA\M')<>(b ~ '\mLAMINA\M') then return false; end if;
+ if a ~ '\mLAMINA\M' and ((a ~ '\mDB\M')<>(b ~ '\mDB\M') or (a ~ '\mWB\M')<>(b ~ '\mWB\M')) then return false; end if;
+ return array(select distinct m[1] from regexp_matches(a,'\m(V[0-9]+)\M','g') m order by 1)
+      = array(select distinct m[1] from regexp_matches(b,'\m(V[0-9]+)\M','g') m order by 1);
+end $$;
+revoke all on function public.match_attributes(text,text) from public,anon,authenticated;
+
 alter function public.budget_compatible(text,text,text) rename to budget_compatible_before_matching;
 create function public.budget_compatible(source_text text,requested text,code text)
 returns boolean language sql immutable set search_path='' as $$
- select (case when public.product_comparison_text(source_text||' '||requested) ~ '\mLAMINA\M' then
-   (source_text ~* '\mDB\M')=(requested ~* '\mDB\M') and
-   (source_text ~* '\mWB\M')=(requested ~* '\mWB\M')
-   else true end) and public.budget_compatible_before_matching(public.product_comparison_text(source_text),
+ select public.match_attributes(public.product_comparison_text(source_text),public.product_comparison_text(requested))
+   and public.budget_compatible_before_matching(public.product_comparison_text(source_text),
  public.product_comparison_text(requested),code)
 $$;
 revoke all on function public.budget_compatible(text,text,text) from public,anon,authenticated;
@@ -34,14 +54,13 @@ declare
  b text:=public.product_comparison_text(requested);
  pattern text;
 begin
- if a is null or b is null then return false; end if;
+ if not public.match_attributes(a,b) then return false; end if;
  foreach pattern in array array['\m(BROTHER|HP|EPSON|CANON|SAMSUNG|LEXMARK|XEROX|RICOH)\M',
  '\m(BYQUALY|PREMIUM|MULTILASER|ELGIN|MASTERPRINT|CHINAMATE)\M'] loop
   if pattern like '%BROTHER%' and a ~ '\mTINTA\M' and a ~ '\m(UNI|UNIVERSAL)\M' then continue; end if;
   if (select count(distinct m[1]) from regexp_matches(a||' '||b,pattern,'g') m)>1 then return false; end if;
  end loop;
  -- Incomplete reference only via the explicitly reviewed local link. Never infer other suffixes.
- if (a ~ '\mLAMINA\M')<>(b ~ '\mLAMINA\M') then return false; end if;
  if b ~ '^(TONER (HP )?)?CE285$' then
   if a ~ '^(PTC[- ])?TONER (COMPATIVEL )?(HP )?CE285A( DER [0-9])?$' then
    b:='TONER CE285A';
@@ -111,3 +130,31 @@ begin
 end $$;
 revoke all on function public.association_memory(uuid,text) from public,anon;
 grant execute on function public.association_memory(uuid,text) to authenticated;
+
+-- Seed only confirmed, still compatible evidence. Do not mutate the source documents.
+insert into public.confirmed_product_matches(company_id,supplier_id,origin,line_id,request_id,code,original,requested,confirmed_by,confirmed_at)
+select n.company_id,n.supplier_id,'inspection',i.id,r.id,i.supplier_product_code,i.description,
+ r.original_product_description,h.confirmed_by,h.completed_at
+from public.receiving_inspections h join public.invoices n on n.id=h.invoice_id
+ join public.allocations a on a.inspection_id=h.id
+ join public.invoice_items i on i.id=a.invoice_item_id and i.invoice_id=n.id
+ join public.purchase_requests r on r.id=a.purchase_request_id and r.company_id=n.company_id
+where h.confirmed_plan is not null and h.status='completed' and h.confirmed_by is not null
+ and h.completed_at is not null and a.local_link and a.allocated_quantity>0
+ and exists(select from jsonb_array_elements(h.confirmed_plan->'rows') e
+  where e->>'item_id'=i.id::text and e->>'purchase_request_id'=r.id::text)
+ and public.compatible_receiving_link(i.description,r.original_product_description,i.supplier_product_code)
+on conflict do nothing;
+
+insert into public.confirmed_product_matches(company_id,supplier_id,origin,line_id,request_id,code,original,requested,confirmed_by,confirmed_at)
+select d.company_id,d.supplier_id,'budget',i.id,r.id,i.supplier_code,coalesce(i.corrected_description,i.description),
+ r.original_product_description,i.decided_by,i.decided_at
+from public.supplier_budget_items i join public.supplier_budgets d on d.id=i.budget_id
+ cross join lateral jsonb_array_elements(coalesce(i.splits,jsonb_build_array(jsonb_build_object(
+  'requestId',i.matched_request_id,'quantity',coalesce(i.corrected_quantity,i.quantity))))) part
+ join public.purchase_requests r on r.id::text=part->>'requestId'
+where i.decision in ('accepted','corrected') and i.matched_request_id is not null
+ and i.decided_by is not null and i.decided_at is not null and r.company_id=d.company_id and r.supplier_id=d.supplier_id
+ and (part->>'quantity')::numeric>0 and upper(coalesce(i.source_values->>'unit','UN')) in ('UN','UND','UNID','UNIDADE')
+ and public.budget_compatible(coalesce(i.corrected_description,i.description),r.original_product_description,i.supplier_code)
+on conflict do nothing;

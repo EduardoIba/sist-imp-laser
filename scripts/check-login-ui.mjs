@@ -347,12 +347,14 @@ try {
   await evaluate(
     "[...document.querySelectorAll('.il-sidebar nav button')].find(b => b.textContent === 'Nova conferência').click()",
   );
-  await wait("!!document.querySelector('#rx-access-key:enabled')");
-  await evaluate(`{
-    const field = document.querySelector('#rx-access-key');
-    setValue(field, '35261198765432000199550010000001231111111179');
-    field.form.requestSubmit();
-  }`);
+  await wait(
+    "location.pathname.endsWith('/nova-conferencia') && document.activeElement === document.querySelector('#rx-access-key:enabled')",
+  );
+  await page.send('Input.insertText', { text: '35261198765432000199550010000001231111111179' });
+  await wait(
+    "document.querySelector('#rx-access-key:enabled')?.value === '35261198765432000199550010000001231111111179'",
+  );
+  await evaluate("document.querySelector('#rx-access-key').form.requestSubmit()");
   await wait("!!document.querySelector('input[type=file]:enabled')");
   assert.equal(
     await evaluate("document.querySelector('#rx-access-key').value"),

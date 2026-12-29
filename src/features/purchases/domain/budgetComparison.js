@@ -103,9 +103,18 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
       );
     });
     const technical = matches.map((r) => budgetIdentity(r.description, r.supplier_code));
+    const historyConflict =
+      distinct.size > 1 ||
+      (distinct.size === 1 &&
+        matches.some((r) => {
+          const p = budgetIdentity(r.description);
+          return !distinct.has(
+            p.models.length ? technicalKey(p) : normalizeProductText(r.description),
+          );
+        }));
     const sameProduct =
       matches.length > 1 &&
-      distinct.size <= 1 &&
+      !historyConflict &&
       technical.every(
         (p) =>
           ['model', 'attributes'].includes(budgetAffinity(identity, p)) &&
@@ -113,7 +122,7 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
           p.family === identity.family,
       ) &&
       new Set(technical.map((p) => technicalKey(p))).size === 1;
-    const ambiguous = matches.length > 1 || distinct.size > 1;
+    const ambiguous = matches.length > 1 || historyConflict;
     const request = !ambiguous && matches.length === 1 ? matches[0] : null;
     const confirmed =
       request &&
@@ -125,19 +134,21 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
       suggestedRequest: request,
       alternatives: matches,
       sameProduct,
-      matchReason: sameProduct
-        ? 'Mesmo produto em várias solicitações. Confira o rateio.'
-        : ambiguous
-          ? 'Mais de uma correspondência ou histórico divergente.'
-          : !request
-            ? 'Sem vínculo seguro. Confira modelo, cor, capacidade, marca e versão.'
-            : confirmed
-              ? 'Vínculo confirmado anteriormente para este fornecedor.'
-              : matchType === 'exact'
-                ? 'Descrição idêntica.'
-                : identity.models.length
-                  ? 'Referência ou modelo compatível.'
-                  : 'Família e características compatíveis.',
+      matchReason: historyConflict
+        ? 'Histórico divergente. Revise a equivalência.'
+        : sameProduct
+          ? 'Mesmo produto em várias solicitações. Confira o rateio.'
+          : ambiguous
+            ? 'Mais de uma correspondência ou histórico divergente.'
+            : !request
+              ? 'Sem vínculo seguro. Confira modelo, cor, capacidade, marca e versão.'
+              : confirmed
+                ? 'Vínculo confirmado anteriormente para este fornecedor.'
+                : matchType === 'exact'
+                  ? 'Descrição idêntica.'
+                  : identity.models.length
+                    ? 'Referência ou modelo compatível.'
+                    : 'Família e características compatíveis.',
       ambiguous,
       confirmedBudgetId: confirmed?.budgetId,
       matchConfidence: ambiguous

@@ -75,7 +75,7 @@ export function productText(value) {
     .replace(/[‐‑‒–—]/g, '-')
     .replace(/\bPTC-TONER\b/g, 'PTC TONER')
     .replace(/\b(CB|CE|TN)[\s-]+(\d{3,5}[A-Z0-9]*)\b/g, '$1$2')
-    .replace(/\b(CE\d{3})[ -]([AX])\b/g, '$1$2');
+    .replace(/\b([A-Z]+\d{3,5})[ -]([AX])\b/g, '$1$2');
   if (/\bLAMINA\b/.test(text)) text = text.replace(/\bHP-?(\d{3,5})\b/g, 'HP $1');
   return text.replace(/^(TONER (?:HP )?)285A\b/, '$1CE285A');
 }
@@ -133,7 +133,7 @@ export function budgetIdentity(description, code) {
       (component === 'TINTA' && words.has('CARTUCHO')
         ? 'CARTUCHO'
         : (aliases.get(component) ?? component)) || pick(families)[0],
-    variants: pick(variants),
+    variants: [...pick(variants), ...[...words].filter((w) => /^V\d+$/.test(w))],
   };
 }
 
@@ -164,7 +164,8 @@ export function budgetAffinity(a, b) {
     b.variants.some((word) => !a.words.has(word)) ||
     a.variants.some(
       (word) =>
-        ['XL', 'XXL', 'PLUS', 'PRO', 'MAX', 'CLARO', 'ESCURO', 'LM', 'LC'].includes(word) &&
+        (/^V\d+$/.test(word) ||
+          ['XL', 'XXL', 'PLUS', 'PRO', 'MAX', 'CLARO', 'ESCURO', 'LM', 'LC'].includes(word)) &&
         !b.words.has(word),
     )
   )

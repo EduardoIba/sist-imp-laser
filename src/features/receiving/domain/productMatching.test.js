@@ -97,3 +97,27 @@ test('MAT-02 memória exata, isolada, revisável e sem sobrepor conflito', () =>
   assert.equal(allocated(conflict), 26);
   assert.match(conflict[4].reason, /divergente/);
 });
+
+test('MAT-01 MAT-02 versões, cores contraditórias e histórico que diverge de candidato único', () => {
+  for (const [description, requested] of [
+    ['Toner CB542-X Y', 'Toner CB542 Y'],
+    ['Toner CB542 Y C', 'Toner CB542 Y'],
+    ['Toner CE285A V2', 'Toner CE285A'],
+  ]) {
+    const p = [{ ...pending[0], product_name: requested }];
+    assert.deepEqual(localCandidates({ ...items[0], description }, p, 'm'), [], description);
+    assert.deepEqual(
+      compareExtractedBudgetLines([{ description }], [{ id: 1, description: requested }])[0]
+        .alternatives,
+      [],
+    );
+  }
+  const suggestion = compareExtractedBudgetLines(
+    [{ description: 'Toner CE285A', supplierCode: '1' }],
+    [{ id: 1, description: 'Toner Brother CE285A' }],
+    [{ original: 'TONER CE285A', code: '1', requested: 'TONER HP CE285A' }],
+  )[0];
+  assert.equal(suggestion.suggestedRequest, null);
+  assert.match(suggestion.matchReason, /divergente/);
+  assert.ok(suggestion.ambiguous);
+});

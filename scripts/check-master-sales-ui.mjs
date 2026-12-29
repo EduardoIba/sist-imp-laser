@@ -528,11 +528,12 @@ try {
     'difere do total calculado em R$ 0,34',
   ])
     assert.ok(content.includes(label), label);
-  await page
-    .getByText(/Lote 27 · Potencial/)
-    .first()
-    .click();
-  await page.getByRole('option', { name: /Lote 28/ }).click();
+  const lots = page.getByRole('group', { name: /Lotes relacionados/ });
+  const current = lots.getByRole('checkbox', { name: /Lote 27/ });
+  assert.equal(await current.isChecked(), true);
+  await current.uncheck();
+  await lots.getByRole('checkbox', { name: /Lote 28/ }).check();
+  assert.equal(await current.isChecked(), false);
   assert.equal(await article.count(), 0);
   assert.equal(await page.getByText('Produto A', { exact: true }).count(), 0);
   console.log('INT-05 troca de lote oculta o orçamento antigo');
