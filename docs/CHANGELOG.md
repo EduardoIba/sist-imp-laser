@@ -2,6 +2,7 @@
 
 ## 29/12/2026 · Versão integrada para homologação
 
+- Em Nova conferência, a conclusão da navegação preserva a chave de acesso digitada ou lida logo após abrir o formulário. A limpeza ao iniciar outra conferência continua ativa.
 - Compras consolida a solicitação de orçamento pelo saldo elegível, preservando preços, referências e seleção. Os indicadores de Conferência abrem as telas existentes com filtros compatíveis.
 - A branch `feat/homologacao-integrada` reúne essas correções, o leitor de PDF, o rateio multilote, os recebimentos posteriores e a memória de equivalências. O aceite manual da identificação de produtos continua pendente.
 - Para executar localmente, siga as instruções do [README](../README.md#executar) nessa branch. A atualização do repositório não executa migrations nem publica a aplicação.

@@ -118,7 +118,9 @@ export function useReceivingController({ api, role, company }) {
     inspection.setDirty(false);
     data.setError('');
     data.setFeedback('');
-    if (next === 'new') resetForNewScreen();
+    // Sidebar and header navigation already reset the form before the route commits.
+    // Only reset here when the route itself opens the form (e.g. browser Back).
+    if (next === 'new' && screen !== 'new') resetForNewScreen();
   }, [navigation.screen]);
 
   async function navigate(next) {
