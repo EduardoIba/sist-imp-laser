@@ -243,11 +243,17 @@ export default function Inspection({
                   <div className="my-2 grid gap-1 text-xs text-[#34445b]">
                     {!item.productId && (
                       <strong>
-                        {item.localRequests.length
-                          ? 'Vínculo restrito a esta nota'
-                          : item.ambiguous
-                            ? 'Associação ambígua · confirme as compras'
-                            : 'Produto sem vínculo'}
+                        {readOnly
+                          ? item.localRequests.length
+                            ? 'Vínculo restrito a esta nota'
+                            : 'Produto sem vínculo'
+                          : item.localRequests.length &&
+                              balance > 0 &&
+                              Number(item.received) <= Number(item.invoiced_quantity)
+                            ? 'Saldo comprado insuficiente para o recebido.'
+                            : item.localRequests.length && item.ambiguous
+                              ? 'Vínculo selecionado para esta nota.'
+                              : item.reason}
                       </strong>
                     )}
                     {!readOnly &&

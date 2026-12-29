@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import {
   compareBudget,
   compareExtractedBudgetLines,
-  confirmedBudgetDescriptions,
   reconcileBudgetCandidates,
 } from '../domain/budgetComparison.js';
 
+import { memoryFor } from '../domain/budgetIdentity.js';
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 
 export function useBuyerBudgets(api, companyId) {
+  const [memory, setMemory] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [requests, setRequests] = useState([]);
   const [budgets, setBudgets] = useState([]);
@@ -103,7 +104,7 @@ export function useBuyerBudgets(api, companyId) {
 
   async function load(preferredBudget = activeBudget) {
     const token = ++loadVersion.current;
-    const [vendors, rows, documents] = await Promise.all([
+    const [vendors, rows, documents, history] = await Promise.all([
       api.select('suppliers', {
         select: 'id,legal_name,trade_name',
         is_active: 'eq.true',
@@ -111,12 +112,14 @@ export function useBuyerBudgets(api, companyId) {
       }),
       api.rpc('seller_request_details', { target_company: companyId }),
       api.rpc('list_supplier_budgets', { target_company: companyId }),
+      api.rpc('association_memory', { target_company: companyId, source_kind: 'budget' }),
     ]);
     if (token !== loadVersion.current) return;
-    if (![vendors, rows, documents].every(Array.isArray))
+    if (![vendors, rows, documents, history].every(Array.isArray))
       throw Error('Falha ao atualizar orçamentos.');
     setSuppliers(vendors);
     setRequests(rows);
+    setMemory(history);
     setBudgets(documents);
     const doc =
       documents.find((row) => row.id === preferredBudget) ??
@@ -174,7 +177,7 @@ export function useBuyerBudgets(api, companyId) {
     const candidates = compareExtractedBudgetLines(
       extractedLines,
       matchedRequests.map((row) => ({ ...row, alreadyQuoted: quoted?.get(row.id) })),
-      confirmedBudgetDescriptions(budgets, requests, selected?.supplier_id, companyId),
+      memoryFor(memory, companyId, selected?.supplier_id),
     );
     return {
       comparedCandidates: reconcileBudgetCandidates(
@@ -184,7 +187,7 @@ export function useBuyerBudgets(api, companyId) {
       ),
       manualSources,
     };
-  }, [extractedLines, matchedRequests, budgets, requests, selected, companyId]);
+  }, [extractedLines, matchedRequests, memory, selected, companyId]);
 
   async function upload(event) {
     event.preventDefault();

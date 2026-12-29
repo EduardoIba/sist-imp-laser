@@ -1,12 +1,42 @@
-import { receivingIdentity as budgetIdentity } from './receivingIdentity.js';
-import { budgetAffinity } from '../../purchases/domain/budgetIdentity.js';
+import { receivingIdentity as budgetIdentity, reviewReference } from './receivingIdentity.js';
+import {
+  budgetAffinity,
+  technicalKey,
+  productText,
+  memoryFor,
+} from '../../purchases/domain/budgetIdentity.js';
 import { checkedQuantity, localCandidates, previewDistribution } from './receivingWorkflow.js';
 
 export const unitary = (unit) => /^(UN|UND|UNID|UNIDADE)$/i.test(unit?.trim());
 export const physicalValid = (value, unit) =>
   checkedQuantity(value) && (!unitary(unit) || /^\d+$/.test(String(value)));
 
-export function associate(item, pending, supplier) {
+function noMatch(item, source, pending, supplier) {
+  if (item.unit?.trim().toUpperCase() !== 'UN') return 'Unidade exige produto cadastrado.';
+  const scoped = pending.filter(
+    (row) =>
+      row.supplier_id === supplier &&
+      !row.product_id &&
+      (item.company_id == null || item.company_id === row.company_id) &&
+      Number(row.pending_quantity) > 0,
+  );
+  if (!scoped.length) return 'Nenhuma compra elegível para este fornecedor.';
+  if (!source.models.length) return 'Modelo não reconhecido. Confira a descrição.';
+  const related = scoped
+    .map((r) => budgetIdentity(r.product_name))
+    .filter((p) => p.models.some((m) => source.models.includes(m)));
+  if (!related.length) return 'Nenhuma compra elegível identificada para este modelo.';
+  if (
+    source.colors.length &&
+    related.every((p) => p.colors.length && !p.colors.some((c) => source.colors.includes(c)))
+  )
+    return 'Divergência de cor com a compra.';
+  if (related.every((p) => p.family && source.family && p.family !== source.family))
+    return 'Componente incompatível com a compra.';
+  return 'Sem correspondência segura. Confira modelo, marca, versão e capacidade.';
+}
+
+export function associate(item, pending, supplier, memory = []) {
   const options = localCandidates(item, pending, supplier);
   const source = budgetIdentity(item.description, item.supplier_product_code);
   const described = budgetIdentity(item.description);
@@ -17,6 +47,8 @@ export function associate(item, pending, supplier) {
       return (
         ['model', 'attributes'].includes(budgetAffinity(source, target)) &&
         target.colors.length === source.colors.length &&
+        (source.family !== 'LAMINA' ||
+          (target.models.length === 1 && described.models.includes(target.models[0]))) &&
         (source.family !== 'TONER' ||
           (source.volumes.length === target.volumes.length &&
             target.models.every((model) => described.models.includes(model)) &&
@@ -29,15 +61,46 @@ export function associate(item, pending, supplier) {
         target.models.length <= 1
       );
     });
-  const identities = new Set(
-    options.map((row) => {
-      const p = budgetIdentity(row.product_name);
-      return JSON.stringify([p.models, p.family, p.colors, p.volumes, p.variants]);
-    }),
+  const identities = new Set(options.map((row) => technicalKey(budgetIdentity(row.product_name))));
+  const history = memoryFor(memory, item.company_id, supplier).filter(
+    (r) =>
+      r.code ===
+        String(item.supplier_product_code ?? '')
+          .trim()
+          .toUpperCase() && productText(r.original) === productText(item.description),
   );
-  const automatic = safe && identities.size === 1;
+  const known = new Set(history.map((r) => technicalKey(budgetIdentity(r.requested))));
+  const conflict =
+    known.size > 1 || (known.size === 1 && [...identities].some((key) => !known.has(key)));
+  const learned =
+    history.length > 0 &&
+    !conflict &&
+    options.length > 0 &&
+    options.every((r) =>
+      history.some((h) => productText(h.requested) === productText(r.product_name)),
+    );
+  const automatic =
+    !conflict &&
+    identities.size === 1 &&
+    (safe ||
+      (learned &&
+        described.models.includes('CE285A') &&
+        options.every((r) => reviewReference(item.description, r.product_name))));
   return {
     ...item,
+    reason: !options.length
+      ? noMatch(item, described, pending, supplier)
+      : conflict
+        ? 'Histórico divergente. Revise a equivalência.'
+        : identities.size > 1
+          ? 'Múltiplas referências. Confirme as compras.'
+          : !automatic
+            ? 'Aguardando confirmação de equivalência.'
+            : learned
+              ? 'Equivalência confirmada anteriormente.'
+              : options.length > 1
+                ? 'Mesmo produto em várias solicitações.'
+                : 'Referência compatível.',
     ambiguous: options.length > 0 && !automatic,
     localRequests: automatic ? options.map((r) => r.request_id) : [],
   };

@@ -69,6 +69,17 @@ export function commercialDescription(value) {
   return value.replace(/^\s*cart(?:ucho)?\.?\s+de\s+/i, '').replace(/\bc\/\s+/gi, 'COM ');
 }
 
+// Keep vendor SKUs opaque. Only join known model prefixes in product descriptions.
+export function productText(value) {
+  let text = normalizeProductText(commercialDescription(value))
+    .replace(/[‐‑‒–—]/g, '-')
+    .replace(/\bPTC-TONER\b/g, 'PTC TONER')
+    .replace(/\b(CB|CE|TN)[\s-]+(\d{3,5}[A-Z0-9]*)\b/g, '$1$2')
+    .replace(/\b(CE\d{3})[ -]([AX])\b/g, '$1$2');
+  if (/\bLAMINA\b/.test(text)) text = text.replace(/\bHP-?(\d{3,5})\b/g, 'HP $1');
+  return text.replace(/^(TONER (?:HP )?)285A\b/, '$1CE285A');
+}
+
 function tokens(value) {
   return (
     normalizeProductText(commercialDescription(value))
@@ -92,7 +103,11 @@ function tokens(value) {
 }
 
 export function budgetIdentity(description, code) {
-  const words = new Set([...tokens(code), ...tokens(description)]);
+  const text = productText(description);
+  const words = new Set([...tokens(code), ...tokens(text)]);
+  const component = text.match(
+    /\b(CHIP|CILINDRO|DRUM|FUSOR|ROLO|ROLLER|LAMINA|PELICULA|ENGRENAGEM|UNIDADE DE IMAGEM|REFIL|PO DE TONER|TINTA)\b/,
+  )?.[0];
 
   const pick = (list) => list.filter((word) => words.has(word));
   const volumes = [...words].filter((word) => /^\d+(?:\.\d+)?(ML|L|G|KG)$/.test(word));
@@ -114,12 +129,20 @@ export function budgetIdentity(description, code) {
       ),
     ],
     colors: pick(colors),
-    family: pick(families)[0],
+    family:
+      (component === 'TINTA' && words.has('CARTUCHO')
+        ? 'CARTUCHO'
+        : (aliases.get(component) ?? component)) || pick(families)[0],
     variants: pick(variants),
   };
 }
 
 export function budgetAffinity(a, b) {
+  if (
+    (a.family === 'LAMINA' || b.family === 'LAMINA') &&
+    ['DB', 'WB'].some((tag) => a.words.has(tag) !== b.words.has(tag))
+  )
+    return 'conflict';
   if (a.family && b.family && a.family !== b.family) return 'conflict';
   for (const [first, second] of [
     ['ORIGINAL', 'COMPATIVEL'],
@@ -203,4 +226,29 @@ export function budgetDescriptionDiffers(description, requested, code) {
   return (
     original.words.size !== b.words.size || [...original.words].some((word) => !b.words.has(word))
   );
+}
+
+export function technicalKey(p) {
+  return JSON.stringify([
+    p.models,
+    p.family,
+    p.colors,
+    p.volumes,
+    p.variants,
+    p.brands,
+    p.printers,
+    p.yields,
+    ['DB', 'WB'].filter((tag) => p.words.has(tag)),
+  ]);
+}
+
+export function memoryFor(records, company, supplier) {
+  return records
+    .filter((r) => r.company_id === company && r.supplier_id === supplier)
+    .map((r) => ({
+      ...r,
+      original: normalizeProductText(r.original),
+      code: normalizeProductText(r.code),
+      requested: normalizeProductText(r.requested),
+    }));
 }

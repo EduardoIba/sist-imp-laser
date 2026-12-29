@@ -1,4 +1,10 @@
-import { budgetAffinity, budgetIdentity, budgetDescriptionDiffers } from './budgetIdentity.js';
+import {
+  budgetAffinity,
+  budgetIdentity,
+  budgetDescriptionDiffers,
+  productText,
+  technicalKey,
+} from './budgetIdentity.js';
 import {
   compareProductDescriptions,
   normalizeProductText,
@@ -56,10 +62,16 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
     const described = budgetIdentity(candidate.description);
     const known = confirmations.filter(
       (entry) =>
-        entry.original === normalizeProductText(candidate.description) &&
+        productText(entry.original) === productText(candidate.description) &&
         (!entry.code || entry.code === normalizeProductText(candidate.supplierCode)),
     );
     const references = new Set(known.map((entry) => entry.requested));
+    const distinct = new Set(
+      [...references].map((value) => {
+        const p = budgetIdentity(value);
+        return p.models.length ? technicalKey(p) : value;
+      }),
+    );
     const matches = demand.filter((request, index) => {
       const code = normalizeProductText(candidate.supplierCode);
       if (code && request.supplier_code && normalizeProductText(request.supplier_code) !== code)
@@ -93,16 +105,15 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
     const technical = matches.map((r) => budgetIdentity(r.description, r.supplier_code));
     const sameProduct =
       matches.length > 1 &&
-      references.size <= 1 &&
+      distinct.size <= 1 &&
       technical.every(
         (p) =>
           ['model', 'attributes'].includes(budgetAffinity(identity, p)) &&
           p.colors.length === identity.colors.length &&
           p.family === identity.family,
       ) &&
-      new Set(technical.map((p) => JSON.stringify([p.models, p.colors, p.volumes, p.variants])))
-        .size === 1;
-    const ambiguous = matches.length > 1 || references.size > 1;
+      new Set(technical.map((p) => technicalKey(p))).size === 1;
+    const ambiguous = matches.length > 1 || distinct.size > 1;
     const request = !ambiguous && matches.length === 1 ? matches[0] : null;
     const confirmed =
       request &&
@@ -114,17 +125,19 @@ export function compareExtractedBudgetLines(candidates, demand, confirmations = 
       suggestedRequest: request,
       alternatives: matches,
       sameProduct,
-      matchReason: ambiguous
-        ? 'Mais de uma correspondência ou histórico divergente.'
-        : !request
-          ? 'Sem vínculo seguro. Confira modelo, cor, capacidade, marca e versão.'
-          : confirmed
-            ? 'Vínculo confirmado anteriormente para este fornecedor.'
-            : matchType === 'exact'
-              ? 'Descrição idêntica.'
-              : identity.models.length
-                ? 'Referência ou modelo compatível.'
-                : 'Família e características compatíveis.',
+      matchReason: sameProduct
+        ? 'Mesmo produto em várias solicitações. Confira o rateio.'
+        : ambiguous
+          ? 'Mais de uma correspondência ou histórico divergente.'
+          : !request
+            ? 'Sem vínculo seguro. Confira modelo, cor, capacidade, marca e versão.'
+            : confirmed
+              ? 'Vínculo confirmado anteriormente para este fornecedor.'
+              : matchType === 'exact'
+                ? 'Descrição idêntica.'
+                : identity.models.length
+                  ? 'Referência ou modelo compatível.'
+                  : 'Família e características compatíveis.',
       ambiguous,
       confirmedBudgetId: confirmed?.budgetId,
       matchConfidence: ambiguous

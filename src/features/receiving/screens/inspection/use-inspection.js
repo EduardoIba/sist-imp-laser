@@ -30,7 +30,7 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
   async function open(note) {
     const current = apiRef.current;
     const filter = { invoice_id: 'eq.' + note.id };
-    const [original, saved, allocations, inspections] = await Promise.all([
+    const [original, saved, allocations, inspections, memory] = await Promise.all([
       selectAll(current, 'invoice_items', { ...filter, order: 'item_number' }),
       selectAll(current, 'inspection_items', { ...filter, order: 'id' }),
       selectAll(current, 'distribution_items', {
@@ -41,6 +41,12 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
         ...filter,
         select: 'status,inspector_id,completed_at,local_links,confirmed_plan',
       }),
+      note.status === 'received'
+        ? []
+        : current.rpc('association_memory', {
+            target_company: note.company_id,
+            source_kind: 'inspection',
+          }),
     ]);
     const byItem = new Map(saved.map((row) => [row.invoice_item_id, row]));
     setItems(
@@ -55,13 +61,11 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
                 { ...item, productId, company_id: note.company_id },
                 pending,
                 note.supplier_id,
+                memory,
               );
         return {
           ...match,
           productId,
-          ...(links && (match.ambiguous || !match.localRequests.length)
-            ? { localRequests: links }
-            : {}),
           received: previous ? String(previous.received_quantity) : '',
           notes: previous?.notes || '',
           substitutionDecision: previous?.substitution_decision || '',
@@ -139,20 +143,14 @@ export function useInspection({ api, pending, role, run, loadLists, setFeedback 
         const result = await apiRef.current.rpc('review_inspection', { ...payload, approved });
         if (result.refresh) {
           const next = await loadLists();
+          const memory = await apiRef.current.rpc('association_memory', {
+            target_company: selected.company_id,
+            source_kind: 'inspection',
+          });
           setItems(
             items.map((item) => {
               if (item.productId) return item;
-              const match = associate(item, next.pending, selected.supplier_id);
-              return match.ambiguous
-                ? {
-                    ...match,
-                    localRequests: item.localRequests.filter((id) =>
-                      next.pending.some(
-                        (r) => r.request_id === id && r.supplier_id === selected.supplier_id,
-                      ),
-                    ),
-                  }
-                : match;
+              return associate(item, next.pending, selected.supplier_id, memory);
             }),
           );
           setFeedback('Os saldos mudaram. Revise a distribuição e confirme novamente.');
