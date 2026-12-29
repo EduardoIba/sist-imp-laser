@@ -1,8 +1,7 @@
 import ClosedLot from './ClosedLot.jsx';
 import BuyerReceivingAlerts from '../../receiving/components/BuyerReceivingAlerts.jsx';
 import { readPages } from '../../receiving/workspace/pagination.js';
-import OrderMessages from './OrderMessages.jsx';
-import { quoteMessage, availableBalance } from '../domain/quoteMessage.js';
+import { availableBalance } from '../domain/quoteMessage.js';
 import { Reservation, PurchaseFollowup, pendingPurchase } from './PurchaseFollowup.jsx';
 import { useSectorFilter } from '@/features/navigation/use-sector-filter.js';
 import { Button } from '@/components/ui/button.jsx';
@@ -164,26 +163,6 @@ function PurchaseEntryForm({ row, pending, busy, register, storageKey }) {
         {sending ? 'Registrando…' : retry ? 'Verificar compra' : 'Registrar compra'}
       </Button>
     </form>
-  );
-}
-
-function QuoteRequest({ rows }) {
-  const [open, setOpen] = useState(false);
-  const message = quoteMessage(rows, rows[0]);
-  if (!message) return null;
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-3">
-      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
-        Gerar solicitação de orçamento
-      </Button>
-
-      {open && (
-        <OrderMessages
-          groups={[{ id: rows[0].batch_id, title: rows[0].supplier_name, text: message }]}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </div>
   );
 }
 
@@ -448,9 +427,6 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
                 )}{' '}
                 · {group.count} {group.count === 1 ? 'item' : 'itens'}
               </summary>
-              {mode === 'lots' && group.status === 'confirmed' && (
-                <QuoteRequest rows={group.rows} />
-              )}
               {isLots && group.status === 'open' && (
                 <Button
                   type="button"
@@ -472,6 +448,7 @@ export default function BuyerLots({ api, company, buyerId, mode = 'inbox' }) {
               {mode === 'lots' && group.status === 'confirmed' ? (
                 <ClosedLot
                   key={JSON.stringify([buyerId, company.company_id, group.id])}
+                  companyName={company.legal_name}
                   drafts={drafts}
                   setDrafts={setDrafts}
                   rows={group.rows}

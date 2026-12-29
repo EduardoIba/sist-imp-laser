@@ -1,4 +1,6 @@
 import React from 'react';
+import { SCREEN_BY_RECEIVING_VIEW } from '@/features/navigation/screens.js';
+import { useSidebarNavigation } from '@/features/navigation/use-sidebar-navigation.js';
 import WorkspacePageHeader from '@/components/WorkspacePageHeader.jsx';
 import Allocations from './components/Allocations.jsx';
 import IssuesList from './components/IssuesList.jsx';
@@ -29,6 +31,20 @@ export default function ReceivingReports({
   companySelector,
 }) {
   const report = useReceivingReports({ screen, notes, pending, alerts, movements });
+  const { filters, navigateTo } = useSidebarNavigation();
+  function openIndicator(tab) {
+    const target = tab === 'completed' ? 'history' : tab === 'allocations' ? 'reports' : 'pending';
+    if (target === screen) {
+      report.setTab(tab);
+      return;
+    }
+    // The destination restores these company-scoped filters when its route mounts.
+    filters.set(`receiving.${target}.tab`, tab);
+    for (const key of ['period', 'supplier', 'term']) {
+      filters.set(`receiving.${target}.${key}`, report[key]);
+    }
+    navigateTo(SCREEN_BY_RECEIVING_VIEW[target]);
+  }
   const sectionTitle = {
     active: 'Divergências ativas',
     excess: 'Excesso físico',
@@ -82,7 +98,7 @@ export default function ReceivingReports({
         filteredPending={report.filteredPending}
         filteredAlerts={report.filteredAlerts}
         completed={report.completed}
-        go={!readOnly && movements ? report.setTab : undefined}
+        go={!readOnly && movements ? openIndicator : undefined}
         quantityTotals={report.quantityTotals}
         pendingDemand={report.pendingDemand}
         excessQuantity={report.excessQuantity}

@@ -214,7 +214,7 @@ test('LOT-01 LOT-02 INT-12 mensagem consolida saldo por escopo, características
   assert.doesNotMatch(text, /Privado/);
   assert.match(text, /08 un. — Tinta 544 BK — R\$ 2,123456/);
   assert.match(text, /05 un. — Tinta 544 BK — R\$ 5,00/);
-  assert.equal(text.split('\n').length, 6);
+  assert.equal(text.split('\n').filter((line) => line.includes(' un. — ')).length, 4);
   assert.match(
     quoteMessage([{ ...base, quoted_unit_price: null }], scoped),
     /05 un. — Tinta 544 BK — A cotar/,

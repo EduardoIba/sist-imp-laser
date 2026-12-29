@@ -369,6 +369,7 @@ try {
   const snapshot = structuredClone(requests);
   await button('Gerar solicitação de orçamento').click();
   const message = await page.getByLabel('Pedido para Potencial').inputValue();
+  assert.ok(message.startsWith('Potencial Teste\n\nOlá!'));
   assert.match(message, /02 un. — Produto A — R\$ 2,78/);
   assert.doesNotMatch(message, /Cliente teste|SOL-/);
   await button('Copiar mensagem Potencial').click();
@@ -589,6 +590,54 @@ try {
   assert.ok(await button('Registrar todas as compras').isDisabled());
   console.log('LOT-14 regressão integrada de compras individuais e em massa com saldos esgotados');
   console.log('LOT-03 LOT-04 LOT-05 LOT-07 LOT-08 LOT-12 individual, selecionados e todas');
+  const template = requests[0];
+  requests.splice(
+    0,
+    requests.length,
+    ...[
+      ['Toner 285A', 20.6],
+      ['Toner CE285A -', 20.6],
+      ['Lâmina DB 1010', 1.38],
+      ['Lâmina DB 1010', 1.39],
+    ].map(([description, quoted_unit_price], i) => ({
+      ...template,
+      id: 'test' + i,
+      description,
+      quoted_unit_price,
+      purchased_quantity: 0,
+      quantity: i < 2 ? 23 : 5,
+    })),
+  );
+  const untouched = structuredClone(requests);
+  await page.goto(base + 'lotes-de-compra');
+  await page.getByText('Lotes abertos', { exact: true }).first().click();
+  await page.getByRole('option', { name: 'Lotes fechados' }).click();
+  await page.locator('summary').filter({ hasText: 'Potencial' }).first().click();
+  const selectOne = page.getByLabel('Selecionar Toner 285A', { exact: true });
+  await selectOne.check();
+  const preview = page.getByLabel('Pedido para Potencial');
+  await button('Gerar solicitação de orçamento').click();
+  assert.match(await preview.inputValue(), /23 un. — Toner 285A/);
+  assert.doesNotMatch(await preview.inputValue(), /CE285A|Lâmina/);
+  await button('Fechar pedido').click();
+  await selectOne.uncheck();
+  await button('Gerar solicitação de orçamento').click();
+  const consolidated = await preview.inputValue();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(
+    await page.getByText(/Agrupar manualmente|Confirmar agrupamento|Escolher preço/).count(),
+    0,
+  );
+  assert.match(consolidated, /46 un. — Toner 285A — R\$ 20,60/);
+  assert.ok(consolidated.includes('05 un. — Lâmina DB 1010 — R$ 1,38'));
+  assert.ok(consolidated.includes('05 un. — Lâmina DB 1010 — R$ 1,39'));
+  await page.getByText('3 linhas · 56 un.').waitFor();
+  await selectOne.check();
+  assert.doesNotMatch(await preview.inputValue(), /Lâmina/);
+  await button('Fechar pedido').click();
+  assert.deepEqual(requests, untouched);
+  assert.equal(purchases.length, 6);
+  console.log('Cotação automática sem diálogo, seleção e preços separados sem gravação');
 } catch (e) {
   console.error((await page.locator('body').innerText()).slice(-700));
   throw e;

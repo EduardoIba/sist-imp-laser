@@ -362,9 +362,22 @@ try {
   await page.getByRole('option', { name: 'Todo o histórico' }).click();
   await filters.getByRole('combobox').last().click();
   await page.getByRole('option', { name: 'Fixture' }).click();
+  const checkRoute = async (path) => {
+    await page.waitForURL(base + path);
+    assert.equal(new URL(page.url()).pathname, '/' + path);
+  };
+  assert.equal(await page.getByLabel('Tipos de relatório').count(), 0);
+  for (const label of ['Quantidade fiscal', 'Quantidade física'])
+    assert.equal(await metric(label).count(), 0);
+  await metric('Conferências concluídas').click();
+  await checkRoute('historico');
+  await button('Mostrar todas as notas').click();
+  await page.getByRole('heading', { name: 'Notas fiscais', exact: true }).waitFor();
   await metric('Conferências concluídas').click();
   await page.getByRole('heading', { name: 'Conferências concluídas' }).waitFor();
   await metric('Excesso físico').click();
+  await checkRoute('pendencias');
+  assert.deepEqual(await page.getByRole('tab').allTextContents(), ['Divergências', 'Pendências']);
   await page.getByText('Nenhuma divergência encontrada.').waitFor();
   await metric('Divergências ativas').click();
   await page.getByText('Falta física', { exact: true }).waitFor();
@@ -378,6 +391,7 @@ try {
   await button('Confirmar recebimento').click();
   await page.getByText('Nenhuma solicitação pendente encontrada.').waitFor();
   await metric('Quantidade alocada 10').click();
+  await checkRoute('relatorios-conferencia');
   await button('Por produto').click();
   assert.equal(await page.locator('tbody tr:has(td)').count(), 2);
   await page.getByText('Recebimento posterior', { exact: true }).waitFor();
@@ -389,6 +403,13 @@ try {
   await page.getByPlaceholder('Cliente, produto, lote ou NF-e').fill('ausente');
   await page.getByText('Nenhuma alocação encontrada.').waitFor();
   await metric('Saldo pendente de solicitações').click();
+  await checkRoute('pendencias');
+  await page.getByPlaceholder('Produto, cliente ou fornecedor').fill('');
+  await metric('Conferências concluídas').click();
+  await checkRoute('historico');
+  await page.getByRole('heading', { name: 'Conferências concluídas' }).waitFor();
+  await metric('Pendências em aberto').click();
+  await checkRoute('pendencias');
   await page.getByText('Nenhuma solicitação pendente encontrada.').waitFor();
   console.log('LATE-04 LATE-05 LATE-06 confirmação, indicadores e alocações');
   console.log('PASS FIS-01 FIS-07 FIS-09');

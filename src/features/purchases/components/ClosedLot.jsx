@@ -1,3 +1,4 @@
+import QuoteRequest from './QuoteRequest.jsx';
 import React, { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
@@ -26,6 +27,7 @@ export default function ClosedLot({
   model,
   api,
   company,
+  companyName,
   buyerId,
   Legacy,
   stored,
@@ -155,6 +157,12 @@ export default function ClosedLot({
   }
   return (
     <div className="mt-3 min-w-0 text-sm">
+      <QuoteRequest
+        rows={(selection.length ? selection : lines.filter((l) => l.active)).map((l) => l.row)}
+        selected={selection.length}
+        scope={{ ...rows[0], company_id: company, company_name: companyName }}
+        disabled={busy || !!retry || !model.suppliers.some((s) => s.id === rows[0].supplier_id)}
+      />
       {retry && (
         <Button disabled={busy} onClick={() => submit([], false)}>
           Verificar operação pendente

@@ -1,5 +1,11 @@
 # Histórico funcional do Import Laser
 
+## 29/12/2026 · Versão integrada para homologação
+
+- Compras consolida a solicitação de orçamento pelo saldo elegível, preservando preços, referências e seleção. Os indicadores de Conferência abrem as telas existentes com filtros compatíveis.
+- A branch `feat/homologacao-integrada` reúne essas correções, o leitor de PDF, o rateio multilote, os recebimentos posteriores e a memória de equivalências. O aceite manual da identificação de produtos continua pendente.
+- Para executar localmente, siga as instruções do [README](../README.md#executar) nessa branch. A atualização do repositório não executa migrations nem publica a aplicação.
+
 ## 29/12/2026 · Compras e Conferência · Identificação de produtos
 
 - Identificação compartilhada por modelo e atributos, motivos de não distribuição e revisão explícita de referências incompletas. As solicitações compatíveis mantêm a prioridade individual.
@@ -11,11 +17,29 @@
 - O leitor reconhece descrições acima e abaixo dos valores e cabeçalhos com impostos. A revisão exibe a descrição original e a comercial de cartuchos de toner, mantendo a confirmação humana.
 - Na simulação 360359, a referência 8331 retornou 5 unidades, base de R$ 20,608, IPI de 3,25%, unitário final de R$ 21,278 e total de R$ 106,39. O navegador isolado sugeriu 2 + 3. [Testes e critérios](orcamento-multilote.md).
 
+## 28/12/2026 · Compras · Orçamentos multilote
+
+- Correção do salvamento de Comprado com verificação da linha de controle e da revisão.
+- Seleção de múltiplos lotes do mesmo fornecedor e empresa, com rateio confirmado por solicitação e valor único por linha. Sugestões consideram modelo, marca, cor, rendimento e parcelas confirmadas. [Regras e roteiro](orcamento-multilote.md).
+- Migration `20261228210000_budget_lots.sql` aplicada uma vez em homologação. As 30 comparações de integridade passaram. A validação manual do orçamento da Potencial continua pendente.
+
+## 28/12/2026 · Conferência · Navegação dos indicadores
+
+- Histórico volta a mostrar apenas notas, com filtro removível de concluídas. Os cartões de pendências, saldo, divergências ativas e excesso abrem Pendências. Quantidade alocada abre Alocações em Relatórios de conferência. Empresa, período, fornecedor e busca acompanham a navegação. Quantidades fiscal e física continuam informativas.
+- Eduardo homologou as duas visões de Alocações e o recebimento posterior de 1 CE285A para Teste B na NF-e 827638. Falta resolvida e origem identificada, com 74 unidades alocadas, 37 por cliente.
+
 ## 28/12/2026 · Conferência · Recebimentos posteriores
 
 - Pendências permite ao Conferente e ao Master registrar entregas posteriores parciais ou integrais por falta faturada comprovada. A confirmação registra o responsável, a observação e o vínculo com a solicitação, sem alterar o XML ou a distribuição original.
 - Histórico e Pendências oferecem atalhos pelo resumo. Alocações mostra as duas origens por cliente e por produto, com filtros, acesso à nota, CSV e impressão.
 - A migration 20261228190000_late_receipts.sql é necessária. A pendência da NF-e 827638 fica reservada para o aceite manual de Eduardo. [Regras e roteiro](recebimento-posterior.md).
+
+## 28/12/2026 · Compras · Solicitação de orçamento
+
+- A mensagem de lotes fechados identifica fornecedor e empresa pelo cadastro, inclusive na cópia. Na ausência de nome, indica que a identificação está faltando.
+- Gerar solicitação de orçamento exibe a mensagem diretamente no lote. A consolidação automática usa o saldo das linhas selecionadas ou, sem seleção, das linhas elegíveis visíveis. Copiar mantém o cabeçalho e não altera solicitações, compras ou vínculos.
+- A comparação reconhece espaços, hífens, acentos e abreviações conhecidas. Modelos, cores, capacidades e rendimentos diferentes, referências duvidosas e preços distintos ou ausentes permanecem em linhas separadas.
+- Em Chrome isolado, com os dados do lote 1 da Master obtidos em leitura, um clique consolidou 14 itens de dois clientes em 7 linhas e 74 unidades. O teste confirmou o conteúdo copiado sem abrir um diálogo.
 
 ## 23/12/2026 · Feature 10.1 em homologação
 

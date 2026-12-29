@@ -10,7 +10,14 @@ const tabs = [
 ];
 
 export default function ReportTabs({ screen, tab, setTab }) {
-  const visibleTabs = tabs;
+  if (screen === 'history')
+    return tab === 'completed' ? (
+      <Button variant="outline" onClick={() => setTab('all')} className="mb-4 print:hidden">
+        Mostrar todas as notas
+      </Button>
+    ) : null;
+  const visibleTabs =
+    screen === 'pending' ? tabs.filter(([key]) => key === 'pending' || key === 'issues') : tabs;
   const requestStyleTabs = screen === 'pending' || screen === 'reports';
 
   return (
