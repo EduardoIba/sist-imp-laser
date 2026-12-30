@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSupabaseApi, loginAlias } from './supabaseApi.js';
-import { HOMOLOGATION_URL } from '../auth/homologationAccounts.js';
+import { HOMOLOGATION_URL, isHomologationMasterUsername } from '../auth/homologationAccounts.js';
 
 const url = 'https://database.example.invalid';
+
+test('O seletor de setor identifica apenas o usuário Master de homologação', () => {
+  assert.equal(isHomologationMasterUsername(' Eduardo '), true);
+  assert.equal(isHomologationMasterUsername('eduardo.vendas'), false);
+  assert.equal(isHomologationMasterUsername('eduardo.compras'), false);
+  assert.equal(isHomologationMasterUsername('operador'), false);
+});
 
 test('O nome de usuário gera o alias reservado sem aceitar e-mail', () => {
   assert.equal(loginAlias('  Eduardo  '), 'eduardo@login.importlaser.invalid');

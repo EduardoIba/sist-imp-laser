@@ -18,6 +18,10 @@ export function isHomologationProject(url) {
   return url?.replace(/\/$/, '') === HOMOLOGATION_URL;
 }
 
-export function isHomologationUsername(username) {
-  return typeof username === 'string' && username.trim().toLowerCase() === 'eduardo';
+export function isHomologationMasterUsername(username) {
+  if (typeof username !== 'string') return false;
+  const normalized = username.trim().toLowerCase();
+  return HOMOLOGATION_ACCOUNTS.some(
+    (account) => account.role === ROLE.ADMINISTRATOR && account.username === normalized,
+  );
 }

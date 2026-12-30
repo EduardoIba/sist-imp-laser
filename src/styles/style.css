@@ -1300,20 +1300,17 @@
   transition-duration: 150ms;
 }
 [data-slot='button'].primary,
-[data-slot='button'].rx-primary,
-[data-slot='button'].auth-submit {
+[data-slot='button'].rx-primary {
   border-color: var(--primary);
   background-color: var(--primary);
   color: var(--primary-foreground);
 }
 [data-slot='button'].primary:hover,
-[data-slot='button'].rx-primary:hover,
-[data-slot='button'].auth-submit:hover {
+[data-slot='button'].rx-primary:hover {
   background-color: color-mix(in oklab, var(--primary) 88%, black);
 }
 [data-slot='button'].secondary,
-[data-slot='button'].rx-secondary,
-[data-slot='button'].auth-cancel {
+[data-slot='button'].rx-secondary {
   border-color: var(--border);
   background-color: var(--card);
   color: var(--foreground);
@@ -1326,11 +1323,6 @@
 .rx-app [data-slot='input'],
 .rx-app [data-slot='select-trigger'] {
   background: #fff;
-}
-.auth-page [data-slot='input'] {
-  width: 100%;
-  min-height: 3rem;
-  padding: 0.75rem 0.9rem;
 }
 .company-context [data-slot='select-trigger'] {
   min-width: 220px;

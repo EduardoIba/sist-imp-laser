@@ -3,7 +3,6 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { ROUTE_PATH } from '../navigation/screens.js';
-import './auth.css';
 
 export default function AccountPasswordScreen({ api }) {
   const [link] = useState(() => {
@@ -63,13 +62,21 @@ export default function AccountPasswordScreen({ api }) {
   }
 
   return (
-    <main className="auth-page">
-      <section className="auth-card" aria-labelledby="password-title">
-        <div className="auth-card-content">
-          <h1 id="password-title">{link.token ? 'Definir senha' : 'Recuperar acesso'}</h1>
+    <main className="grid min-h-dvh place-items-center bg-[radial-gradient(ellipse_at_22%_8%,#e4eeff,transparent_55%)] bg-[#f2f5fa] p-4 text-[#172640] sm:p-8 lg:p-12">
+      <section
+        className="grid min-w-0 place-items-center p-7 sm:p-10 lg:p-16 max-[680px]:px-5 max-[680px]:py-6.25"
+        aria-labelledby="password-title"
+      >
+        <div className="w-full max-w-[370px] min-w-0">
+          <h1
+            id="password-title"
+            className="mb-2 text-[25px] leading-[1.15] tracking-[-0.04em] sm:text-[32px]"
+          >
+            {link.token ? 'Definir senha' : 'Recuperar acesso'}
+          </h1>
           {message && <p role="status">{message}</p>}
           {!done && (
-            <form className="auth-form" onSubmit={submit}>
+            <form className="grid gap-4" onSubmit={submit}>
               {link.token ? (
                 <>
                   <label>
@@ -99,7 +106,11 @@ export default function AccountPasswordScreen({ api }) {
                   <Input autoComplete="email" name="email" type="email" required />
                 </label>
               )}
-              <Button className="auth-submit" disabled={busy} type="submit">
+              <Button
+                className="mt-[3px] min-h-[47px] gap-[9px] rounded-[10px] border border-transparent bg-[#1165d3]! px-[14px] py-2.5 text-sm font-[750] text-white! hover:bg-[#0858bd]! disabled:cursor-not-allowed disabled:bg-[#e2ebf8]! disabled:text-[#39587b]! disabled:opacity-100 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#146fe5]"
+                disabled={busy}
+                type="submit"
+              >
                 {link.token
                   ? link.firstAccess
                     ? 'Ativar meu acesso'

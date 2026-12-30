@@ -4,7 +4,9 @@ do $$
 declare
  actor uuid := gen_random_uuid();
  staff uuid := gen_random_uuid();
+ seller uuid := gen_random_uuid();
  nonce uuid := gen_random_uuid();
+ seller_nonce uuid := gen_random_uuid();
  company_a uuid;
  company_b uuid;
  company_c uuid;
@@ -16,6 +18,14 @@ begin
  insert into public.companies(legal_name,cnpj,created_by) values('Empresa teste A','11222333000181',actor) returning id into company_a;
  insert into public.companies(legal_name,cnpj,created_by) values('Empresa teste B','11222333000262',actor) returning id into company_b;
  insert into public.companies(legal_name,cnpj,created_by) values('Empresa teste C','11222333000343',actor) returning id into company_c;
+
+ perform public.stage_account_invite(actor,seller_nonce,'vendedor-'||seller,
+  seller||'@example.invalid','Vendedor novo','vendedor',array[company_a]);
+ insert into auth.users(id,email,raw_user_meta_data)
+ values(seller,seller||'@example.invalid',jsonb_build_object('importlaser_invite',seller_nonce));
+ if not exists(select 1 from public.salespeople where user_id=seller and is_active) then
+  raise exception 'Conta de vendedor criada sem cadastro operacional';
+ end if;
 
  perform public.stage_account_invite(actor,nonce,staff_username,staff_email,'Funcionário teste','conferente',array[company_a]);
  insert into auth.users(id,email,encrypted_password,raw_user_meta_data)

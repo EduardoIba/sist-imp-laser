@@ -91,7 +91,7 @@ export default function ManagedAccounts({ api, companies, memberships, onChanged
         return { kind: 'warning', text: 'Conta criada. ' + result.warning };
       }
       form.reset();
-      return 'Conta criada. O Supabase aceitou o envio do convite.';
+      return 'Conta criada. O convite foi enviado.';
     }, 'invite');
   }
 
@@ -122,8 +122,8 @@ export default function ManagedAccounts({ api, companies, memberships, onChanged
   function resend(id, scope) {
     void run(async () => {
       const result = await api.invokeFunction('account-access', { action: 'resend', id });
-      if (result?.inviteAccepted === true) return 'O Supabase aceitou o reenvio do link.';
-      return { kind: 'warning', text: result?.warning || 'O Supabase não confirmou o reenvio.' };
+      if (result?.inviteAccepted === true) return 'Reenvio do link com sucesso.';
+      return { kind: 'warning', text: result?.warning || 'Falha ao reenviar o link.' };
     }, scope);
   }
 
