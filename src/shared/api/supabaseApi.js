@@ -1,7 +1,7 @@
 import {
   HOMOLOGATION_ACCOUNTS,
   isHomologationProject,
-  isHomologationUsername,
+  isHomologationMasterUsername,
 } from '../auth/homologationAccounts.js';
 
 const usernamePattern = /^[a-z0-9][a-z0-9._-]{0,62}[a-z0-9]$/;
@@ -50,7 +50,7 @@ export function createSupabaseApi(url, key, accessToken) {
   return {
     async signIn(username, password, sector) {
       const alias =
-        sector && isHomologationProject(url) && isHomologationUsername(username)
+        sector && isHomologationProject(url) && isHomologationMasterUsername(username)
           ? HOMOLOGATION_ACCOUNTS.find((account) => account.sector === sector)?.username
           : username;
       const email = loginAlias(alias);
